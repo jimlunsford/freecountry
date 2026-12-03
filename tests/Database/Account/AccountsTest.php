@@ -130,13 +130,61 @@ final class AccountsTest extends AccountTestCase
         $token = $this->tokenFromEmail('/verify');
         $accounts = $this->accounts();
 
-        self::assertTrue($accounts->verifyLinkWorks($token, $this->now));
+        self::assertSame(Accounts::LINK_READY, $accounts->verifyLink($token, $this->now));
         $player = $accounts->verify($token, $this->now);
         self::assertNotNull($player);
         self::assertTrue($player->emailVerified);
 
         self::assertNull($accounts->verify($token, $this->now), 'Used up.');
-        self::assertFalse($accounts->verifyLinkWorks($token, $this->now));
+        self::assertSame(Accounts::LINK_CONFIRMED, $accounts->verifyLink($token, $this->now));
+    }
+
+    public function testAUsedLinkSaysConfirmedUntilItWouldHaveExpired(): void
+    {
+        $this->register($this->invite(), 'ash@example.com', 'Ash');
+        $token = $this->tokenFromEmail('/verify');
+        $accounts = $this->accounts();
+
+        $this->advance(3600);
+        self::assertNotNull($accounts->verify($token, $this->now));
+        self::assertSame(0, $this->rows('verification_tokens'), 'A used link can never be used again.');
+        self::assertSame(1, $this->rows('used_verification_tokens'));
+        self::assertNull($this->db->fetchValue('SELECT id FROM used_verification_tokens WHERE token_hash = ?', [$token]), 'Stored hashed.');
+
+        // The record keeps the link's own expiry: 24 hours after the email, not after the press.
+        $this->advance(Rules::VERIFY_LIFETIME_SECONDS - 3600 - 1);
+        self::assertSame(Accounts::LINK_CONFIRMED, $accounts->verifyLink($token, $this->now));
+        self::assertNull($accounts->verify($token, $this->now), 'Pressing again confirms nothing.');
+
+        $this->advance(1);
+        self::assertSame(Accounts::LINK_EXPIRED, $accounts->verifyLink($token, $this->now));
+    }
+
+    public function testOldUsedLinksAreClearedWhenAnotherIsUsed(): void
+    {
+        $this->register($this->invite(), 'ash@example.com', 'Ash');
+        self::assertNotNull($this->accounts()->verify($this->tokenFromEmail('/verify'), $this->now));
+
+        $this->advance(Rules::VERIFY_LIFETIME_SECONDS);
+        $this->register($this->invite(), 'bea@example.com', 'Bea');
+        self::assertNotNull($this->accounts()->verify($this->tokenFromEmail('/verify'), $this->now));
+
+        self::assertSame(1, $this->rows('used_verification_tokens'), "Ash's record had expired, so it went.");
+    }
+
+    public function testALinkThatNeverExistedOrWasReplacedSaysExpired(): void
+    {
+        $this->register($this->invite(), 'ash@example.com', 'Ash');
+        $first = $this->tokenFromEmail('/verify');
+        $accounts = $this->accounts();
+
+        self::assertSame(Accounts::LINK_EXPIRED, $accounts->verifyLink(str_repeat('ab', 32), $this->now));
+        self::assertSame(Accounts::LINK_EXPIRED, $accounts->verifyLink('not a token', $this->now));
+        self::assertSame(Accounts::LINK_EXPIRED, $accounts->verifyLink('', $this->now));
+
+        $this->advance(60);
+        $accounts->resendVerification('ash@example.com', $this->now);
+        self::assertSame(Accounts::LINK_EXPIRED, $accounts->verifyLink($first, $this->now), 'A replaced link was never used.');
     }
 
     public function testAVerificationLinkExpiresAfter24Hours(): void
@@ -146,8 +194,10 @@ final class AccountsTest extends AccountTestCase
 
         $this->advance(Rules::VERIFY_LIFETIME_SECONDS);
 
+        self::assertSame(Accounts::LINK_EXPIRED, $this->accounts()->verifyLink($token, $this->now));
         self::assertNull($this->accounts()->verify($token, $this->now));
         self::assertFalse((bool) $this->players()->findByEmail('ash@example.com')?->emailVerified);
+        self::assertSame(0, $this->rows('used_verification_tokens'), 'An expired link is not a used one.');
     }
 
     public function testVerificationTokensAreStoredHashed(): void
