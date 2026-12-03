@@ -68,6 +68,15 @@ There are no direct messages and no player-vs-player fights. docs/decisions.md s
 - An accessibility pass.
 - A balance pass.
 
+## Launch work
+
+The live site opens to outside players after the first build. Before it does:
+
+- Review the email service for account emails: Brevo's open and click tracking, and the Unsubscribe
+  header it adds to every email.
+- Tighten DMARC for freecountrygame.com past p=none.
+- Add Google's DKIM for freecountrygame.com.
+
 ## Later, after the first build
 
 - The map and travel.

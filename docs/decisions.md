@@ -323,3 +323,43 @@ made them. If a decision changes, edit it here and say what replaced it.
 
 - **`bin/invite` makes and lists invite codes, and `bin/admin` grants or revokes the admin flag.** On
   the server they run as the game's run user through sudo, because only that user can read the config.
+
+## Phase 1, prompt 3 fixes: after the release check
+
+### Links in emails
+
+- **A used verification link is kept until it would have expired, and opening it again says the email
+  is already confirmed.** In the release check, a mail scanner opened the link and pressed its button
+  39 seconds after the email arrived, so the player saw "Link expired" and thought sign-up had failed.
+  Now the page says "Your email is already confirmed. Log in." with a Log in button. A link that never
+  existed, was replaced by a newer one or has truly expired still says it expired.
+- **A used link never logs anyone in and never confirms anything again.** It only chooses which page
+  to show. Anyone holding the link, a scanner included, learns no more than that the email is confirmed.
+- **Used links live in their own table, used_verification_tokens.** Pressing the button moves the
+  token's hash there in the same transaction, with its original expiry. A flag on the old table would
+  be unsafe: the previous release doesn't know the flag, so after a rollback a used link would work
+  again. With a separate table, a rollback simply forgets used links, as before. Used rows past their
+  expiry are cleared whenever another link is used.
+- **Reset links aren't kept.** Using one means typing a new password, which a scanner can't do.
+
+### Command line
+
+- **`bin/player delete EMAIL` deletes a player and everything tied to them, in one transaction.** It
+  shows the player it found and deletes only after someone types yes. Tied to a player: their row,
+  their verification links (used ones too), reset links and remember-me tokens, every login attempt
+  made with their email, and the rate-limit counts kept against their email. The code deletes from
+  each table by name instead of trusting the foreign keys' cascade, so it can report exact counts. A
+  new table keyed to a player must be added to PlayerDeletion, and a new rate-limit scope keyed by
+  email to `Accounts::EMAIL_LIMIT_SCOPES`.
+- **It deletes only the player it showed.** If the player's email changed or the player went away
+  while the question waited, nothing is deleted.
+- **The invite code they used stays spent.** Its link to the account is cleared, and `bin/invite list`
+  shows "(account deleted)". A code that came back to life would be a surprise.
+- **Counts kept only per network stay.** They belong to no one player and age out within two days.
+  Deleting the player's login attempts does lower that network's own failure count, which is fine for
+  a deliberate admin action.
+- **The log records the player's id and what was removed, never the email address or the name.** The
+  terminal shows the email, so the person running the command can check it is the right account.
+- **A deleted player's sessions end on their next page.** A session holds only the player's id, and
+  that id no longer finds a player. MariaDB doesn't reuse ids.
+- **A deleted email and name are free to sign up again.**

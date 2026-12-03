@@ -175,7 +175,7 @@ sent." with the subject and the reason, never the address.
 `mail.transport` "log" writes each email to the game's log instead of sending it. It's for tests and
 local runs. Production refuses it.
 
-## Invite codes and admins
+## Invite codes, admins and deleting a player
 
 Sign-up needs an invite code. The commands run as the run user, the only user that can read the
 config:
@@ -199,6 +199,21 @@ sudo -u fcgame env FREECOUNTRY_CONFIG=/etc/fcgame/config.php php /srv/fcgame/cur
 ```
 
 Admin does nothing yet. Phase 2's dev-only test tools will need it.
+
+To delete a player, by their email:
+
+```bash
+cd / && sudo -u fcgame env FREECOUNTRY_CONFIG=/etc/fcgame/config.php php /srv/fcgame/current/bin/player delete player@example.com
+```
+
+It shows the player it found (id, name, email, when they joined and last logged in, whether the email
+is confirmed and whether they are an admin) and asks you to type yes. Anything else deletes nothing.
+Then, in one transaction, it deletes the player, their email links (used ones too), their remember-me
+tokens, every login attempt made with their email and the rate-limit counts kept against their email.
+The invite code they used stays spent, and `bin/invite list` shows it as "(account deleted)". Counts
+kept only per network stay until they age out. The game's log records the player's id and what was
+removed, never the email address. There is no undo except restoring a database backup. Starting from
+`cd /` keeps the run user out of a folder it can't read.
 
 ## Logs
 

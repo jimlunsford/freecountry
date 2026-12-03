@@ -113,7 +113,8 @@ public/                 The web root. Nothing outside it is served.
 src/                    Application code. Namespace FreeCountry\, autoloaded by Composer.
   App.php               Builds services, handles a request, turns errors into error pages.
   helpers.php           e(), the escaping helper.
-  Account/              Players, sign-up, login, remember-me, throttles, invites, password and name rules.
+  Account/              Players, sign-up, login, remember-me, throttles, invites, password and name rules,
+                        deleting a player.
   Balance/              Reads config/balance.php.
   Cli/                  The code behind the bin/ scripts.
   Clock/                Game time.
@@ -131,7 +132,7 @@ templates/              Plain PHP templates. partials/ holds the scene card and 
                         the HTML email layout.
 config/                 config.example.php, balance.php and routes.php.
 migrations/             Numbered SQL files, applied once each, in order.
-bin/                    migrate, content-check, lint, serve, invite, admin.
+bin/                    migrate, content-check, lint, serve, invite, admin, player.
 resources/              Data the code reads that isn't content: the hashed common password list.
 deploy/                 freecountry-deploy (the server's deploy script) and examples/ of the server
                         files, with made-up names. docs/server.md explains them.
@@ -182,6 +183,7 @@ FREECOUNTRY_CONFIG=/full/path/config.php bin/migrate --status # List migrations.
 FREECOUNTRY_CONFIG=/full/path/config.php bin/invite create 3  # Make three invite codes. --note adds a note.
 FREECOUNTRY_CONFIG=/full/path/config.php bin/invite list      # List invite codes and their status.
 FREECOUNTRY_CONFIG=/full/path/config.php bin/admin grant EMAIL # Mark an account as admin. revoke undoes it.
+FREECOUNTRY_CONFIG=/full/path/config.php bin/player delete EMAIL # Delete a player and all tied to them. Asks first.
 ```
 
 Database tests need a MariaDB database whose name ends in `_test`. Set `FC_TEST_DB_HOST`,

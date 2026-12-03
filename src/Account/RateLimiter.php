@@ -49,6 +49,17 @@ final class RateLimiter
         );
     }
 
+    /**
+     * Delete every count for this subject in this scope. Returns how many rows went.
+     */
+    public function forget(string $scope, string $subject): int
+    {
+        return $this->db->execute(
+            'DELETE FROM rate_limits WHERE scope = ? AND subject_hash = ?',
+            [$scope, self::hash($subject)],
+        );
+    }
+
     private static function hash(string $subject): string
     {
         return hash('sha256', $subject);

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Database\Account;
 
+use FreeCountry\Account\Accounts;
+use FreeCountry\Account\Background;
+use FreeCountry\Account\InviteCodes;
+use FreeCountry\Account\PasswordPolicy;
+use FreeCountry\Account\Rules;
 use FreeCountry\App;
 use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Http\Response;
@@ -160,6 +165,77 @@ final class AccountFlowTest extends AccountTestCase
         self::assertSame('Confirm your email for Free Country', $subjects['new@example.com']);
     }
 
+    public function testAConfirmLinkUsedByAMailScannerSaysAlreadyConfirmedAndLogsNobodyIn(): void
+    {
+        $this->registerUnconfirmed('ash@example.com', 'Ash');
+        $token = $this->tokenFromEmail('/verify');
+
+        // The player opens the link in one tab and leaves the page there.
+        $tab = $this->browser();
+        $this->assertRedirect('/verify', $tab->get('/verify?token=' . $token));
+        self::assertStringContainsString('Confirm my email', $tab->get('/verify')->body);
+
+        // A mail scanner opens the link and presses the button first.
+        $scanner = $this->browser();
+        $scanner->get('/verify?token=' . $token);
+        $this->assertRedirect('/login', $scanner->post('/verify'));
+        self::assertTrue((bool) $this->players()->findByEmail('ash@example.com')?->emailVerified);
+
+        // Pressing the button in the old tab: already confirmed, not "Link expired".
+        $pressed = $tab->post('/verify');
+        self::assertSame(200, $pressed->status);
+        $this->assertAlreadyConfirmed($pressed->body);
+        $this->assertRedirect('/login', $tab->get('/town'), 'Pressing a used link logs nobody in.');
+
+        // Opening the link again in a new browser: the same.
+        $later = $this->browser();
+        $this->assertRedirect('/verify', $later->get('/verify?token=' . $token));
+        $opened = $later->get('/verify');
+        self::assertSame(200, $opened->status);
+        $this->assertAlreadyConfirmed($opened->body);
+        $again = $later->post('/verify');
+        self::assertSame(200, $again->status, 'Pressing again changes nothing.');
+        $this->assertAlreadyConfirmed($again->body);
+        $this->assertRedirect('/login', $later->get('/town'), 'Opening a used link logs nobody in.');
+        self::assertArrayNotHasKey(self::REMEMBER, $later->cookies);
+
+        // Once the link would have expired, it says so.
+        $this->advance(Rules::VERIFY_LIFETIME_SECONDS);
+        $expired = $this->browser();
+        $expired->get('/verify?token=' . $token);
+        self::assertStringContainsString('Link expired', $expired->get('/verify')->body);
+    }
+
+    public function testALinkThatNeverExistedOrExpiredSaysExpired(): void
+    {
+        $made = $this->browser();
+        $this->assertRedirect('/verify', $made->get('/verify?token=' . str_repeat('ab', 32)));
+        $opened = $made->get('/verify');
+        self::assertSame(200, $opened->status);
+        self::assertStringContainsString('Link expired', $opened->body);
+        self::assertStringNotContainsString('already confirmed', $opened->body);
+        self::assertStringNotContainsString('Confirm my email', $opened->body);
+
+        $pressed = $made->post('/verify');
+        self::assertSame(410, $pressed->status);
+        self::assertStringContainsString('Link expired', $pressed->body);
+
+        $nothing = $this->browser();
+        self::assertStringContainsString('Link expired', $nothing->get('/verify')->body, 'No link at all.');
+        self::assertSame(410, $nothing->post('/verify')->status);
+
+        $this->registerUnconfirmed('ash@example.com', 'Ash');
+        $token = $this->tokenFromEmail('/verify');
+        $this->advance(Rules::VERIFY_LIFETIME_SECONDS);
+        $late = $this->browser();
+        $late->get('/verify?token=' . $token);
+        self::assertStringContainsString('Link expired', $late->get('/verify')->body);
+        $tooLate = $late->post('/verify');
+        self::assertSame(410, $tooLate->status);
+        self::assertStringContainsString('Link expired', $tooLate->body);
+        self::assertFalse((bool) $this->players()->findByEmail('ash@example.com')?->emailVerified);
+    }
+
     public function testRememberMeLogsBackInAfterTheBrowserCloses(): void
     {
         $this->makePlayer('ash@example.com');
@@ -253,6 +329,26 @@ final class AccountFlowTest extends AccountTestCase
         $this->assertRedirect('/enlist', $browser->post('/enlist', ['step' => 'invite', 'code' => $this->invite()]));
         $this->assertRedirect('/enlist', $browser->post('/enlist', ['step' => 'account', 'email' => $email, 'password' => self::PASSWORD]));
         $this->assertRedirect('/enlist', $browser->post('/enlist', ['step' => 'name', 'name' => $name]));
+    }
+
+    private function assertAlreadyConfirmed(string $body): void
+    {
+        self::assertStringContainsString('Already confirmed', $body);
+        self::assertStringContainsString('Your email is already confirmed. Log in.', $body);
+        self::assertStringContainsString('href="/login"', $body);
+        self::assertStringNotContainsString('Link expired', $body);
+        self::assertStringNotContainsString('Confirm my email', $body);
+    }
+
+    /**
+     * An account made through sign-up's last step, with its confirmation email sent.
+     */
+    private function registerUnconfirmed(string $email, string $name): void
+    {
+        $id = $this->db->fetchValue('SELECT id FROM invite_codes WHERE code_hash = ?', [InviteCodes::hash($this->invite())]);
+        self::assertIsInt($id);
+        $result = $this->accounts()->register($id, $email, PasswordPolicy::hash(self::PASSWORD), $name, 4, 2001, Background::Nurse, $this->now);
+        self::assertSame(Accounts::REGISTERED, $result);
     }
 
     private function assertRedirect(string $location, Response $response, string $message = ''): void

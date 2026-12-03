@@ -18,6 +18,9 @@ use FreeCountry\View\View;
  * Opening a link only shows a button. The token moves into the session and out of the address
  * bar, and nothing happens until the button is pressed. Mail scanners that open every link
  * can't use one up, and the token doesn't sit in the browser's history.
+ *
+ * Some scanners press the button too. A used link therefore says the email is already
+ * confirmed, with a Log in button, until it would have expired. No link ever logs anyone in.
  */
 final class VerifyController
 {
@@ -68,29 +71,45 @@ final class VerifyController
             return Response::redirect('/verify');
         }
 
-        return Response::html($this->view->page('account/verify', [
-            'pageTitle' => 'Confirm your email',
-            'valid' => $this->accounts->verifyLinkWorks($this->token(), $this->clock->now()),
-        ]));
+        return $this->linkPage($this->accounts->verifyLink($this->token(), $this->clock->now()));
     }
 
     public function confirm(Request $request): Response
     {
-        $player = $this->accounts->verify($this->token(), $this->clock->now());
-        $this->session->remove(self::TOKEN);
+        $now = $this->clock->now();
+        $token = $this->token();
+        $player = $this->accounts->verify($token, $now);
 
         if ($player === null) {
-            return Response::html($this->view->page('account/verify', [
-                'pageTitle' => 'Confirm your email',
-                'valid' => false,
-            ]), 410);
+            // Already used (perhaps by a mail scanner a moment ago), expired or never sent.
+            $link = $this->accounts->verifyLink($token, $now);
+            $this->session->remove(self::TOKEN);
+
+            return $this->linkPage($link, $link === Accounts::LINK_CONFIRMED ? 200 : 410);
         }
+
+        $this->session->remove(self::TOKEN);
 
         $this->session->remove(LoginController::PENDING);
         $this->session->set(LoginController::PREFILL, $player->email);
         $this->flash->set(Flash::DONE, 'Your email is confirmed. Log in to report in.');
 
         return Response::redirect('/login');
+    }
+
+    /**
+     * @param Accounts::LINK_* $link
+     */
+    private function linkPage(string $link, int $status = 200): Response
+    {
+        return Response::html($this->view->page('account/verify', [
+            'pageTitle' => match ($link) {
+                Accounts::LINK_READY => 'Confirm your email',
+                Accounts::LINK_CONFIRMED => 'Email confirmed',
+                default => 'Link expired',
+            },
+            'link' => $link,
+        ]), $status);
     }
 
     private function token(): string

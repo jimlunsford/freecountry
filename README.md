@@ -116,7 +116,7 @@ CI they always run.
 | `templates/` | Plain PHP templates, including the scene card every screen is built on. |
 | `config/` | The config example, the balance file with every game number, and the routes. |
 | `migrations/` | Numbered SQL files for the database. |
-| `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite` and `admin`. |
+| `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite`, `admin` and `player`. |
 | `resources/` | Data the code reads that isn't content, like the hashed list of common passwords. |
 | `deploy/` | The server's deploy script and examples of the server files. See [docs/server.md](docs/server.md). |
 | `content-sample/` | Placeholder story content in the real format. |

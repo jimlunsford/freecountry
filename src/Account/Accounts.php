@@ -27,6 +27,15 @@ final class Accounts
     public const SENT = 'sent';
     public const WAIT = 'wait';
 
+    /** A confirmation link that still works. */
+    public const LINK_READY = 'ready';
+
+    /** A confirmation link that was used, for an email that is confirmed. */
+    public const LINK_CONFIRMED = 'confirmed';
+
+    /** A confirmation link that expired, was replaced by a newer one or never existed. */
+    public const LINK_EXPIRED = 'expired';
+
     /**
      * A real Argon2id hash of a throwaway password. A login for an unknown email checks against
      * it, so it takes as long as one for a real account.
@@ -38,6 +47,12 @@ final class Accounts
     private const SCOPE_RESET_EMAIL = 'reset-email';
     private const SCOPE_RESET_NETWORK = 'reset-network';
     private const SCOPE_INVITE_NETWORK = 'invite-failure-network';
+
+    /**
+     * The rate-limit scopes counted against an email address. Deleting a player clears these.
+     * A new scope keyed by email goes in this list too.
+     */
+    public const EMAIL_LIMIT_SCOPES = [self::SCOPE_VERIFY, self::SCOPE_EXISTS, self::SCOPE_RESET_EMAIL];
 
     public function __construct(
         private readonly Database $db,
@@ -168,11 +183,22 @@ final class Accounts
     }
 
     /**
-     * True if a confirmation link still works. Does not use it up.
+     * What a confirmation link would do now: LINK_READY if it still works, LINK_CONFIRMED if it
+     * was already used and its email is confirmed, LINK_EXPIRED otherwise. Uses nothing up,
+     * confirms nothing and logs nobody in.
+     *
+     * @return self::LINK_*
      */
-    public function verifyLinkWorks(string $token, \DateTimeInterface $now): bool
+    public function verifyLink(string $token, \DateTimeInterface $now): string
     {
-        return $this->verifyTokens->peek($token, $now) !== null;
+        if ($this->verifyTokens->peek($token, $now) !== null) {
+            return self::LINK_READY;
+        }
+
+        $playerId = $this->verifyTokens->usedBy($token, $now);
+        $player = $playerId === null ? null : $this->players->find($playerId);
+
+        return $player !== null && $player->emailVerified ? self::LINK_CONFIRMED : self::LINK_EXPIRED;
     }
 
     /**

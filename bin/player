@@ -1,0 +1,14 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Delete a player and everything tied to them. Run "bin/player --help" for options.
+ */
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+date_default_timezone_set('UTC');
+
+exit((new FreeCountry\Cli\PlayerCommand(dirname(__DIR__), STDIN, STDOUT, STDERR))->run(array_slice($argv, 1)));
