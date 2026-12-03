@@ -1,0 +1,495 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Content;
+
+use FreeCountry\Config\Config;
+use FreeCountry\Support\Files;
+
+/**
+ * Reads story, dialogue, events and filter lists from a content folder.
+ *
+ * The folder is the private content repo on the server, or content-sample/ everywhere else.
+ * Both use the same layout and JSON format, documented in docs/content-format.md:
+ *
+ *   content.json          The manifest. Says which format version the folder uses.
+ *   story/<id>.json       Story passages.
+ *   dialogue/<id>.json    Lines a character can say.
+ *   events/<id>.json      Things that happen on patrol, with choices.
+ *   filters/<id>.json     Word lists, such as the slur filter.
+ *
+ * Every file is checked against the format when it loads. bin/content-check checks a
+ * whole folder at once, so mistakes show up before they reach players.
+ */
+final class ContentLoader
+{
+    /** The format version this code understands. content.json must match. */
+    public const FORMAT = 1;
+
+    public const MANIFEST = 'content.json';
+
+    public const TYPES = ['story', 'dialogue', 'events', 'filters'];
+
+    /** File ids: lowercase letters and digits, words joined by hyphens. */
+    public const ID = '/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/';
+
+    /** Keys inside dialogue "lines": lowercase words joined by underscores. */
+    private const LINE_KEY = '/\A[a-z0-9]+(?:_[a-z0-9]+)*\z/';
+
+    private const MAX_CHOICES = 4;
+
+    /** Every file may carry a "note" for writers. The game ignores it. */
+    private const FIELDS = [
+        'story' => ['id', 'note', 'title', 'paragraphs'],
+        'dialogue' => ['id', 'note', 'speaker', 'lines'],
+        'events' => ['id', 'note', 'title', 'text', 'choices'],
+        'filters' => ['id', 'note', 'contains', 'whole_word'],
+    ];
+
+    /** @var array<string, array<array-key, mixed>> Loaded files, keyed by "type/id". */
+    private array $cache = [];
+
+    private bool $manifestChecked = false;
+
+    public function __construct(private readonly string $root)
+    {
+    }
+
+    public static function fromConfig(Config $config, string $projectRoot): self
+    {
+        $path = $config->string('content.path');
+
+        return new self($path !== '' ? $path : $projectRoot . '/content-sample');
+    }
+
+    public function root(): string
+    {
+        return $this->root;
+    }
+
+    /**
+     * @return array{id: string, title: string, paragraphs: list<string>}
+     */
+    public function story(string $id): array
+    {
+        $data = $this->get('story', $id);
+
+        return [
+            'id' => $id,
+            'title' => self::text($data['title'] ?? null),
+            'paragraphs' => self::lines($data['paragraphs'] ?? null),
+        ];
+    }
+
+    /**
+     * @return array{id: string, speaker: string, lines: array<string, list<string>>}
+     */
+    public function dialogue(string $id): array
+    {
+        $data = $this->get('dialogue', $id);
+
+        $lines = [];
+        $groups = $data['lines'] ?? null;
+        foreach (is_array($groups) ? $groups : [] as $key => $group) {
+            $lines[(string) $key] = self::lines($group);
+        }
+
+        return ['id' => $id, 'speaker' => self::text($data['speaker'] ?? null), 'lines' => $lines];
+    }
+
+    /**
+     * @return array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>}>}
+     */
+    public function event(string $id): array
+    {
+        $data = $this->get('events', $id);
+
+        $choices = [];
+        $list = $data['choices'] ?? null;
+        foreach (is_array($list) ? $list : [] as $choice) {
+            if (is_array($choice)) {
+                $choices[] = [
+                    'id' => self::text($choice['id'] ?? null),
+                    'label' => self::text($choice['label'] ?? null),
+                    'text' => self::lines($choice['text'] ?? null),
+                ];
+            }
+        }
+
+        return [
+            'id' => $id,
+            'title' => self::text($data['title'] ?? null),
+            'text' => self::lines($data['text'] ?? null),
+            'choices' => $choices,
+        ];
+    }
+
+    /**
+     * @return array{id: string, contains: list<string>, whole_word: list<string>}
+     */
+    public function filter(string $id): array
+    {
+        $data = $this->get('filters', $id);
+
+        return [
+            'id' => $id,
+            'contains' => self::lines($data['contains'] ?? null),
+            'whole_word' => self::lines($data['whole_word'] ?? null),
+        ];
+    }
+
+    /**
+     * Load one file, checked against the format.
+     *
+     * @return array<array-key, mixed>
+     */
+    public function get(string $type, string $id): array
+    {
+        self::checkType($type);
+        if (preg_match(self::ID, $id) !== 1) {
+            throw new ContentException(sprintf('Bad content id "%s".', $id));
+        }
+
+        $key = $type . '/' . $id;
+        if (!isset($this->cache[$key])) {
+            $problems = $this->checkManifest();
+            $data = null;
+            if ($problems === []) {
+                $data = $this->readJson($type . '/' . $id . '.json', $problems);
+            }
+            if ($data !== null) {
+                $problems = self::checkItem($type, $id, $data);
+            }
+            if ($problems !== [] || $data === null) {
+                throw new ContentException(implode(' ', $problems));
+            }
+            $this->cache[$key] = $data;
+        }
+
+        return $this->cache[$key];
+    }
+
+    /**
+     * Ids of every file of one type, sorted.
+     *
+     * @return list<string>
+     */
+    public function ids(string $type): array
+    {
+        self::checkType($type);
+
+        $ids = [];
+        foreach (Files::glob($this->root . '/' . $type . '/*.json') as $file) {
+            $ids[] = basename($file, '.json');
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Check the whole folder. Returns every problem found, or an empty list.
+     *
+     * @return list<string>
+     */
+    public function validate(): array
+    {
+        if (!is_dir($this->root)) {
+            return [sprintf('Content folder not found: %s', $this->root)];
+        }
+
+        $problems = $this->checkManifest();
+        if ($problems !== []) {
+            return $problems;
+        }
+
+        foreach (self::TYPES as $type) {
+            if (!is_dir($this->root . '/' . $type)) {
+                $problems[] = sprintf('Missing folder %s/.', $type);
+                continue;
+            }
+
+            foreach (Files::glob($this->root . '/' . $type . '/*') as $path) {
+                $file = $type . '/' . basename($path);
+                $id = basename($path, '.json');
+
+                if (!str_ends_with($path, '.json')) {
+                    $problems[] = sprintf('%s: only .json files belong here.', $file);
+                    continue;
+                }
+                if (preg_match(self::ID, $id) !== 1) {
+                    $problems[] = sprintf(
+                        '%s: file names use lowercase letters, digits and hyphens, like patrol-ambush.json.',
+                        $file,
+                    );
+                    continue;
+                }
+
+                $fileProblems = [];
+                $data = $this->readJson($file, $fileProblems);
+                if ($data !== null) {
+                    $fileProblems = self::checkItem($type, $id, $data);
+                }
+                array_push($problems, ...$fileProblems);
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function checkManifest(): array
+    {
+        if ($this->manifestChecked) {
+            return [];
+        }
+
+        $problems = [];
+        $manifest = $this->readJson(self::MANIFEST, $problems);
+        if ($manifest === null) {
+            return $problems;
+        }
+
+        if (($manifest['format'] ?? null) !== self::FORMAT) {
+            return [sprintf(
+                '%s: "format" must be %d. This code reads content format %d.',
+                self::MANIFEST,
+                self::FORMAT,
+                self::FORMAT,
+            )];
+        }
+
+        $this->manifestChecked = true;
+
+        return [];
+    }
+
+    /**
+     * @param list<string> $problems Filled in when the file cannot be read.
+     * @return array<array-key, mixed>|null
+     */
+    private function readJson(string $file, array &$problems): ?array
+    {
+        $path = $this->root . '/' . $file;
+        if (!is_file($path)) {
+            $problems[] = sprintf('%s: file not found in %s.', $file, $this->root);
+
+            return null;
+        }
+
+        try {
+            $data = json_decode((string) file_get_contents($path), true, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            $problems[] = sprintf('%s: not valid JSON (%s).', $file, $exception->getMessage());
+
+            return null;
+        }
+
+        if (!is_array($data) || array_is_list($data)) {
+            $problems[] = sprintf('%s: must hold one JSON object, in braces { }.', $file);
+
+            return null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Check one decoded file against the format for its type.
+     *
+     * @param array<array-key, mixed> $data
+     * @return list<string>
+     */
+    private static function checkItem(string $type, string $id, array $data): array
+    {
+        $file = $type . '/' . $id . '.json';
+        $problems = [];
+
+        foreach (array_keys($data) as $key) {
+            if (!in_array($key, self::FIELDS[$type], true)) {
+                $problems[] = sprintf('%s: unknown field "%s".', $file, $key);
+            }
+        }
+
+        if (($data['id'] ?? null) !== $id) {
+            $problems[] = sprintf('%s: "id" must be "%s", the same as the file name.', $file, $id);
+        }
+
+        if (array_key_exists('note', $data) && !is_string($data['note'])) {
+            $problems[] = sprintf('%s: "note" must be text.', $file);
+        }
+
+        switch ($type) {
+            case 'story':
+                self::requireText($data, 'title', $file, $problems);
+                self::requireLines($data, 'paragraphs', $file, $problems);
+                break;
+
+            case 'dialogue':
+                self::requireText($data, 'speaker', $file, $problems);
+                $lines = $data['lines'] ?? null;
+                if (!is_array($lines) || $lines === [] || array_is_list($lines)) {
+                    $problems[] = sprintf('%s: "lines" must be an object of named line lists.', $file);
+                    break;
+                }
+                foreach ($lines as $key => $list) {
+                    if (preg_match(self::LINE_KEY, (string) $key) !== 1) {
+                        $problems[] = sprintf('%s: line name "%s" must be lowercase words joined by _.', $file, $key);
+                    }
+                    self::requireLines($lines, (string) $key, $file . ' lines', $problems);
+                }
+                break;
+
+            case 'events':
+                self::requireText($data, 'title', $file, $problems);
+                self::requireLines($data, 'text', $file, $problems);
+                self::checkChoices($data['choices'] ?? null, $file, $problems);
+                break;
+
+            case 'filters':
+                foreach (['contains', 'whole_word'] as $field) {
+                    self::requireTerms($data, $field, $file, $problems);
+                }
+                break;
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param list<string> $problems
+     */
+    private static function checkChoices(mixed $choices, string $file, array &$problems): void
+    {
+        if (!is_array($choices) || !array_is_list($choices) || $choices === [] || count($choices) > self::MAX_CHOICES) {
+            $problems[] = sprintf('%s: "choices" must be a list of 1 to %d choices.', $file, self::MAX_CHOICES);
+
+            return;
+        }
+
+        $seen = [];
+        foreach ($choices as $number => $choice) {
+            $where = sprintf('%s choice %d', $file, $number + 1);
+            if (!is_array($choice) || array_is_list($choice)) {
+                $problems[] = sprintf('%s: must be an object.', $where);
+                continue;
+            }
+
+            foreach (array_keys($choice) as $key) {
+                if (!in_array($key, ['id', 'label', 'text'], true)) {
+                    $problems[] = sprintf('%s: unknown field "%s".', $where, $key);
+                }
+            }
+
+            $choiceId = $choice['id'] ?? null;
+            if (!is_string($choiceId) || preg_match(self::ID, $choiceId) !== 1) {
+                $problems[] = sprintf('%s: "id" must be lowercase words joined by hyphens.', $where);
+            } elseif (isset($seen[$choiceId])) {
+                $problems[] = sprintf('%s: the id "%s" is used twice.', $where, $choiceId);
+            } else {
+                $seen[$choiceId] = true;
+            }
+
+            self::requireText($choice, 'label', $where, $problems);
+            self::requireLines($choice, 'text', $where, $problems);
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @param list<string> $problems
+     */
+    private static function requireText(array $data, string $field, string $where, array &$problems): void
+    {
+        $value = $data[$field] ?? null;
+        if (!is_string($value) || trim($value) === '') {
+            $problems[] = sprintf('%s: "%s" must be text and not empty.', $where, $field);
+        }
+    }
+
+    /**
+     * A non-empty list of non-empty strings.
+     *
+     * @param array<array-key, mixed> $data
+     * @param list<string> $problems
+     */
+    private static function requireLines(array $data, string $field, string $where, array &$problems): void
+    {
+        $value = $data[$field] ?? null;
+        if (!is_array($value) || $value === [] || !array_is_list($value)) {
+            $problems[] = sprintf('%s: "%s" must be a list of text lines.', $where, $field);
+
+            return;
+        }
+
+        foreach ($value as $line) {
+            if (!is_string($line) || trim($line) === '') {
+                $problems[] = sprintf('%s: every line in "%s" must be text and not empty.', $where, $field);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * A list of non-empty strings. The list itself may be empty.
+     *
+     * @param array<array-key, mixed> $data
+     * @param list<string> $problems
+     */
+    private static function requireTerms(array $data, string $field, string $where, array &$problems): void
+    {
+        $value = $data[$field] ?? null;
+        if (!is_array($value) || !array_is_list($value)) {
+            $problems[] = sprintf('%s: "%s" must be a list, like [] or ["term"].', $where, $field);
+
+            return;
+        }
+
+        foreach ($value as $term) {
+            if (!is_string($term) || trim($term) === '') {
+                $problems[] = sprintf('%s: every entry in "%s" must be text and not empty.', $where, $field);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * A text field from a file that already passed the format check.
+     */
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+
+    /**
+     * A list of text lines from a file that already passed the format check.
+     *
+     * @return list<string>
+     */
+    private static function lines(mixed $value): array
+    {
+        $lines = [];
+        foreach (is_array($value) ? $value : [] as $line) {
+            if (is_string($line)) {
+                $lines[] = $line;
+            }
+        }
+
+        return $lines;
+    }
+
+    private static function checkType(string $type): void
+    {
+        if (!in_array($type, self::TYPES, true)) {
+            throw new ContentException(sprintf(
+                'Unknown content type "%s". Use one of: %s.',
+                $type,
+                implode(', ', self::TYPES),
+            ));
+        }
+    }
+}

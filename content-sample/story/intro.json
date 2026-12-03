@@ -1,0 +1,10 @@
+{
+  "id": "intro",
+  "note": "Sample content. The real intro lives in the private content repo.",
+  "title": "Sample intro title",
+  "paragraphs": [
+    "Placeholder story line one. The real story text lives in the private content repo.",
+    "Placeholder story line two. Each paragraph is one entry in this list.",
+    "Placeholder story line three."
+  ]
+}

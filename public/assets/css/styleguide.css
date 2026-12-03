@@ -1,0 +1,366 @@
+/*
+ * Free Country: the style guide page only.
+ *
+ * templates/styleguide.php loads this file on top of app.css. The page exists only in
+ * development. Game screens never load this file.
+ *
+ * The fg-- and bg-- classes at the bottom give every color token a class, so the
+ * swatches and contrast samples need no inline styles (the Content-Security-Policy
+ * blocks those). tests/Unit/Design/PaletteTest.php checks that every token has both.
+ */
+
+.sg-head {
+  margin-bottom: var(--space-5);
+}
+
+.sg-head h1 {
+  margin-bottom: var(--space-2);
+}
+
+/* Contents: two columns of big links. */
+
+.sg-toc ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background-color: var(--color-line);
+  border: var(--edge);
+}
+
+.sg-toc a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+}
+
+.sg-toc a:active {
+  background-color: var(--color-surface-raised);
+}
+
+/* Sections */
+
+.sg-section {
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: var(--edge-strong);
+  scroll-margin-top: var(--space-4);
+}
+
+.sg-section > h3 {
+  margin-top: var(--space-5);
+}
+
+.sg-section .label {
+  margin-top: var(--space-5);
+}
+
+.sg-section .label:first-child,
+.sg-section .meter .label,
+.sg-section .stat .label,
+.sg-section .panel .label,
+.sg-section .field .label,
+.sg-section .scene .label {
+  margin-top: 0;
+}
+
+.sg-section .panel,
+.sg-section .notice,
+.sg-section .stats,
+.sg-section .log,
+.sg-section > .feed,
+.sg-section .pairs {
+  margin-bottom: var(--space-4);
+}
+
+.sg-stack {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.sg-specimen {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.sg-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sg-frame {
+  padding: var(--space-4);
+  background-color: var(--color-bg);
+  border: var(--edge-strong);
+}
+
+.sg-plain-form {
+  margin-top: var(--space-4);
+}
+
+/* Color swatches */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatch {
+  display: grid;
+  gap: 0.125rem;
+  align-content: start;
+  font-size: var(--text-small);
+  line-height: 1.35;
+}
+
+.swatch__chip {
+  display: block;
+  height: 3rem;
+  margin-bottom: var(--space-1);
+  border: var(--edge-strong);
+}
+
+.swatch__role {
+  color: var(--color-text-muted);
+}
+
+/* Contrast pairs: sample, what it is for, ratio and result. */
+
+.pairs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--edge);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-surface);
+}
+
+.pair + .pair {
+  border-top: var(--edge);
+}
+
+.pair__sample {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  border: var(--edge);
+}
+
+.pair__block {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.pair__info {
+  display: grid;
+  gap: 0.125rem;
+  font-size: var(--text-small);
+  line-height: 1.35;
+}
+
+.pair__tokens {
+  font-size: var(--text-tiny);
+  color: var(--color-text-muted);
+}
+
+.pair__result {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+  font-size: var(--text-small);
+}
+
+/* Art */
+
+.sg-art {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sg-art figure {
+  margin: 0;
+}
+
+.sg-art__img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background-color: var(--color-surface);
+  border: var(--edge);
+}
+
+.sg-art figcaption {
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-tiny);
+  color: var(--color-text-muted);
+}
+
+/* A text color class and a background class for every color token. */
+
+.fg--color-bg {
+  color: var(--color-bg);
+}
+
+.fg--color-surface {
+  color: var(--color-surface);
+}
+
+.fg--color-surface-raised {
+  color: var(--color-surface-raised);
+}
+
+.fg--color-line {
+  color: var(--color-line);
+}
+
+.fg--color-line-strong {
+  color: var(--color-line-strong);
+}
+
+.fg--color-text {
+  color: var(--color-text);
+}
+
+.fg--color-text-muted {
+  color: var(--color-text-muted);
+}
+
+.fg--color-action {
+  color: var(--color-action);
+}
+
+.fg--color-action-edge {
+  color: var(--color-action-edge);
+}
+
+.fg--color-action-pressed {
+  color: var(--color-action-pressed);
+}
+
+.fg--color-action-text {
+  color: var(--color-action-text);
+}
+
+.fg--color-threat {
+  color: var(--color-threat);
+}
+
+.fg--color-threat-fill {
+  color: var(--color-threat-fill);
+}
+
+.fg--color-player {
+  color: var(--color-player);
+}
+
+.fg--color-loot {
+  color: var(--color-loot);
+}
+
+.fg--color-disabled-bg {
+  color: var(--color-disabled-bg);
+}
+
+.fg--color-disabled-text {
+  color: var(--color-disabled-text);
+}
+
+.bg--color-bg {
+  background-color: var(--color-bg);
+}
+
+.bg--color-surface {
+  background-color: var(--color-surface);
+}
+
+.bg--color-surface-raised {
+  background-color: var(--color-surface-raised);
+}
+
+.bg--color-line {
+  background-color: var(--color-line);
+}
+
+.bg--color-line-strong {
+  background-color: var(--color-line-strong);
+}
+
+.bg--color-text {
+  background-color: var(--color-text);
+}
+
+.bg--color-text-muted {
+  background-color: var(--color-text-muted);
+}
+
+.bg--color-action {
+  background-color: var(--color-action);
+}
+
+.bg--color-action-edge {
+  background-color: var(--color-action-edge);
+}
+
+.bg--color-action-pressed {
+  background-color: var(--color-action-pressed);
+}
+
+.bg--color-action-text {
+  background-color: var(--color-action-text);
+}
+
+.bg--color-threat {
+  background-color: var(--color-threat);
+}
+
+.bg--color-threat-fill {
+  background-color: var(--color-threat-fill);
+}
+
+.bg--color-player {
+  background-color: var(--color-player);
+}
+
+.bg--color-loot {
+  background-color: var(--color-loot);
+}
+
+.bg--color-disabled-bg {
+  background-color: var(--color-disabled-bg);
+}
+
+.bg--color-disabled-text {
+  background-color: var(--color-disabled-text);
+}

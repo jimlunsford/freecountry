@@ -1,0 +1,163 @@
+# Free Country: rules for every session
+
+Read this file first, every time. Then read docs/decisions.md and docs/build-plan.md.
+
+Free Country is a free-to-play, phone-first browser game in the tradition of Legend of the Green Dragon.
+A coalition has invaded the United States. The player is a local in Columbus, Indiana, who joins the
+resistance. One daily reset at 0400 Eastern. It's a Phoenix 2:33 LLC game made by Jim Lunsford.
+Live site: freecountrygame.com. Dev site: dev.freecountrygame.com.
+
+Jim directs the build from a separate planning chat. Claude Code builds. Jim tests and merges.
+
+## The rules
+
+### Stack
+
+- Plain PHP and MariaDB. No framework.
+- Composer only for a few proven libraries. vendor/ is never committed.
+- No JavaScript framework. Plain CSS, and a little plain JavaScript only where needed. The game works without JavaScript.
+
+### Numbers and art
+
+- Every game number (patrols per day, damage, healing, prices, XP) lives in one balance file:
+  config/balance.php. Code reads it through `$app->balance()`. No magic numbers in code.
+- Every image loads by name from one art folder (public/assets/art/) through one helper
+  (`$view->art('scene-town', 'alt text')`), so swapping art is a file swap.
+
+### Security
+
+- Output escaped everywhere. Templates print with `e()`. Raw output is allowed only for the result
+  of a `$view` helper or a variable whose name ends in `Html`. A test checks this.
+- Prepared statements only. Never build SQL from values. Table and column names never come from input.
+- CSRF protection on every form. Every POST is checked centrally in `App::dispatch()`. Put
+  `$view->csrfField()` in every `<form method="post">`.
+- Secure session cookies: HttpOnly and SameSite=Lax always. With `session.secure` on, also Secure and
+  the `__Host-` prefix. The config loader refuses a production config with `session.secure` off.
+- No inline scripts, inline styles or event handler attributes. The Content-Security-Policy blocks them.
+- Secrets never go in either repo. The real config file lives outside the repo on the server. The repo
+  carries only config/config.example.php, with no secrets.
+
+### Content
+
+- Story text, dialogue, events and the slur filter list live only in the private content repo
+  (jimlunsford/freecountry-content). Nothing from it is ever copied into this public repo.
+- This repo carries only sample content (content-sample/) with placeholder lines, in the same format.
+  The format is in docs/content-format.md. Run `bin/content-check` after any content change.
+
+### Borrowed code
+
+- Any code borrowed from Bonumark Stream (github.com/jimlunsford/bonumarkstream) gets a comment naming
+  the source file and version.
+
+### Time
+
+- The game uses the 24-hour clock everywhere: 0400, not 4 a.m.
+- Game time zone: America/New_York. The daily reset is 0400 Eastern.
+- Store times in UTC (the database session runs in UTC). Convert to game time only to show it, through
+  `GameClock`.
+
+### Phone first and accessibility
+
+- Story text at least 16 px. Tap targets at least 44 px.
+- Text scales with phone settings: sizes in rem, never fixed pixel font sizes.
+- Respect prefers-reduced-motion.
+- Color is never the only signal. Pair it with a word, a sign, a shape or a number.
+- Colors come only from the `--color-*` tokens in public/assets/css/app.css. Every text pairing passes
+  WCAG AA (4.5:1) and every bar, border and focus ring passes 3:1. Add any new pairing to
+  `Palette::TEXT_PAIRS` or `Palette::NON_TEXT_PAIRS` and the tests check it.
+
+### Tests
+
+- Tests cover logins and passwords, the 0400 reset, combat math and the economy, as each one is built.
+- Tests run on every push and pull request (.github/workflows/ci.yml).
+- PHPStan runs at level max with strict rules. Fix the cause. No baseline, no ignore comments.
+- Run `composer check` before opening a pull request.
+
+### Server work
+
+- Confirm the server's hostname first. Jim's prompts name it.
+- Keep the server's hostname out of this public repo. In public files, call it "the server."
+- Inspect before changing. Keep a way to roll back.
+- Never chmod 777.
+- Never run sudo yourself. Give Jim one sudo command at a time and wait for his result.
+- Secrets are generated on the server and never printed or pasted into chat.
+
+### Writing
+
+- Docs and the README are written plainly: direct, short sentences, no em dashes. A test checks for
+  em dashes and en dashes in every file we write.
+- Keep docs/decisions.md current whenever a technical decision is made.
+
+### Every prompt
+
+- Work on a branch. Open one pull request per prompt with a clear description. Never merge it.
+- No placeholders for Jim to fill in. If a value is needed, decide it or generate it, and say what you chose.
+- Save the prompt in docs/prompts/ (phase-1-prompt-1.md and so on), word for word, with the server's
+  hostname replaced by "the server."
+- Every prompt ends with a report: what changed, how to test, anything Jim must run, what's next.
+
+## Project map
+
+```
+public/                 The web root. Nothing outside it is served.
+  index.php             Front controller. Every request that is not a real file comes here.
+  assets/css/app.css    The whole look: tokens, fonts, components.
+  assets/css/styleguide.css   Extra styles for the style guide page only.
+  assets/js/app.js      Small enhancements. Optional.
+  assets/fonts/         Self-hosted fonts, each with its license.
+  assets/art/           Every image. Loaded by name.
+src/                    Application code. Namespace FreeCountry\, autoloaded by Composer.
+  App.php               Builds services, handles a request, turns errors into error pages.
+  helpers.php           e(), the escaping helper.
+  Balance/              Reads config/balance.php.
+  Cli/                  The code behind the bin/ scripts.
+  Clock/                Game time.
+  Config/               Reads and checks the real config file.
+  Content/              Reads and checks story, dialogue, events and filters.
+  Controller/           Thin page handlers.
+  Database/             PDO wrapper and the migration runner.
+  Design/               Color tokens and WCAG contrast math.
+  Http/                 Request, Response, Router, security headers.
+  Security/             Sessions and CSRF.
+  Support/              Logger, error handler, small helpers.
+  View/                 Templates, asset URLs, the art helper, HUD helpers.
+templates/              Plain PHP templates. partials/ holds the scene card and its parts.
+config/                 config.example.php, balance.php and routes.php.
+migrations/             Numbered SQL files, applied once each, in order.
+bin/                    migrate, content-check, lint, serve.
+content-sample/         Placeholder content in the real format.
+tests/                  PHPUnit. Unit/ needs nothing. Database/ needs a MariaDB test database.
+docs/                   Build plan, decisions, design, content format, the build prompts, screenshots.
+```
+
+## How things work
+
+- A request: public/index.php calls `App::main()`. Any POST without a valid CSRF token stops with a 403.
+  The router (config/routes.php) finds the handler. Every response gets the security headers and
+  `Cache-Control: no-store`. Any exception is logged with a short reference code, and the player sees a
+  plain error page with that code. Players never see error details.
+- Config: the path comes from the `FREECOUNTRY_CONFIG` environment variable. The file must sit outside
+  the project folder. Every key is required and checked. See config/config.example.php.
+- Development and production: `app.env` is "development" or "production". The style guide at
+  /styleguide exists only in development.
+- Pages: controllers call `$view->page('template', [...])`. Game screens are built on the scene card:
+  `$view->scene([...])`. Logged-in screens pass `activeTab` to get the bottom tab bar.
+- Migrations: add a new numbered file, like migrations/0002_create_players.sql. Never edit one that has
+  run anywhere; the runner spots edits by checksum. Migrations only go forward. Roll back by restoring a
+  backup, so back up before migrating the live site.
+- Logs go to the file set in `log.path`, outside public/.
+
+## Commands
+
+```sh
+composer install                      # Install the tools. Never commit vendor/.
+composer check                        # PHP lint, PHPStan and PHPUnit. Run before every pull request.
+bin/content-check content-sample      # Check a content folder against the format.
+FREECOUNTRY_CONFIG=/full/path/config.php bin/serve            # Run locally on http://127.0.0.1:8000
+FREECOUNTRY_CONFIG=/full/path/config.php bin/migrate          # Apply pending migrations.
+FREECOUNTRY_CONFIG=/full/path/config.php bin/migrate --status # List migrations. Changes nothing.
+```
+
+Database tests need a MariaDB database whose name ends in `_test`. Set `FC_TEST_DB_HOST`,
+`FC_TEST_DB_PORT`, `FC_TEST_DB_NAME`, `FC_TEST_DB_USER` and `FC_TEST_DB_PASSWORD`. Without them the
+database tests are skipped locally. On CI they always run.

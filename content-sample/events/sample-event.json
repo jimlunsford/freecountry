@@ -1,0 +1,24 @@
+{
+  "id": "sample-event",
+  "note": "Sample content. Real events live in the private content repo. Numbers for outcomes live in the balance file, never here.",
+  "title": "Sample event title",
+  "text": [
+    "Placeholder event text. This is what the player reads when the event starts."
+  ],
+  "choices": [
+    {
+      "id": "choice-one",
+      "label": "Placeholder choice one",
+      "text": [
+        "Placeholder result text for the first choice."
+      ]
+    },
+    {
+      "id": "choice-two",
+      "label": "Placeholder choice two",
+      "text": [
+        "Placeholder result text for the second choice."
+      ]
+    }
+  ]
+}

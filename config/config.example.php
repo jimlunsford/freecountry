@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Free Country config example. This file documents every config key.
+ *
+ * The real config file never goes in the repo. To make one:
+ *   1. Copy this file to a folder OUTSIDE the project, for example ~/freecountry-config/config.php.
+ *   2. Fill in the values for that machine.
+ *   3. Point the FREECOUNTRY_CONFIG environment variable at it (full path).
+ *
+ * The app refuses to start if the config file sits inside the project folder,
+ * if a key is missing, if a value has the wrong type, or if a key is unknown.
+ *
+ * On the server, the real file is generated there, holds the real database
+ * password, and is readable only by the site's own user.
+ *
+ * Game numbers do not go here. They live in config/balance.php.
+ */
+
+return [
+    'app' => [
+        // "production" for the live site. "development" adds dev-only pages such as /styleguide.
+        'env' => 'development',
+    ],
+
+    'db' => [
+        // Use "localhost" to connect through MariaDB's local socket, or an IP address for TCP.
+        'host' => '127.0.0.1',
+        // MariaDB's port. Ignored when host is "localhost".
+        'port' => 3306,
+        // Database name.
+        'name' => 'freecountry',
+        // Database user. Give it rights on this one database only.
+        'user' => 'freecountry',
+        // The database password. Set it on each machine. Never commit a real one.
+        'password' => '',
+    ],
+
+    'session' => [
+        // true when the site runs on HTTPS (the live and dev sites). Marks the session cookie
+        // Secure and gives it the __Host- prefix. Production refuses false. Set false only for
+        // local testing over plain http.
+        'secure' => false,
+    ],
+
+    'log' => [
+        // Full path to the error log file. Must be outside public/ so it is never served.
+        // __DIR__ is the folder this config file lives in, so the log sits next to it.
+        'path' => __DIR__ . '/logs/freecountry.log',
+    ],
+
+    'content' => [
+        // Full path to a content folder (a checkout of the private content repo).
+        // Leave empty to use the placeholder content in content-sample/.
+        'path' => '',
+    ],
+];

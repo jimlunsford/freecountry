@@ -1,0 +1,9 @@
+# Store text with LF line endings everywhere, so diffs and shell scripts behave.
+* text=auto eol=lf
+
+# Binary files: never touch their bytes.
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.avif binary

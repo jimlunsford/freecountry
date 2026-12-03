@@ -1,0 +1,15 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Check a content folder against the content format. Defaults to content-sample/.
+ *
+ *   bin/content-check
+ *   bin/content-check /path/to/freecountry-content
+ */
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+exit((new FreeCountry\Cli\ContentCheckCommand(dirname(__DIR__), STDOUT, STDERR))->run(array_slice($argv, 1)));

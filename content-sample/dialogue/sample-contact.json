@@ -1,0 +1,14 @@
+{
+  "id": "sample-contact",
+  "note": "Sample content. Real dialogue lives in the private content repo.",
+  "speaker": "Sample Contact",
+  "lines": {
+    "greeting": [
+      "Placeholder greeting line.",
+      "Another placeholder greeting. The game picks one line from the list."
+    ],
+    "farewell": [
+      "Placeholder farewell line."
+    ]
+  }
+}

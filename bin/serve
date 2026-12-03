@@ -1,0 +1,38 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Run the game locally with PHP's built-in web server. For development only.
+ *
+ *   FREECOUNTRY_CONFIG=/full/path/to/config.php bin/serve
+ *
+ * Optional: HOST (default 127.0.0.1) and PORT (default 8000).
+ * Use HOST=0.0.0.0 to test from a phone on the same network.
+ */
+
+$root = dirname(__DIR__);
+
+if (getenv('FREECOUNTRY_CONFIG') === false) {
+    fwrite(STDERR, "Set FREECOUNTRY_CONFIG to the full path of your config file first.\n");
+    fwrite(STDERR, "Copy config/config.example.php to a folder outside the project to start one.\n");
+    exit(1);
+}
+
+$host = getenv('HOST');
+$host = is_string($host) && $host !== '' ? $host : '127.0.0.1';
+$port = getenv('PORT');
+$port = is_string($port) && $port !== '' ? $port : '8000';
+
+fwrite(STDOUT, sprintf("Free Country running at http://%s:%s (Ctrl+C to stop)\n", $host, $port));
+
+passthru(sprintf(
+    '%s -S %s -t %s %s',
+    escapeshellarg(PHP_BINARY),
+    escapeshellarg($host . ':' . $port),
+    escapeshellarg($root . '/public'),
+    escapeshellarg($root . '/public/index.php'),
+), $code);
+
+exit($code);
