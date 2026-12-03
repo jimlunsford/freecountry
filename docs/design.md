@@ -121,8 +121,8 @@ All of them are on the style guide page.
   form that posts with its CSRF token, or a disabled button with a note. One per scene is the main
   action, in rust.
 - **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
-  Map. The current tab has a rust bar on top. Map is not available yet: it is not a link, it shows a
-  "Soon" stamp, and screen readers hear "not yet available".
+  Map. The current tab has a rust bar on top. A tab whose screen is not built yet is not a link: it
+  shows a "Soon" stamp, and screen readers hear "not yet available". Today only Town is built.
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
 - **Stats.** Square readout boxes for level, day and the like.

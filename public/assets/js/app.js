@@ -7,4 +7,30 @@
   // iOS Safari only shows :active styles when a touch listener exists.
   // This empty, passive listener lets buttons press in the instant a finger lands.
   document.addEventListener('touchstart', function () {}, { passive: true });
+
+  // Password fields: a Show button that swaps the field between hidden and plain text.
+  // The button is hidden in the HTML and only appears here, so it never shows without
+  // a script to run it.
+  document.querySelectorAll('[data-reveal]').forEach(function (button) {
+    var input = document.getElementById(button.getAttribute('data-reveal'));
+    if (!input) {
+      return;
+    }
+
+    button.hidden = false;
+    button.addEventListener('click', function () {
+      var showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      button.textContent = showing ? 'Show' : 'Hide';
+      button.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      input.focus();
+    });
+
+    // Hide the password again before the form is sent, so the browser offers to save it.
+    if (input.form) {
+      input.form.addEventListener('submit', function () {
+        input.type = 'password';
+      });
+    }
+  });
 })();

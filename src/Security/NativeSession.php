@@ -77,6 +77,13 @@ final class NativeSession implements SessionStore
         session_regenerate_id(true);
     }
 
+    public function clear(): void
+    {
+        if ($this->resume()) {
+            $_SESSION = [];
+        }
+    }
+
     /**
      * Start the session only if the browser sent a session cookie.
      */

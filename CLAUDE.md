@@ -113,6 +113,7 @@ public/                 The web root. Nothing outside it is served.
 src/                    Application code. Namespace FreeCountry\, autoloaded by Composer.
   App.php               Builds services, handles a request, turns errors into error pages.
   helpers.php           e(), the escaping helper.
+  Account/              Players, sign-up, login, remember-me, throttles, invites, password and name rules.
   Balance/              Reads config/balance.php.
   Cli/                  The code behind the bin/ scripts.
   Clock/                Game time.
@@ -121,14 +122,17 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
   Controller/           Thin page handlers.
   Database/             PDO wrapper and the migration runner.
   Design/               Color tokens and WCAG contrast math.
-  Http/                 Request, Response, Router, security headers.
+  Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
+  Mail/                 The emails, the outbox, and the SMTP and log mailers.
   Security/             Sessions and CSRF.
   Support/              Logger, error handler, small helpers.
   View/                 Templates, asset URLs, the art helper, HUD helpers.
-templates/              Plain PHP templates. partials/ holds the scene card and its parts.
+templates/              Plain PHP templates. partials/ holds the scene card and its parts. email/ holds
+                        the HTML email layout.
 config/                 config.example.php, balance.php and routes.php.
 migrations/             Numbered SQL files, applied once each, in order.
-bin/                    migrate, content-check, lint, serve.
+bin/                    migrate, content-check, lint, serve, invite, admin.
+resources/              Data the code reads that isn't content: the hashed common password list.
 deploy/                 freecountry-deploy (the server's deploy script) and examples/ of the server
                         files, with made-up names. docs/server.md explains them.
 content-sample/         Placeholder content in the real format.
@@ -143,11 +147,19 @@ docs/                   Build plan, decisions, design, content format, the build
   `Cache-Control: no-store`. Any exception is logged with a short reference code, and the player sees a
   plain error page with that code. Players never see error details.
 - Config: the path comes from the `FREECOUNTRY_CONFIG` environment variable. The file must sit outside
-  the project folder. Every key is required and checked. See config/config.example.php.
+  the project folder. Every key is required and checked. Extra keys are allowed, so add a new key to
+  the server's config before deploying the code that reads it. See config/config.example.php.
 - Development and production: `app.env` is "development" or "production". The style guide at
   /styleguide exists only in development.
 - Pages: controllers call `$view->page('template', [...])`. Game screens are built on the scene card:
-  `$view->scene([...])`. Logged-in screens pass `activeTab` to get the bottom tab bar.
+  `$view->scene([...])`. Logged-in screens pass `activeTab` to get the bottom tab bar. A tab whose
+  screen isn't built yet shows "Soon": mark it available in the pull request that builds its screen.
+- Accounts: `$app->auth()->player($request, $now)` is the logged-in player or null. Logged-in pages
+  redirect to /login without one. Account work (sign-up, login, reset) goes through `$app->accounts()`.
+- Email: code adds emails to `$app->outbox()`. They are sent after the page is out, so a page that
+  sends an email takes no longer than one that doesn't. `mail.transport` "log" writes them to the log
+  instead, for tests and local runs. Email templates (templates/email/) may use style attributes,
+  because email clients ignore stylesheets. They never load scripts, images or anything remote.
 - Migrations: add a new numbered file, like migrations/0002_create_players.sql. Never edit one that has
   run anywhere; the runner spots edits by checksum. Migrations only go forward. Roll back by restoring a
   backup, so back up before migrating the live site.
@@ -167,6 +179,9 @@ bin/content-check content-sample      # Check a content folder against the forma
 FREECOUNTRY_CONFIG=/full/path/config.php bin/serve            # Run locally on http://127.0.0.1:8000
 FREECOUNTRY_CONFIG=/full/path/config.php bin/migrate          # Apply pending migrations.
 FREECOUNTRY_CONFIG=/full/path/config.php bin/migrate --status # List migrations. Changes nothing.
+FREECOUNTRY_CONFIG=/full/path/config.php bin/invite create 3  # Make three invite codes. --note adds a note.
+FREECOUNTRY_CONFIG=/full/path/config.php bin/invite list      # List invite codes and their status.
+FREECOUNTRY_CONFIG=/full/path/config.php bin/admin grant EMAIL # Mark an account as admin. revoke undoes it.
 ```
 
 Database tests need a MariaDB database whose name ends in `_test`. Set `FC_TEST_DB_HOST`,

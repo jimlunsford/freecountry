@@ -13,6 +13,9 @@ declare(strict_types=1);
  * @var string $contentHtml
  * @var string|null $activeTab
  * @var list<string> $styles Extra stylesheets under public/assets/, like "css/styleguide.css".
+ * @var bool $fullBleed True lets the page run edge to edge, like the landing poster.
+ * @var bool $ageNote False leaves "Ages 13 and up" out of the footer, on the sign-up step
+ *                    that asks for a birthday, so that question stays neutral.
  */
 
 $title = $pageTitle === 'Free Country' ? $pageTitle : $pageTitle . ' | Free Country';
@@ -36,14 +39,23 @@ $hasTabbar = $activeTab !== null;
 </head>
 <body class="<?= e($hasTabbar ? 'has-tabbar' : 'no-tabbar') ?>">
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="page shell">
+  <div class="<?= e($fullBleed ? 'page page--full' : 'page shell') ?>">
     <main class="main" id="main">
 <?= $contentHtml ?>
     </main>
 <?php if (!$hasTabbar): ?>
-    <footer class="site-footer">
-      <p>A <a href="https://phoenix233.com">Phoenix 2:33 LLC</a> game by <a href="https://jimlunsford.com">Jim Lunsford</a>.</p>
-      <p>&copy; <?= e($view->clock()->now()->format('Y')) ?> Phoenix 2:33 LLC. All rights reserved.</p>
+    <footer class="<?= e($fullBleed ? 'site-footer shell' : 'site-footer') ?>">
+      <ul class="footer-links">
+        <li><a href="/terms">Terms</a></li>
+        <li><a href="/privacy">Privacy</a></li>
+        <li><a href="/about">About</a></li>
+      </ul>
+<?php if ($ageNote): ?>
+      <p>Ages 13 and up. Free. Plays in your browser.</p>
+<?php else: ?>
+      <p>Free. Plays in your browser.</p>
+<?php endif ?>
+      <p><a class="footer-owner" href="https://phoenix233.com">&copy; Phoenix 2:33 LLC</a></p>
 <?php if ($view->isDevelopment()): ?>
       <p>Development mode. <a href="/styleguide">Style guide</a></p>
 <?php endif ?>

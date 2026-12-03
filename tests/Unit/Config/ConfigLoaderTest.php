@@ -98,12 +98,23 @@ final class ConfigLoaderTest extends TestCase
         self::assertStringContainsString('Missing key "session.secure"', $message);
     }
 
-    public function testReportsUnknownKeys(): void
+    public function testAMisspelledKeyIsReportedAsMissing(): void
     {
         $data = $this->validData($this->makeTempDirectory());
-        $data['db']['pasword'] = 'typo';
+        $data['db']['pasword'] = $data['db']['password'];
+        unset($data['db']['password']);
 
-        self::assertStringContainsString('Unknown key "db.pasword"', $this->problemsFor($data));
+        self::assertStringContainsString('Missing key "db.password"', $this->problemsFor($data));
+    }
+
+    public function testKeysFromANewerReleaseAreAllowed(): void
+    {
+        // A key added to the config before the release that reads it, or kept after a rollback.
+        $data = $this->validData($this->makeTempDirectory());
+        $data['mail']['from_later_release'] = true;
+        $data['later'] = ['setting' => 'value'];
+
+        self::assertSame('production', $this->loader()->fromArray($data)->environment());
     }
 
     public function testReportsWrongTypes(): void
@@ -136,14 +147,21 @@ final class ConfigLoaderTest extends TestCase
         yield 'missing relative content folder' => ['content.path', 'no-such-folder', 'points to a folder that does not exist'];
         yield 'content inside the web root' => ['content.path', 'public/assets', 'must point outside public/'];
         yield 'test error button in production' => ['app.test_error_button', true, 'must be false in production'];
+        yield 'site address with a path' => ['app.url', 'https://dev.freecountrygame.com/', 'no path or trailing slash'];
+        yield 'site address without a scheme' => ['app.url', 'dev.freecountrygame.com', 'no path or trailing slash'];
+        yield 'plain http in production' => ['app.url', 'http://freecountrygame.com', 'must start with https:// in production'];
+        yield 'unknown mail transport' => ['mail.transport', 'sendmail', 'must be one of: smtp, log'];
+        yield 'emails to the log in production' => ['mail.transport', 'log', 'must be "smtp" in production'];
+        yield 'smtp without a key' => ['mail.smtp.password', '', 'Key "mail.smtp.password" must not be empty when mail.transport is "smtp"'];
+        yield 'smtp without a login' => ['mail.smtp.user', '', 'Key "mail.smtp.user" must not be empty'];
+        yield 'smtp without a host' => ['mail.smtp.host', '', 'Key "mail.smtp.host" must not be empty'];
+        yield 'smtp port zero' => ['mail.smtp.port', 0, 'Key "mail.smtp.port" must be between 1 and 65535'];
     }
 
     #[DataProvider('badValues')]
     public function testRejectsBadValues(string $key, mixed $value, string $expected): void
     {
-        $data = $this->validData($this->makeTempDirectory());
-        [$group, $name] = explode('.', $key);
-        $data[$group][$name] = $value;
+        $data = self::withValue($this->validData($this->makeTempDirectory()), explode('.', $key), $value);
 
         self::assertStringContainsString($expected, $this->problemsFor($data));
     }
@@ -233,6 +251,31 @@ final class ConfigLoaderTest extends TestCase
         $dump = (string) ob_get_clean();
 
         self::assertStringNotContainsString('hunter2-secret', $dump);
+        self::assertStringNotContainsString('relay-key-secret', $dump, 'The SMTP key stays hidden too.');
+    }
+
+    /**
+     * The config data with one nested key, like mail.smtp.port, set to a new value.
+     *
+     * @param array<array-key, mixed> $data
+     * @param list<string> $path
+     * @return array<array-key, mixed>
+     */
+    private static function withValue(array $data, array $path, mixed $value): array
+    {
+        $key = array_shift($path);
+        if ($key === null) {
+            return $data;
+        }
+
+        if ($path === []) {
+            $data[$key] = $value;
+        } else {
+            $child = $data[$key] ?? [];
+            $data[$key] = self::withValue(is_array($child) ? $child : [], $path, $value);
+        }
+
+        return $data;
     }
 
     private function loader(): ConfigLoader
@@ -241,12 +284,12 @@ final class ConfigLoaderTest extends TestCase
     }
 
     /**
-     * @return array{app: array<string, mixed>, db: array<string, mixed>, session: array<string, mixed>, log: array<string, mixed>, content: array<string, mixed>}
+     * @return array{app: array<string, mixed>, db: array<string, mixed>, session: array<string, mixed>, log: array<string, mixed>, mail: array{transport: string, smtp: array<string, mixed>}, content: array<string, mixed>}
      */
     private function validData(string $dir): array
     {
         return [
-            'app' => ['env' => 'production', 'test_error_button' => false],
+            'app' => ['env' => 'production', 'url' => 'https://freecountrygame.com', 'test_error_button' => false],
             'db' => [
                 'host' => '127.0.0.1',
                 'port' => 3306,
@@ -256,12 +299,16 @@ final class ConfigLoaderTest extends TestCase
             ],
             'session' => ['secure' => true],
             'log' => ['path' => $dir . '/logs/freecountry.log'],
+            'mail' => [
+                'transport' => 'smtp',
+                'smtp' => ['host' => 'smtp-relay.example.com', 'port' => 465, 'user' => 'relay-user', 'password' => 'relay-key-secret'],
+            ],
             'content' => ['path' => ''],
         ];
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<array-key, mixed> $data
      */
     private function problemsFor(array $data): string
     {

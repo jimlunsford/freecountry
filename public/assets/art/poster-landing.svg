@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: Columbus at night under occupation, a drone over the courthouse tower, searchlights in the sky</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e110c"/>
+      <stop offset="0.45" stop-color="#161a13"/>
+      <stop offset="0.7" stop-color="#2b2418"/>
+      <stop offset="0.85" stop-color="#5a2f18"/>
+      <stop offset="1" stop-color="#0e110c"/>
+    </linearGradient>
+    <radialGradient id="fire" cx="0.7" cy="0.78" r="0.45">
+      <stop offset="0" stop-color="#cc5f33" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#cc5f33" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ebe8dc" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ebe8dc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="smoke" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#5d6a4c" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#5d6a4c" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000000" fill-opacity="0.18"/>
+    </pattern>
+  </defs>
+
+  <rect width="720" height="1280" fill="url(#sky)"/>
+  <rect y="600" width="720" height="680" fill="url(#fire)"/>
+
+  <polygon points="150,980 40,120 120,110" fill="url(#beam)"/>
+  <polygon points="600,990 700,180 630,150" fill="url(#beam)"/>
+
+  <path d="M520 900 C496 820 548 770 524 700 C506 640 552 590 532 520 L584 520 C604 590 562 640 578 700 C600 770 552 820 574 900 Z" fill="url(#smoke)"/>
+
+  <g fill="#ebe8dc" fill-opacity="0.5">
+    <circle cx="90" cy="210" r="1.5"/>
+    <circle cx="240" cy="140" r="1.2"/>
+    <circle cx="420" cy="90" r="1.5"/>
+    <circle cx="560" cy="250" r="1.2"/>
+    <circle cx="660" cy="120" r="1.5"/>
+    <circle cx="330" cy="300" r="1.2"/>
+  </g>
+
+  <g transform="translate(360 430)">
+    <rect x="-70" y="-6" width="140" height="12" fill="#141a10"/>
+    <rect x="-18" y="-16" width="36" height="30" fill="#141a10"/>
+    <rect x="-96" y="-14" width="34" height="6" fill="#1f2519"/>
+    <rect x="62" y="-14" width="34" height="6" fill="#1f2519"/>
+    <rect x="-4" y="14" width="8" height="10" fill="#141a10"/>
+    <circle cx="0" cy="30" r="5" fill="#ff4d3d"/>
+    <polygon points="-6,34 6,34 120,560 -120,560" fill="#ff4d3d" fill-opacity="0.08"/>
+  </g>
+
+  <path fill="#1a2016" d="M0 1010 V940 H50 V910 H96 V930 H130 V880 H170 V920 H230 V900 H262 V940 H300 V950 H420 V900 H470 V930 H520 V890 H570 V925 H620 V905 H670 V940 H720 V1010 Z"/>
+
+  <g fill="#141a10">
+    <rect x="320" y="780" width="80" height="230"/>
+    <rect x="300" y="900" width="120" height="110"/>
+    <polygon points="314,782 360,700 406,782"/>
+    <rect x="354" y="660" width="12" height="44"/>
+  </g>
+  <circle cx="360" cy="820" r="20" fill="none" stroke="#d4b660" stroke-width="3" stroke-opacity="0.85"/>
+  <path d="M360 806 V820 H370" fill="none" stroke="#d4b660" stroke-width="3" stroke-opacity="0.85"/>
+  <g fill="#d4b660" fill-opacity="0.7">
+    <rect x="318" y="930" width="10" height="14"/>
+    <rect x="392" y="930" width="10" height="14"/>
+    <rect x="336" y="870" width="8" height="12"/>
+  </g>
+
+  <g fill="#141a10">
+    <rect x="96" y="790" width="10" height="150"/>
+    <rect x="150" y="790" width="10" height="150"/>
+    <rect x="84" y="740" width="88" height="56"/>
+    <polygon points="80,742 128,708 176,742"/>
+  </g>
+  <rect x="104" y="760" width="48" height="16" fill="none" stroke="#a4a694" stroke-width="2"/>
+
+  <rect y="1000" width="720" height="280" fill="#0e110c"/>
+  <g stroke="#3a4331" stroke-width="3">
+    <path d="M0 1012 H720" />
+    <path d="M0 1036 H720" />
+  </g>
+  <g fill="#3a4331">
+    <rect x="40" y="990" width="6" height="70"/>
+    <rect x="220" y="990" width="6" height="70"/>
+    <rect x="400" y="990" width="6" height="70"/>
+    <rect x="580" y="990" width="6" height="70"/>
+  </g>
+  <g stroke="#5d6a4c" stroke-width="2" fill="none">
+    <path d="M0 1004 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8 l12 -8 l12 8"/>
+  </g>
+
+  <rect width="720" height="1280" fill="url(#scan)"/>
+</svg>

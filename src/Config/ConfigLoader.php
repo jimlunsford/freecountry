@@ -13,8 +13,12 @@ use FreeCountry\Support\Settings;
  * The file lives outside the project folder. Its path comes from the FREECOUNTRY_CONFIG
  * environment variable. config/config.example.php documents every key.
  *
- * Validation is strict on purpose: a missing key, a wrong type or an unknown key
- * (usually a typo) stops the app with a clear message instead of failing later.
+ * Validation is strict on purpose: a missing key or a wrong type stops the app with a clear
+ * message instead of failing later. Every key is required, so a misspelled key stops it too, as
+ * a missing key.
+ *
+ * Keys the code doesn't know are allowed. Then a new key can go into the config before the
+ * release that reads it, and a rollback to an older release still starts.
  */
 final class ConfigLoader
 {
@@ -25,6 +29,7 @@ final class ConfigLoader
      */
     public const KEYS = [
         'app.env' => 'string',
+        'app.url' => 'string',
         'app.test_error_button' => 'bool',
         'db.host' => 'string',
         'db.port' => 'int',
@@ -33,6 +38,11 @@ final class ConfigLoader
         'db.password' => 'string',
         'session.secure' => 'bool',
         'log.path' => 'string',
+        'mail.transport' => 'string',
+        'mail.smtp.host' => 'string',
+        'mail.smtp.port' => 'int',
+        'mail.smtp.user' => 'string',
+        'mail.smtp.password' => 'string',
         'content.path' => 'string',
     ];
 
@@ -135,15 +145,6 @@ final class ConfigLoader
             }
         }
 
-        foreach (array_keys($flat) as $key) {
-            if (!array_key_exists($key, self::KEYS)) {
-                $problems[] = sprintf(
-                    'Unknown key "%s". Check the spelling against config/config.example.php.',
-                    $key,
-                );
-            }
-        }
-
         return $problems;
     }
 
@@ -165,6 +166,34 @@ final class ConfigLoader
 
         if ($config->isProduction() && $config->bool('app.test_error_button')) {
             $problems[] = 'Key "app.test_error_button" must be false in production. The button is a development tool.';
+        }
+
+        $url = $config->string('app.url');
+        if (preg_match(Config::URL, $url) !== 1) {
+            $problems[] = 'Key "app.url" must be the site address with no path or trailing slash, like "https://dev.freecountrygame.com".';
+        } elseif ($config->isProduction() && !str_starts_with($url, 'https://')) {
+            $problems[] = 'Key "app.url" must start with https:// in production.';
+        }
+
+        $transports = [Config::MAIL_SMTP, Config::MAIL_LOG];
+        $transport = $config->string('mail.transport');
+        if (!in_array($transport, $transports, true)) {
+            $problems[] = sprintf('Key "mail.transport" must be one of: %s.', implode(', ', $transports));
+        } elseif ($config->isProduction() && $transport === Config::MAIL_LOG) {
+            $problems[] = 'Key "mail.transport" must be "smtp" in production, so players get their emails.';
+        }
+
+        if ($transport === Config::MAIL_SMTP) {
+            foreach (['mail.smtp.host', 'mail.smtp.user', 'mail.smtp.password'] as $key) {
+                if (trim($config->string($key)) === '') {
+                    $problems[] = sprintf('Key "%s" must not be empty when mail.transport is "smtp".', $key);
+                }
+            }
+        }
+
+        $smtpPort = $config->int('mail.smtp.port');
+        if ($smtpPort < 1 || $smtpPort > 65535) {
+            $problems[] = 'Key "mail.smtp.port" must be between 1 and 65535.';
         }
 
         foreach (['db.host', 'db.name', 'db.user'] as $key) {

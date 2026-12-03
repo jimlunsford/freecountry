@@ -24,6 +24,8 @@ final class View
         'pageTitle' => 'Free Country',
         'activeTab' => null,
         'styles' => [],
+        'fullBleed' => false,
+        'ageNote' => true,
     ];
 
     private const SCENE_DEFAULTS = [
@@ -53,6 +55,8 @@ final class View
      *   pageTitle  The page title. Default "Free Country".
      *   activeTab  The current tab on a logged-in screen, which shows the tab bar. Default null.
      *   styles     Extra stylesheets under public/assets/. Default none.
+     *   fullBleed  True lets the page run edge to edge, like the landing poster. Default false.
+     *   ageNote    False leaves "Ages 13 and up" out of the footer. Default true.
      *
      * @param array<string, mixed> $data
      */

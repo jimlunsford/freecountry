@@ -13,7 +13,9 @@ parameters:
         max: 80499
 
     paths:
+        - bin/admin
         - bin/content-check
+        - bin/invite
         - bin/lint
         - bin/migrate
         - bin/serve

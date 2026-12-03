@@ -16,11 +16,17 @@ final class SourceRulesTest extends TestCase
 
     /** Folders that hold our own text files. vendor/ and the font files are not ours. */
     private const OWN_PATHS = [
-        'bin', 'config', 'content-sample', 'deploy', 'docs', 'migrations', 'public', 'src', 'templates', 'tests', '.github',
+        'bin', 'config', 'content-sample', 'deploy', 'docs', 'migrations', 'public', 'resources', 'src', 'templates', 'tests', '.github',
     ];
 
+    /**
+     * Email templates may use style attributes: email apps ignore stylesheets. They still may not
+     * hold scripts or event handlers, and they load nothing from the web.
+     */
+    private const EMAIL_TEMPLATES = '/templates/email/';
+
     /** Our own files with no extension, outside bin/. */
-    private const OWN_SCRIPTS = ['deploy/freecountry-deploy'];
+    private const OWN_SCRIPTS = ['deploy/freecountry-deploy', 'deploy/freecountry-mail-setup'];
 
     public function testTemplatesOnlyPrintEscapedValuesOrTrustedHtml(): void
     {
@@ -44,8 +50,13 @@ final class SourceRulesTest extends TestCase
 
             self::assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)/i', $html, $file . ' has an inline script.');
             self::assertDoesNotMatchRegularExpression('/<style\b/i', $html, $file . ' has a <style> block.');
-            self::assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $html, $file . ' has a style attribute.');
             self::assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html, $file . ' has an inline event handler.');
+
+            if (str_contains($file, self::EMAIL_TEMPLATES)) {
+                self::assertDoesNotMatchRegularExpression('/<(?:script|img|link|iframe)\b/i', $html, $file . ' loads something into an email.');
+                continue;
+            }
+            self::assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $html, $file . ' has a style attribute.');
         }
     }
 
@@ -85,7 +96,10 @@ final class SourceRulesTest extends TestCase
         }
 
         // Public files call it "the server". Its own hostname and users stay on the server.
-        $files = array_merge(self::files(['deploy'], ['conf', 'md']), [self::ROOT . '/deploy/freecountry-deploy']);
+        $files = array_merge(
+            self::files(['deploy'], ['conf', 'md']),
+            array_map(static fn (string $script): string => self::ROOT . '/' . $script, self::OWN_SCRIPTS),
+        );
         foreach ($files as $file) {
             self::assertDoesNotMatchRegularExpression('#\bvps\d*\.|/home/#i', self::read($file), $file . ' names something on the server.');
         }

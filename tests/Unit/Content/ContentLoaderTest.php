@@ -40,7 +40,7 @@ final class ContentLoaderTest extends TestCase
 
     public function testListsTheIdsOfAType(): void
     {
-        self::assertSame(['intro'], (new ContentLoader(self::SAMPLE))->ids('story'));
+        self::assertSame(['intercept', 'intro'], (new ContentLoader(self::SAMPLE))->ids('story'));
     }
 
     public function testRefusesIdsThatCouldLeaveTheFolder(): void

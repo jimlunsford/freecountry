@@ -15,6 +15,9 @@ final class Response
     /** @var array<string, string> */
     private array $headerNames = [];
 
+    /** @var array<string, Cookie> Keyed by cookie name, so the last word on a cookie wins. */
+    private array $cookies = [];
+
     /**
      * @param array<string, string> $headers
      */
@@ -54,6 +57,27 @@ final class Response
         return $copy;
     }
 
+    public function withCookie(Cookie $cookie): self
+    {
+        $copy = clone $this;
+        $copy->cookies[$cookie->name] = $cookie;
+
+        return $copy;
+    }
+
+    /**
+     * @return list<Cookie>
+     */
+    public function cookies(): array
+    {
+        return array_values($this->cookies);
+    }
+
+    public function cookie(string $name): ?Cookie
+    {
+        return $this->cookies[$name] ?? null;
+    }
+
     /**
      * Add a header only if the response does not already set it.
      */
@@ -81,7 +105,7 @@ final class Response
     }
 
     /**
-     * Send the status, headers and (unless this answers a HEAD request) the body.
+     * Send the status, headers, cookies and (unless this answers a HEAD request) the body.
      */
     public function send(bool $withBody = true): void
     {
@@ -90,6 +114,9 @@ final class Response
             header_remove('X-Powered-By');
             foreach ($this->headers() as $name => $value) {
                 header($name . ': ' . $value, true);
+            }
+            foreach ($this->cookies as $cookie) {
+                header('Set-Cookie: ' . $cookie->header(), false);
             }
         }
 

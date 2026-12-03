@@ -58,7 +58,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_mysql
+          extensions: pdo_mysql, intl, curl, mbstring
           coverage: none
           tools: composer:v2
 
@@ -89,12 +89,14 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v5
 
-      # ShellCheck comes with the runner image. The deploy script runs as root on the server,
+      # ShellCheck comes with the runner image. These scripts run as root on the server,
       # so every warning, down to style notes, fails the build.
-      - name: ShellCheck the deploy script
+      - name: ShellCheck the server scripts
         run: |
           shellcheck --version
-          shellcheck --severity=style deploy/freecountry-deploy
+          shellcheck --severity=style deploy/freecountry-deploy deploy/freecountry-mail-setup
 
       - name: Bash syntax check
-        run: bash -n deploy/freecountry-deploy
+        run: |
+          bash -n deploy/freecountry-deploy
+          bash -n deploy/freecountry-mail-setup

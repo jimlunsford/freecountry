@@ -18,6 +18,8 @@ final class Request
      * @param array<array-key, mixed> $query The query string values ($_GET).
      * @param array<array-key, mixed> $post The form body values ($_POST).
      * @param array<string, string> $headers
+     * @param array<array-key, mixed> $cookies The cookies the browser sent ($_COOKIE).
+     * @param string $ip The address that connected to the web server. Empty when unknown.
      */
     public function __construct(
         public readonly string $method,
@@ -25,6 +27,8 @@ final class Request
         public readonly array $query = [],
         public readonly array $post = [],
         array $headers = [],
+        public readonly array $cookies = [],
+        public readonly string $ip = '',
     ) {
         $normalized = [];
         foreach ($headers as $name => $value) {
@@ -45,7 +49,10 @@ final class Request
             }
         }
 
-        return new self($method, self::pathFromUri($uri), $_GET, $_POST, $headers);
+        // nginx talks to PHP directly, so REMOTE_ADDR is the visitor. No proxy header is trusted.
+        $ip = is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '';
+
+        return new self($method, self::pathFromUri($uri), $_GET, $_POST, $headers, $_COOKIE, $ip);
     }
 
     /**
@@ -80,6 +87,16 @@ final class Request
     public function queryString(string $name): ?string
     {
         $value = $this->query[$name] ?? null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * A cookie's value, or null if the browser did not send it.
+     */
+    public function cookie(string $name): ?string
+    {
+        $value = $this->cookies[$name] ?? null;
 
         return is_string($value) ? $value : null;
     }

@@ -25,7 +25,7 @@ final class MigrateCommandTest extends DatabaseTestCase
         $settings = self::settings();
         $dir = $this->makeTempDirectory();
         self::writeFile($dir . '/config.php', '<?php return ' . var_export([
-            'app' => ['env' => 'development', 'test_error_button' => false],
+            'app' => ['env' => 'development', 'url' => 'http://127.0.0.1:8000', 'test_error_button' => false],
             'db' => [
                 'host' => $settings['host'],
                 'port' => $settings['port'],
@@ -35,6 +35,7 @@ final class MigrateCommandTest extends DatabaseTestCase
             ],
             'session' => ['secure' => false],
             'log' => ['path' => $dir . '/logs/freecountry.log'],
+            'mail' => ['transport' => 'log', 'smtp' => ['host' => '', 'port' => 465, 'user' => '', 'password' => '']],
             'content' => ['path' => ''],
         ], true) . ';');
 

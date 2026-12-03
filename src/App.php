@@ -4,21 +4,44 @@ declare(strict_types=1);
 
 namespace FreeCountry;
 
+use FreeCountry\Account\Accounts;
+use FreeCountry\Account\Auth;
+use FreeCountry\Account\CommonPasswords;
+use FreeCountry\Account\EmailTokens;
+use FreeCountry\Account\InviteCodes;
+use FreeCountry\Account\LoginThrottle;
+use FreeCountry\Account\PasswordPolicy;
+use FreeCountry\Account\PlayerName;
+use FreeCountry\Account\Players;
+use FreeCountry\Account\PwnedPasswords;
+use FreeCountry\Account\RateLimiter;
+use FreeCountry\Account\RememberTokens;
+use FreeCountry\Account\SignUp;
+use FreeCountry\Account\WordFilter;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Config\Config;
 use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Database\Database;
+use FreeCountry\Design\Palette;
+use FreeCountry\Http\CurlHttpClient;
+use FreeCountry\Http\HttpClient;
 use FreeCountry\Http\MatchStatus;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
 use FreeCountry\Http\SecurityHeaders;
+use FreeCountry\Mail\AccountEmails;
+use FreeCountry\Mail\LogMailer;
+use FreeCountry\Mail\Mailer;
+use FreeCountry\Mail\Outbox;
+use FreeCountry\Mail\SmtpMailer;
 use FreeCountry\Security\Csrf;
 use FreeCountry\Security\NativeSession;
 use FreeCountry\Security\SessionStore;
 use FreeCountry\Support\ErrorHandler;
+use FreeCountry\Support\Flash;
 use FreeCountry\Support\Logger;
 use FreeCountry\View\Art;
 use FreeCountry\View\Assets;
@@ -31,8 +54,10 @@ use FreeCountry\View\View;
  *   1. public/index.php calls App::main().
  *   2. Any POST must carry a valid CSRF token, or it stops here with a 403.
  *   3. The router finds the handler from config/routes.php.
- *   4. Every response gets the security headers and Cache-Control: no-store.
+ *   4. Every response gets the security headers, Cache-Control: no-store and any login
+ *      cookies set during the request.
  *   5. Any exception becomes a logged error and a generic error page with a reference code.
+ *   6. After the page is sent and the connection closed, waiting emails go out.
  */
 final class App
 {
@@ -52,14 +77,35 @@ final class App
     private ?Database $database = null;
     private ?Csrf $csrf = null;
     private ?View $view = null;
+    private ?HttpClient $http;
+    private ?Mailer $mailer;
+    private ?Outbox $outbox = null;
+    private ?Players $players = null;
+    private ?Auth $auth = null;
+    private ?Accounts $accounts = null;
+    private ?PasswordPolicy $passwordPolicy = null;
+    private ?PlayerName $playerNames = null;
+    private ?Flash $flash = null;
+    private ?SignUp $signUp = null;
+    private ?Palette $palette = null;
 
+    /**
+     * Tests pass their own session, clock, HTTP client and mailer. The real ones are built
+     * from the config when first needed.
+     */
     public function __construct(
         private readonly string $root,
         private readonly Config $config,
         private readonly Logger $logger,
         ?SessionStore $session = null,
+        ?GameClock $clock = null,
+        ?HttpClient $http = null,
+        ?Mailer $mailer = null,
     ) {
-        $this->session = $session ?? new NativeSession($config->bool('session.secure'));
+        $this->session = $session ?? new NativeSession($config->secureCookies());
+        $this->clock = $clock;
+        $this->http = $http;
+        $this->mailer = $mailer;
         $this->errors = new ErrorHandler(
             $logger,
             function (string $reference): void {
@@ -93,6 +139,28 @@ final class App
 
         $request = Request::fromGlobals();
         $app->handle($request)->send($request->method !== 'HEAD');
+        $app->afterResponse();
+    }
+
+    /**
+     * Once the page is out: save the session, close the connection, then send waiting emails.
+     * The player never waits on the mail server, and a page that sends an email takes no
+     * longer than one that doesn't.
+     */
+    public function afterResponse(): void
+    {
+        if ($this->outbox === null || $this->outbox->pending() === []) {
+            return;
+        }
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+
+        $this->outbox->flush();
     }
 
     public function handle(Request $request): Response
@@ -101,6 +169,10 @@ final class App
             $response = $this->dispatch($request);
         } catch (\Throwable $exception) {
             $response = $this->errorResponse(500, $this->errors->report($exception));
+        }
+
+        foreach ($this->auth?->cookies() ?? [] as $cookie) {
+            $response = $response->withCookie($cookie);
         }
 
         return SecurityHeaders::apply($response)->withDefaultHeader('Cache-Control', 'no-store');
@@ -167,6 +239,109 @@ final class App
     public function csrf(): Csrf
     {
         return $this->csrf ??= new Csrf($this->session);
+    }
+
+    public function session(): SessionStore
+    {
+        return $this->session;
+    }
+
+    public function flash(): Flash
+    {
+        return $this->flash ??= new Flash($this->session);
+    }
+
+    public function signUp(): SignUp
+    {
+        return $this->signUp ??= new SignUp($this->session);
+    }
+
+    public function http(): HttpClient
+    {
+        return $this->http ??= new CurlHttpClient();
+    }
+
+    public function palette(): Palette
+    {
+        return $this->palette ??= Palette::fromFile($this->root . '/public/assets/css/app.css');
+    }
+
+    /**
+     * Where email goes: Brevo's SMTP relay, or the log (mail.transport "log").
+     */
+    public function mailer(): Mailer
+    {
+        if ($this->mailer === null) {
+            $this->mailer = $this->config->string('mail.transport') === Config::MAIL_LOG
+                ? new LogMailer($this->logger)
+                : new SmtpMailer(
+                    $this->config->string('mail.smtp.host'),
+                    $this->config->int('mail.smtp.port'),
+                    $this->config->string('mail.smtp.user'),
+                    $this->config->string('mail.smtp.password'),
+                    $this->config->host(),
+                );
+        }
+
+        return $this->mailer;
+    }
+
+    public function outbox(): Outbox
+    {
+        return $this->outbox ??= new Outbox($this->mailer(), $this->logger);
+    }
+
+    public function players(): Players
+    {
+        return $this->players ??= new Players($this->db());
+    }
+
+    public function auth(): Auth
+    {
+        return $this->auth ??= new Auth(
+            $this->session,
+            $this->csrf(),
+            $this->players(),
+            new RememberTokens($this->db()),
+            $this->logger,
+            $this->config->secureCookies(),
+        );
+    }
+
+    public function accounts(): Accounts
+    {
+        return $this->accounts ??= new Accounts(
+            $this->db(),
+            $this->players(),
+            new InviteCodes($this->db()),
+            EmailTokens::verification($this->db()),
+            EmailTokens::reset($this->db()),
+            new RememberTokens($this->db()),
+            new LoginThrottle($this->db()),
+            new RateLimiter($this->db()),
+            $this->outbox(),
+            new AccountEmails($this->view(), $this->palette(), $this->config->url()),
+        );
+    }
+
+    public function passwordPolicy(): PasswordPolicy
+    {
+        return $this->passwordPolicy ??= new PasswordPolicy(
+            new CommonPasswords($this->root . '/resources/common-passwords/sha256-16.txt'),
+            new PwnedPasswords($this->http()),
+            $this->logger,
+        );
+    }
+
+    /**
+     * Player name rules, with the slur filter and the reserved names from the content folder.
+     */
+    public function playerNames(): PlayerName
+    {
+        return $this->playerNames ??= new PlayerName(
+            new WordFilter($this->content()->filter('slurs')),
+            new WordFilter($this->content()->filter('reserved-names')),
+        );
     }
 
     public function view(): View
