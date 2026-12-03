@@ -105,7 +105,7 @@ files it does not understand instead of misreading them. `"name"` and `"note"` a
 
 - `"choices"` holds one to four choices, because a scene shows at most four buttons.
 - Each choice needs an `"id"` (unique within the event), a `"label"` and `"text"`.
-- What a choice does to the player (damage, money, items) is game logic and numbers. It lives in code
+- What a choice does to the player (damage, supplies, items) is game logic and numbers. It lives in code
   and the balance file, keyed by the event and choice ids, never in the content file.
 
 ## filters/

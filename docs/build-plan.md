@@ -1,64 +1,74 @@
 # Build plan
 
-Free Country is built in six phases. Each phase is a few prompts, and each prompt is one pull request
-that Jim tests and merges. This is the plan in brief. The detail lives in Jim's planning chat, and this
-file changes as each phase is planned.
+Free Country is built in phases. Each phase is a few prompts, and each prompt is one pull request that
+Jim tests and merges. The detail lives in Jim's planning chat, and this file changes as each phase is
+planned.
 
-## 1. Foundation
+## The first build
 
-The ground everything else stands on. No game features yet.
+The first build is one playable Columbus, tested by Jim alone.
 
-- The two repos, the code skeleton and the rules file (CLAUDE.md).
-- The security base: escaped output, prepared statements, CSRF on every form, secure sessions,
-  security headers, error pages that never leak details.
-- The tactical HUD look: fonts, colors, the scene card, the tab bar, and a style guide page.
-- The balance file, the art helper, the content loader and the migration runner.
-- Tests and CI on every push.
-- The server: the dev and live sites with HTTPS, the database, and a safe way to deploy.
-- Player accounts: sign up, log in, passwords, and email through Brevo.
+## Phase 1: Foundation
 
-## 2. Core loop
+- The repos and the skeleton. Done.
+- The dev site on the server, with HTTPS, a password and a safe deploy.
+- The landing page.
+- Sign-up with email verification, the password rules and the age gate.
+- Login and password reset.
+- Email through Brevo.
 
-The daily turn that makes it a game.
+The live site comes later, before outside players.
 
-- The 0400 reset: a fresh game day, with patrols refilled.
-- Patrols: head out, meet an enemy or an event, come back.
-- Combat: attack, take damage, win or lose, with every number from the balance file.
-- Health, healing, XP, levels and money.
-- The Town, Patrol and Safehouse screens, built on the scene card.
+## Phase 2: Core loop
 
-## 3. Gear and growth
+- The town screen.
+- Patrols. The player picks Quiet, Patrol or Hunt, then gets a fight or an event.
+- Fights with five moves: Attack, Aim, Take cover, Bandage and Fall back. Plus Fight it out.
+- Winning, losing and falling back.
+- The aid station.
+- The stash.
+- The 0400 reset.
+- Real numbers in the balance file.
+- Test tools that exist only in development.
 
-Reasons to keep coming back.
+## Phase 3: Gear and growth
 
-- Gear slots and items, and the Gear screen.
-- Shops and prices.
-- More enemies and a level curve up to the top level.
-- Upgrades, and the economy tuned so money stays meaningful.
+- XP and levels, up to level 10.
+- Weapon, armor and kit slots, with a pack that holds 10 items.
+- All 24 enemies.
+- The scavenger's shop.
+- The gear screen.
 
-## 4. Story
+## Phase 4: Story
 
-Columbus under occupation, told a day at a time.
+- The opening night, with a tutorial fight.
+- Story briefings at level milestones.
+- Daily bounties.
+- The second-wind item.
+- Patrol events.
+- The town's two bosses.
 
-- The story, written in the private content repo: the intro, the main thread and the ending.
-- Contacts in town and their dialogue.
-- Patrol events with choices.
-- Progress toward freeing the town, and the Map screen to show it.
+## Phase 5: Social
 
-## 5. Social
+- The radio net, a public feed with posts, replies and reactions. Text only.
+- Player profiles, with follow and block.
+- Leaderboards.
+- Moderation tools.
+- Settings and About.
 
-Other players in the same town.
+There are no direct messages and no player-vs-player fights. docs/decisions.md says why.
 
-- Daily news and a leaderboard.
-- Messages between players, with the slur filter.
-- Player against player, kept fair for people who play a few minutes a day.
-- Tools for Jim to moderate.
+## Phase 6: Polish
 
-## 6. Polish
+- Motion and feel.
+- The final art, swapped in by name.
+- An accessibility pass.
+- A balance pass.
 
-Ready for launch.
+## Later, after the first build
 
-- Finished art, swapped in by name over the placeholders.
-- A first-day walkthrough for new players.
-- An accessibility review on real phones, with screen readers and large text.
-- Speed, backups, monitoring and a launch checklist.
+- The map and travel.
+- Other towns.
+- Story quests.
+- Crews.
+- Paid extras.

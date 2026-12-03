@@ -6,7 +6,7 @@ declare(strict_types=1);
  * The bottom tab bar on logged-in screens. Pass the id of the current tab.
  *
  * Tabs marked unavailable show a "Soon" tag and are not links. The screens behind
- * the other tabs arrive in Phase 2, so for now those links lead to "Off the map".
+ * the other tabs arrive in Phases 2 and 3, so for now those links lead to "Off the map".
  *
  * @var \FreeCountry\View\View $view
  * @var string $activeTab

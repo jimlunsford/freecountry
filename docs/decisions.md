@@ -96,3 +96,12 @@ made them. If a decision changes, edit it here and say what replaced it.
 
 - **GitHub Actions on ubuntu-24.04 with a MariaDB 10.11 service container.** Standard hosted runners
   only. Lint, PHPStan, the content check and PHPUnit run on every push and pull request.
+
+## Phase 1, prompt 1 fixes: game design calls
+
+- **No direct messages and no player-vs-player.** This is for player safety and fairness, with players
+  as young as 13. Players talk only in public, on the radio net, and fight only the game's enemies.
+- **Supplies are the only currency.** There is no money. Every price and reward is counted in
+  supplies, so there is one number to read and one to balance.
+- **The level cap is 10 for chapter one.** It rises with each chapter. The cap lives in the balance
+  file as `player.max_level`.

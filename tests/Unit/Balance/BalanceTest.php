@@ -36,7 +36,7 @@ final class BalanceTest extends TestCase
         self::assertGreaterThan(0, $balance->int('patrol.per_day'));
         self::assertGreaterThan(0, $balance->int('player.starting_health'));
         self::assertGreaterThan(1, $balance->int('player.max_level'));
-        self::assertGreaterThanOrEqual(0, $balance->int('economy.starting_money'));
+        self::assertGreaterThanOrEqual(0, $balance->int('economy.starting_supplies'));
     }
 
     public function testAskingForTheWrongTypeFailsLoudly(): void
