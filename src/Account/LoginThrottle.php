@@ -128,6 +128,14 @@ final class LoginThrottle
         return $wait;
     }
 
+    /**
+     * Delete every login attempt made with this email, from any network. Returns how many rows went.
+     */
+    public function forget(string $email): int
+    {
+        return $this->db->execute('DELETE FROM login_attempts WHERE email_hash = ?', [self::emailHash($email)]);
+    }
+
     public static function emailHash(string $email): string
     {
         return hash('sha256', 'email|' . EmailAddress::key($email));

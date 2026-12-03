@@ -48,6 +48,12 @@ final class Accounts
     private const SCOPE_RESET_NETWORK = 'reset-network';
     private const SCOPE_INVITE_NETWORK = 'invite-failure-network';
 
+    /**
+     * The rate-limit scopes counted against an email address. Deleting a player clears these.
+     * A new scope keyed by email goes in this list too.
+     */
+    public const EMAIL_LIMIT_SCOPES = [self::SCOPE_VERIFY, self::SCOPE_EXISTS, self::SCOPE_RESET_EMAIL];
+
     public function __construct(
         private readonly Database $db,
         private readonly Players $players,
