@@ -22,9 +22,9 @@ declare(strict_types=1);
   <p>Your password is stored only as a one-way hash, which can't be turned back into the password.</p>
   <p>If you give an age under 13, sign-up stops and we keep nothing you typed. A cookie with nothing personal in it keeps that browser from signing up for 30 days.</p>
   <h2>Who else sees it</h2>
-  <p>Account emails go out through Brevo, an email service. Brevo gets your email address and the message, and nothing else.</p>
+  <p>Account emails go out through Brevo, an email service. Brevo gets your email address and the message. Brevo also adds a hidden image to each email and sends its links through Brevo first, so it can count when an email is opened and when a link in it is tapped.</p>
   <p>When you pick a password, we check it against Pwned Passwords, a list of passwords seen in data breaches. Only the first 5 characters of a hash of the password leave our server. The password itself never does.</p>
-  <p>No ads. No trackers. We don't sell or share your information.</p>
+  <p>No ads, and no trackers on the game's pages. We don't sell or share your information.</p>
   <h2>Cookies</h2>
   <p>We use a cookie to keep you logged in while you play, and another if you choose to stay logged in for 30 days. The only other one is the sign-up stop described above.</p>
   <h2>Your account</h2>

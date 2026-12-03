@@ -211,6 +211,15 @@ made them. If a decision changes, edit it here and say what replaced it.
   game's colors, taken from the CSS tokens, with inline styles because email clients ignore stylesheets.
   No images, no remote files, no tracking pixels and no tracked links. Every link is also written out in
   full, for mail apps that show only text.
+- **Brevo adds its own open and click tracking, and it stays on.** Brevo puts a hidden image in the
+  HTML version of every email and sends its links through Brevo's servers first. Its per-contact
+  tracking consent setting, set to not track unknown contacts, did not remove either one from email
+  sent over SMTP. Brevo's API can mark each email as not tracked, but moving to the API is not worth it
+  for account email. Jim decided to leave it. The Privacy page says what Brevo counts. The plain text
+  version keeps the game's own links.
+- **Brevo also adds a List-Unsubscribe header to every email.** Gmail may show an Unsubscribe link next
+  to the sender. A player who taps it may stop getting account email, resets included, until the
+  address is unblocked in Brevo. Only Brevo's Enterprise plan can swap it for a List-Help header.
 - **From is `Free Country <noreply@freecountrygame.com>` and Reply-To is support@freecountrygame.com on
   every email.** Replies reach a person.
 - **Emails are queued and sent after the page is out.** A page that sends an email takes no longer than
