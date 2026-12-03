@@ -50,18 +50,17 @@ final class ViewTest extends TestCase
         self::assertStringNotContainsString('class="site-footer"', $html);
     }
 
-    public function testTheTabBarMarksTheCurrentTabAndTheMapIsNotYetAvailable(): void
+    public function testTheTabBarMarksTheCurrentTabAndScreensNotBuiltAreNotLinks(): void
     {
-        $html = $this->view()->render('partials/tabbar', ['activeTab' => 'patrol']);
+        $html = $this->view()->render('partials/tabbar', ['activeTab' => 'town']);
 
         self::assertSame(1, substr_count($html, 'aria-current="page"'));
-        self::assertMatchesRegularExpression('#href="/patrol" aria-current="page"#', $html);
-        foreach (['Town', 'Patrol', 'Gear', 'Safehouse'] as $tab) {
-            self::assertMatchesRegularExpression('#<a class="tabbar__item" href="/' . strtolower($tab) . '"#', $html);
+        self::assertMatchesRegularExpression('#<a class="tabbar__item" href="/town" aria-current="page"#', $html);
+        foreach (['Patrol', 'Gear', 'Safehouse', 'Map'] as $tab) {
+            self::assertStringNotContainsString('href="/' . strtolower($tab) . '"', $html, $tab . ' is not a link yet.');
+            self::assertStringContainsString($tab . '<span class="sr-only">, not yet available</span>', $html);
         }
-        self::assertStringNotContainsString('href="/map"', $html, 'Map is not a link yet.');
-        self::assertStringContainsString('Map<span class="sr-only">, not yet available</span>', $html);
-        self::assertStringContainsString('aria-hidden="true">Soon</span>', $html);
+        self::assertSame(4, substr_count($html, 'aria-hidden="true">Soon</span>'));
     }
 
     public function testTheSceneEscapesEverythingItPrints(): void

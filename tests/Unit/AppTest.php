@@ -23,13 +23,53 @@ final class AppTest extends TestCase
 
     private const ROOT = __DIR__ . '/../..';
 
-    public function testTheFrontDoorShowsTheSampleIntro(): void
+    public function testTheFrontDoorIsTheLandingPage(): void
     {
         $response = $this->app('production')->handle(new Request('GET', '/'));
 
         self::assertSame(200, $response->status);
-        self::assertStringContainsString('Sample intro title', $response->body);
+        foreach ([
+            'They took Columbus. Take it back.',
+            'Patrol every day.',
+            'Free your town.',
+            'Fight with the resistance.',
+            'SAMPLE INTERCEPT // 0400',
+            'href="/enlist"',
+            'href="/login"',
+            'poster-landing.svg',
+            'href="https://phoenix233.com">&copy; Phoenix 2:33 LLC</a>',
+            'href="/terms"',
+            'href="/privacy"',
+            'href="/about"',
+            'Ages 13 and up.',
+            'Free. Plays in your browser.',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $response->body);
+        }
         self::assertStringNotContainsString('Style guide', $response->body);
+    }
+
+    public function testTheAboutTermsAndPrivacyPagesGiveTheSupportAddress(): void
+    {
+        $app = $this->app('production');
+
+        foreach (['/about', '/privacy'] as $path) {
+            $response = $app->handle(new Request('GET', $path));
+            self::assertSame(200, $response->status, $path);
+            self::assertStringContainsString('support@freecountrygame.com', $response->body, $path);
+        }
+
+        $about = $app->handle(new Request('GET', '/about'))->body;
+        self::assertStringContainsString('href="https://jimlunsford.com">Jim Lunsford</a>', $about);
+
+        $privacy = $app->handle(new Request('GET', '/privacy'))->body;
+        foreach (['email address', 'player name', 'birth month and year', 'background', 'IP address', 'Brevo'] as $expected) {
+            self::assertStringContainsString($expected, $privacy);
+        }
+
+        $terms = $app->handle(new Request('GET', '/terms'));
+        self::assertSame(200, $terms->status);
+        self::assertStringContainsString('invite only', $terms->body);
     }
 
     public function testTheStyleGuideDoesNotExistInProduction(): void
@@ -183,10 +223,11 @@ final class AppTest extends TestCase
         $dir = $this->makeTempDirectory();
         $root = (string) realpath(self::ROOT);
         $config = (new ConfigLoader($root))->fromArray([
-            'app' => ['env' => $environment, 'test_error_button' => $testErrorButton],
+            'app' => ['env' => $environment, 'url' => 'https://dev.example.test', 'test_error_button' => $testErrorButton],
             'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => 'unused', 'user' => 'unused', 'password' => ''],
             'session' => ['secure' => true],
             'log' => ['path' => $dir . '/logs/freecountry.log'],
+            'mail' => ['transport' => 'smtp', 'smtp' => ['host' => 'smtp.example.test', 'port' => 465, 'user' => 'unused', 'password' => 'unused']],
             'content' => ['path' => $contentPath],
         ]);
 

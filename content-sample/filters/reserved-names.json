@@ -1,0 +1,10 @@
+{
+  "id": "reserved-names",
+  "note": "Sample list with harmless placeholder terms. The real list of reserved player names lives only in the private content repo.",
+  "contains": [
+    "placeholderstaff"
+  ],
+  "whole_word": [
+    "samplereserved"
+  ]
+}

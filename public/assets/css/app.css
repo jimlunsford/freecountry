@@ -15,11 +15,12 @@
  * - Motion is short and optional. prefers-reduced-motion turns it off.
  *
  * Contents
- *   1. Fonts          6. Buttons           11. Notices and badges
- *   2. Tokens         7. Scene card        12. Panels
- *   3. Base           8. Tab bar           13. Forms
- *   4. Layout         9. Bars and stats    14. Utilities
- *   5. Type          10. Combat log        15. Motion
+ *   1. Fonts          7. Scene card        13. Forms
+ *   2. Tokens         8. Tab bar           14. Account pages
+ *   3. Base           9. Bars and stats    15. Landing
+ *   4. Layout        10. Combat log        16. Utilities
+ *   5. Type          11. Notices, badges   17. Motion
+ *   6. Buttons       12. Panels
  */
 
 /* 1. Fonts ------------------------------------------------------------------
@@ -1061,7 +1062,365 @@ a.tabbar__item:active {
   color: var(--color-threat);
 }
 
-/* 14. Utilities --------------------------------------------------------------- */
+select.input {
+  cursor: pointer;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-5);
+}
+
+.form > .btn {
+  margin-top: var(--space-3);
+}
+
+.fieldset {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.fieldset > .label {
+  padding: 0;
+  font-size: var(--text-body);
+  color: var(--color-text);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.field-row .field {
+  margin-bottom: 0;
+}
+
+/* Password with a Show button. The button only appears when JavaScript runs. */
+
+.reveal {
+  display: flex;
+}
+
+.reveal__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.reveal__button {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background-color: var(--color-surface-raised);
+  border: var(--edge-strong);
+  border-left: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.reveal__button[hidden] {
+  display: none;
+}
+
+/* A checkbox with its label. The whole row is the tap target. */
+
+.check {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--tap);
+  margin-bottom: var(--space-2);
+}
+
+.check__input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--color-action-edge);
+}
+
+.check__label {
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+/* Big radio choices, like the backgrounds at sign-up. The native radio stays visible,
+   so the pick shows as a filled circle as well as a colored edge. */
+
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.choice {
+  position: relative;
+}
+
+.choice__input {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-3);
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-action-edge);
+}
+
+.choice__label {
+  display: grid;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + 2rem);
+  background-color: var(--color-surface);
+  border: var(--edge-strong);
+  cursor: pointer;
+}
+
+.choice__input:checked + .choice__label {
+  border-color: var(--color-action-edge);
+  box-shadow: inset 4px 0 0 var(--color-action-edge);
+}
+
+.choice__input:focus-visible + .choice__label {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.choice__title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.choice__line {
+  color: var(--color-text-muted);
+}
+
+/* 14. Account pages ----------------------------------------------------------
+ * Sign-up, login, reset and the plain pages. A heading, a short line of story
+ * text, the form, then a list of links. No art, so the form sits high on a phone.
+ */
+
+.form-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.form-page__head .scene__title {
+  margin: 0;
+}
+
+.form-page > .notice,
+.form-page > .story p:last-child {
+  margin-bottom: 0;
+}
+
+.link-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.prose ul {
+  margin: 0 0 1em;
+  padding-left: 1.25rem;
+}
+
+.prose li + li {
+  margin-top: var(--space-2);
+}
+
+.prose h2 {
+  margin-top: var(--space-3);
+  font-size: 1.375rem;
+}
+
+.prose p,
+.prose li {
+  max-width: 38em;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.footer-links a,
+.footer-owner {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+/* 15. Landing ----------------------------------------------------------------
+ * A full-screen poster with the title and the way in, then three beats on how the
+ * game plays and a radio intercept. The poster art fades into the page at the
+ * bottom, so the title always sits on the page color.
+ */
+
+.page--full {
+  padding-top: 0;
+}
+
+.poster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+}
+
+.poster__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.poster::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background-image: linear-gradient(to bottom, transparent 25%, var(--color-bg) 78%);
+}
+
+.poster__content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: max(var(--space-6), env(safe-area-inset-bottom, 0px));
+}
+
+.poster__title {
+  margin: 0;
+  font-size: clamp(3rem, 15vw, 5.5rem);
+  line-height: 0.9;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 var(--shade);
+}
+
+.poster__line {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.poster__actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.landing {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-6);
+}
+
+.beats {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.beat {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-action-edge);
+}
+
+.beat__index {
+  margin-bottom: var(--space-1);
+  font-family: var(--font-mono);
+}
+
+.beat__title {
+  margin-bottom: var(--space-2);
+}
+
+.beat__line {
+  margin: 0;
+  font-size: var(--text-story);
+}
+
+.intercept {
+  padding: var(--space-4);
+  font-family: var(--font-mono);
+  background-color: var(--color-surface);
+  border: var(--edge);
+  border-left: 4px solid var(--color-threat-fill);
+}
+
+.intercept__head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-threat);
+}
+
+.intercept__dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  background-color: var(--color-threat-fill);
+}
+
+.intercept__line {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.intercept__line + .intercept__line {
+  margin-top: var(--space-2);
+}
+
+.landing__cta {
+  display: grid;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.landing__cta .field__help {
+  margin: 0;
+}
+
+/* 16. Utilities --------------------------------------------------------------- */
 
 .sr-only {
   position: absolute;
@@ -1083,7 +1442,7 @@ a.tabbar__item:active {
   padding-block: var(--space-6);
 }
 
-/* 15. Motion -----------------------------------------------------------------
+/* 17. Motion -----------------------------------------------------------------
  * The feed flickers once as it "boots". Nothing loops. Players who ask for
  * reduced motion get no animation and no transitions.
  */

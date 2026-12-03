@@ -23,6 +23,9 @@ return [
     'app' => [
         // "production" for the live site. "development" adds dev-only pages such as /styleguide.
         'env' => 'development',
+        // The site's own address: scheme and host (and a port, if any), no trailing slash.
+        // Links in emails start with it. Production requires https://.
+        'url' => 'http://127.0.0.1:8000',
         // true adds a "Force a test error" button to the style guide. It proves that visitors see
         // only a reference code and that the details reach the log. Development only: production
         // refuses true. Leave it false, and turn it on only while testing.
@@ -53,6 +56,22 @@ return [
         // Full path to the error log file. Must be outside public/ so it is never served.
         // __DIR__ is the folder this config file lives in, so the log sits next to it.
         'path' => __DIR__ . '/logs/freecountry.log',
+    ],
+
+    'mail' => [
+        // "smtp" sends through the SMTP relay below. "log" writes each email to the log file
+        // instead of sending it, for tests and local runs. Production refuses "log".
+        'transport' => 'log',
+        'smtp' => [
+            // Brevo's SMTP relay. Port 465 is TLS from the first byte. Any other port must
+            // offer STARTTLS, or the email is not sent: the login never crosses in the clear.
+            'host' => 'smtp-relay.brevo.com',
+            'port' => 465,
+            // The SMTP login and key from Brevo. Set them on the server only, never in git.
+            // Ignored while transport is "log".
+            'user' => '',
+            'password' => '',
+        ],
     ],
 
     'content' => [

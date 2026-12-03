@@ -43,8 +43,10 @@ nginx reads only public/, which is the one part of a release open to everyone.
   current -> releases/<id>            The live release.
 
 /etc/fcgame/config.php                The real config. Readable by the run user only.
+/etc/fcgame/config.php.bak-<time>     The config as it was before each change by a script.
 /etc/freecountry-deploy/dev.conf      The deploy settings. No secrets.
 /usr/local/sbin/freecountry-deploy    The deploy script, installed from deploy/.
+/usr/local/sbin/freecountry-mail-setup  Sets the SMTP login and key, installed from deploy/.
 /var/lib/fcgame/sessions/             Sessions. Cleaned daily by systemd-tmpfiles.
 /var/log/fcgame/                      The game's log and PHP's error log.
 /var/backups/fcgame/                  A database dump from before each migration. The newest 10.
@@ -70,8 +72,9 @@ The script stops at the first problem. In order, it:
 1. Checks the settings file and both users, and takes a lock so two deploys can't overlap.
 2. Fetches both repos and turns the refs into commits.
 3. Exports both commits into a new release folder with `git archive`. No .git folder is ever copied.
-4. Builds the autoloader with Composer (`--no-dev`). The game has no runtime packages, so this needs no
-   network.
+4. Installs the runtime packages and builds the autoloader with Composer (`--no-dev`). The one runtime
+   package is PHPMailer. Composer downloads it from GitHub the first time and keeps it in the deploy
+   user's cache after that.
 5. Checks the content with `bin/content-check`. The content repo has no CI, so this is its gate.
 6. Sets the file permissions.
 7. If a migration is pending, dumps the database first, then runs `bin/migrate` as the run user.
@@ -128,6 +131,75 @@ deploy/freecountry-deploy, deploy it, then install the new copy from the live re
 sudo install -o root -g root -m 0755 /srv/fcgame/current/deploy/freecountry-deploy /usr/local/sbin/freecountry-deploy
 ```
 
+deploy/freecountry-mail-setup installs the same way, into the same folder.
+
+## Config changes
+
+Change the config before deploying the code that reads a new key. The game ignores keys it doesn't
+know, so the release that's live keeps running, and a rollback past the change still starts.
+
+Releases from before Phase 1, prompt 3 refuse keys they don't know. So when Phase 1, prompt 3 first
+reached the dev site, the dev site showed its error page for the minute between the mail settings and
+the deploy. Rolling back to one of those releases needs the config backup put back too:
+
+```bash
+sudo install -o fcgame -g fcgame -m 0600 /etc/fcgame/config.php.bak-<time> /etc/fcgame/config.php
+```
+
+Config changes go through a script that backs up the config first. Never paste a secret into a
+command line or a chat. Secrets are typed into a script that reads them hidden.
+
+## Email
+
+The game sends email through Brevo's SMTP relay (smtp-relay.brevo.com, port 465, encrypted from the
+first byte). Emails come from `Free Country <noreply@freecountrygame.com>`, with Reply-To
+support@freecountrygame.com. freecountrygame.com is authenticated in Brevo, so its DNS records sign the
+mail.
+
+The SMTP login and key live only in the config, under `mail.smtp`. To set them, or to change the key:
+
+```bash
+sudo freecountry-mail-setup dev
+```
+
+It asks for the login (shown) and the key (hidden, so paste it and press Enter). It checks them against
+Brevo first, so a wrong key changes nothing. Then it backs up the config, writes the mail settings
+with every other value kept, reads the result back, and checks the database login and the SMTP login
+from the saved file. The key is never printed, never on a command line and never in the environment.
+It also adds `app.url` from the deploy settings' `HEALTH_URL` if the config has none: links in emails
+start with it.
+
+Emails are sent after the page is out. When one fails, the game's log says "An email could not be
+sent." with the subject and the reason, never the address.
+
+`mail.transport` "log" writes each email to the game's log instead of sending it. It's for tests and
+local runs. Production refuses it.
+
+## Invite codes and admins
+
+Sign-up needs an invite code. The commands run as the run user, the only user that can read the
+config:
+
+```bash
+sudo -u fcgame env FREECOUNTRY_CONFIG=/etc/fcgame/config.php php /srv/fcgame/current/bin/invite create
+```
+
+That makes one code. `create 5` makes five, and `--note "for Sam"` keeps a note with them. Each code
+works once and expires after 30 days. Codes are stored only as hashes, so copy them when they are
+shown. To see every code with its status (unused, used or expired), who used it and when:
+
+```bash
+sudo -u fcgame env FREECOUNTRY_CONFIG=/etc/fcgame/config.php php /srv/fcgame/current/bin/invite list
+```
+
+To mark an account as admin, by its email (`revoke` undoes it):
+
+```bash
+sudo -u fcgame env FREECOUNTRY_CONFIG=/etc/fcgame/config.php php /srv/fcgame/current/bin/admin grant player@example.com
+```
+
+Admin does nothing yet. Phase 2's dev-only test tools will need it.
+
 ## Logs
 
 - The game's log: `/var/log/fcgame/freecountry.log`. Each error has the reference code the player saw.
@@ -140,6 +212,11 @@ sudo install -o root -g root -m 0755 /srv/fcgame/current/deploy/freecountry-depl
 - PHP's own errors, before the game's log is set up: `/var/log/fcgame/php-error.log`.
 - nginx logs per site in /var/log/nginx/. Access logs leave out query strings, so tokens in links never
   land in a log.
+
+The game doesn't write passwords, tokens, SMTP keys or email addresses to its log. The one exception
+is `mail.transport` "log", which writes each email to the log in full, address and links included.
+That is its job, so production refuses it. Login failures and rate limits are stored in the database
+only as hashes of the email and the network.
 
 The game's logs rotate weekly, 12 kept, or sooner past 10 MB.
 
@@ -157,8 +234,16 @@ Production refuses the setting.
 
 ## Backups
 
-The server's nightly backup covers the config, the code, the deploy settings and script, and the
+The server's nightly backup covers the config, the code, the deploy settings and scripts, and the
 database. A restore of the database into a scratch database was tested when the dev site was set up.
+
+Two things stay out of the nightly backup on purpose:
+
+- The pre-migration dumps in /var/backups/fcgame/. The nightly job dumps the live database itself, so
+  they would only be a second copy of player data.
+- The deploy keys in the deploy user's home. A lost key is replaced in a minute: make a new one and add
+  it to the repo on GitHub as a read-only deploy key. A copy in a backup is one more place it could leak
+  from.
 
 ## Headers and caching
 
@@ -175,3 +260,21 @@ equal to `SecurityHeaders::all()`.
 | The holding page and other static files | `no-cache` |
 
 HSTS is `max-age=604800` (one week), with no includeSubDomains and no preload.
+
+## Rate limits
+
+nginx limits POSTs to the account forms (/enlist, /login, /logout, /check-email, /verify, /forgot and
+/reset) to 20 a minute per address, with a burst of 20. Past that it answers 429 before PHP does any
+work. A person never meets it. GETs don't count. The limit lives only in the game's own nginx files:
+the zone in [freecountry.conf](../deploy/examples/nginx/freecountry.conf), the location in
+[dev-site.conf](../deploy/examples/nginx/dev-site.conf).
+
+Behind it, the game keeps its own limits:
+
+| What | Limit |
+| --- | --- |
+| Wrong passwords | 5 free per account from one network, 20 free per network, then a delay that doubles from 1 second to 15 minutes. No hard lockout. |
+| Wrong invite codes | 10 an hour per network. |
+| Verification emails | 1 a minute and 5 a day per account. |
+| Reset emails | 3 an hour per address, and 10 requests an hour per network. |
+| "You already have an account" notes | 3 a day per address. |

@@ -9,7 +9,8 @@ level up and work toward freeing the town. The game day resets once, at 0400 Eas
 It follows the tradition of Legend of the Green Dragon: short daily turns, a story told in text, and a
 town you come back to every day.
 
-**Status: in development.** Nothing is playable yet. The game will live at
+**Status: in development.** The game itself isn't playable yet. The dev site has the landing page,
+invite-only sign-up, login and password reset. The game will live at
 [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
 [dev.freecountrygame.com](https://dev.freecountrygame.com).
 
@@ -27,7 +28,8 @@ with a merge commit. The prompts are saved in
 
 - **Plain PHP 8.3 and MariaDB.** No framework. The game is small and meant to run for years. Plain PHP
   keeps every request easy to follow, quick to serve and cheap to host.
-- **Composer for a few proven libraries.** Today that is only the test and analysis tools.
+- **Composer for a few proven libraries.** Today that is PHPMailer for email, plus the test and
+  analysis tools.
 - **A self-managed VPS** running nginx, PHP-FPM and MariaDB. Full control over the server, the cost
   and the players' data.
 - **Plain CSS and a little plain JavaScript.** No build step. Fonts and art are self-hosted, so pages
@@ -49,8 +51,9 @@ real thing, so the game runs for anyone who clones it. The format is in
 
 ## Run it locally
 
-You need PHP 8.3 or newer with the pdo_mysql extension, and Composer. MariaDB 10.11 is only needed for
-migrations and the database tests. The front page and the style guide run without a database.
+You need PHP 8.3 or newer with the pdo_mysql, intl, curl and mbstring extensions, and Composer.
+MariaDB 10.11 is needed for accounts, migrations and the database tests. The landing page and the
+style guide run without a database.
 
 1. Install the tools:
 
@@ -67,7 +70,7 @@ migrations and the database tests. The front page and the style guide run withou
    ```
 
    The example works as it is for a first look. It uses the sample content and writes its log next to
-   the config file.
+   the config file. Its `mail.transport` is `log`, so emails are written to that log instead of sent.
 
 3. Start the game:
 
@@ -84,6 +87,14 @@ migrations and the database tests. The front page and the style guide run withou
    ```bash
    FREECOUNTRY_CONFIG="$HOME/freecountry-local/config.php" bin/migrate
    ```
+
+5. To sign up, make an invite code:
+
+   ```bash
+   FREECOUNTRY_CONFIG="$HOME/freecountry-local/config.php" bin/invite create
+   ```
+
+   Enlist with it at http://127.0.0.1:8000/enlist. The link to confirm your email is in the log.
 
 ## Checks
 
@@ -105,7 +116,8 @@ CI they always run.
 | `templates/` | Plain PHP templates, including the scene card every screen is built on. |
 | `config/` | The config example, the balance file with every game number, and the routes. |
 | `migrations/` | Numbered SQL files for the database. |
-| `bin/` | Command-line scripts: `serve`, `migrate`, `content-check` and `lint`. |
+| `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite` and `admin`. |
+| `resources/` | Data the code reads that isn't content, like the hashed list of common passwords. |
 | `deploy/` | The server's deploy script and examples of the server files. See [docs/server.md](docs/server.md). |
 | `content-sample/` | Placeholder story content in the real format. |
 | `tests/` | PHPUnit tests. |
@@ -118,6 +130,9 @@ Free Country is a [Phoenix 2:33 LLC](https://phoenix233.com) game by
 
 Fonts: Barlow, Barlow Condensed and JetBrains Mono, under the SIL Open Font License 1.1. Each
 license is in its folder under [public/assets/fonts/](public/assets/fonts/).
+
+The common password list comes from zxcvbn, under the MIT License. It is stored only as hashes, with
+its license, in [resources/common-passwords/](resources/common-passwords/).
 
 ## Copyright
 

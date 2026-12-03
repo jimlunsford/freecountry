@@ -42,8 +42,8 @@ made them. If a decision changes, edit it here and say what replaced it.
   file and the routes.
 - **The real config is a PHP file outside the project, found through the FREECOUNTRY_CONFIG
   environment variable.** The loader refuses a config file inside the project, so secrets cannot be
-  committed by mistake. Every key is required, unknown keys are errors, and production requires secure
-  cookies.
+  committed by mistake. Every key is required and production requires secure cookies. (Prompt 1 also
+  made unknown keys errors. Prompt 3 dropped that: see below.)
 - **A small router with exact paths and named parameters.** No trailing-slash guessing, so every
   address has one form.
 - **The PHP built-in server for local work (bin/serve).** Nothing else to install to try the game.
@@ -119,17 +119,23 @@ made them. If a decision changes, edit it here and say what replaced it.
   code, and a broken PHP process can't reach the keys.
 - **Every name the dev site uses on the server marks it as the dev site's.** The live game can get its
   own user, pool, database and config beside it later without renaming anything.
-- **Read-only deploy keys, one per repo.** The private halves never leave the server.
+- **Read-only deploy keys, one per repo.** The private halves never leave the server. They were added in
+  GitHub's web page, because the build session's GitHub access refused the deploy keys API.
 - **The database password is made on the server and written straight into the config.** It is never
   printed, never on a command line, and in no repo. The game has no other secret yet.
 - **The config sits outside every web root and checkout, readable only by the run user.**
 - **Sessions live in the game's own folder and systemd-tmpfiles cleans it daily.** A session file goes
   after 7 days without use. PHP's own cleanup is off, because it runs only when visitors arrive. Prompt 3
-  can change the lifetime when accounts arrive.
+  kept the 7 days: the remember-me token, not the session, carries a 30-day login.
 - **Tighter PHP limits than the server default for this pool.** 1M posts, no uploads, no shell
   functions, errors logged and never shown.
-- **Composer comes from Ubuntu's package and runs as the deploy user with --no-dev.** The game has no
-  runtime packages, so on the server Composer only builds the autoloader.
+- **Composer comes from Ubuntu's package and runs as the deploy user with --no-dev.** (Prompt 3 added
+  PHPMailer, the first runtime package, so a deploy now downloads it, from a local cache after the
+  first time.)
+- **Composer was installed with needrestart in list mode (`NEEDRESTART_MODE=l`).** On the server,
+  needrestart runs in automatic mode from the apt hook, so a plain install could have restarted nginx,
+  PHP-FPM or MariaDB under the other sites. List mode only reports what would need a restart. Nothing
+  restarted.
 
 ### Deploys
 
@@ -143,6 +149,10 @@ made them. If a decision changes, edit it here and say what replaced it.
 - **Root only orchestrates.** Jim runs `sudo freecountry-deploy dev`. Each step runs as the
   least-privileged user that can do it. No sudoers change, and Claude Code can't deploy.
 - **A database dump before any migration runs, the newest 10 kept.** A quick undo for a bad migration.
+- **The pre-migration dumps and the deploy keys stay out of the nightly backup, on purpose.** The
+  nightly job already dumps the live database itself, so the local dumps would only be a second copy of
+  player data. A lost deploy key is replaced in a minute, and a copy of one in a backup is one more place
+  it could leak from.
 - **Every migration must keep working with the previous release's code.** Then a code rollback is
   always safe, and rollback is one command.
 - **A health check after every switch.** If the site doesn't answer 200, the deploy switches back on its
@@ -185,3 +195,131 @@ made them. If a decision changes, edit it here and say what replaced it.
 
 - **Claude Code merges when Jim says the review passed.** With a merge commit, pinned to the reviewed
   commit, and then it confirms main is green.
+
+## Phase 1, prompt 3: accounts
+
+### Email
+
+- **PHPMailer 7 sends email, over Brevo's SMTP relay.** It is the most used PHP mail library, maintained
+  for over 20 years, and it is one package with no dependencies of its own. Symfony Mailer is as good
+  but brings a dozen Symfony packages. PHPMailer handles SMTP, TLS, login, encoding and the plain text
+  plus HTML message, which is all the game needs.
+- **Port 465, encrypted from the first byte.** Any other port must offer STARTTLS or nothing is sent,
+  so the SMTP login never crosses the network in the clear. The `X-Mailer` header is left out, and the
+  server greets Brevo with the site's own name.
+- **Every email is plain text plus a simple HTML version, from the same lines.** The HTML uses the
+  game's colors, taken from the CSS tokens, with inline styles because email clients ignore stylesheets.
+  No images, no remote files, no tracking pixels and no tracked links. Every link is also written out in
+  full, for mail apps that show only text.
+- **Brevo adds its own open and click tracking, and it stays on.** Brevo puts a hidden image in the
+  HTML version of every email and sends its links through Brevo's servers first. Its per-contact
+  tracking consent setting, set to not track unknown contacts, did not remove either one from email
+  sent over SMTP. Brevo's API can mark each email as not tracked, but moving to the API is not worth it
+  for account email. Jim decided to leave it. The Privacy page says what Brevo counts. The plain text
+  version keeps the game's own links.
+- **Brevo also adds a List-Unsubscribe header to every email.** Gmail may show an Unsubscribe link next
+  to the sender. A player who taps it may stop getting account email, resets included, until the
+  address is unblocked in Brevo. Only Brevo's Enterprise plan can swap it for a List-Help header.
+- **From is `Free Country <noreply@freecountrygame.com>` and Reply-To is support@freecountrygame.com on
+  every email.** Replies reach a person.
+- **Emails are queued and sent after the page is out.** A page that sends an email takes no longer than
+  one that doesn't, so timing can't tell anyone whether an address has an account. A failed send is
+  logged without the address.
+- **Links in emails start with the new `app.url` setting, never the address the request came in on.**
+  A forged Host header can't point a reset link at someone else's site.
+- **`mail.transport` "log" writes emails to the log instead of sending them.** Tests and local runs use
+  it. Production refuses it.
+- **The SMTP login and key are typed into deploy/freecountry-mail-setup on the server.** It reads the
+  key hidden, checks it against Brevo before saving, backs up the config, writes the key in and never
+  prints it. The key reaches PHP only on standard input, never on a command line or in the
+  environment. The PHP runs as the game's run user, which owns the config, so root never runs code
+  from the config. The script is in this repo so it is reviewed and checked by ShellCheck like the
+  deploy script, and it works for the live site later. A test keeps its list of config keys equal to
+  the game's.
+
+### Sign-up
+
+- **Sign-up keeps its answers in the session and writes nothing to the database until the last step.**
+  So a player who stops partway, or gives an age under 13, leaves nothing behind, and an invite code is
+  spent only when the account is made. The password is hashed at its step, so only the hash waits in
+  the session.
+- **Invite codes are 12 characters of Crockford's base 32, like 7KQ2-M9XD-3RTA.** 60 random bits, no
+  letters that look like 1 or 0, and typing is forgiving. Only a hash of each code is stored, so codes
+  are shown once, when they are made.
+- **A taken email gets the same "check your email" page as a new one.** The owner gets a short note
+  instead, at most three a day.
+- **Passwords: at least 12 characters, at most 256, any characters, no composition rules.** The upper
+  limit only bounds the work of hashing.
+- **Passwords are checked against Pwned Passwords, with padding on.** Only the first five characters of
+  the SHA-1 hash leave the server, and padded answers hide which prefix was asked about from anyone
+  watching the size of the reply. If the service can't be reached, the local list is the only check and
+  the miss is logged.
+- **The local list is the 30,000 most common passwords from zxcvbn (MIT), stored as hashes.** The repo
+  holds no readable list, and some of those words are offensive. The check also refuses a listed word
+  with only digits or symbols added, like "password123!".
+- **Passwords are hashed with Argon2id at 19 MiB, 2 passes, 1 thread.** OWASP's lighter recommended
+  setting: strong, and light enough that a burst of logins can't crowd out the server's other sites. A
+  login for an unknown email checks a dummy hash, so it takes as long as a real one.
+- **Names are compared in a folded form.** Capitals don't matter, and lookalike forms (a full-width
+  "Ｓａｍ") count as the same name. Names are stored in Unicode's composed form.
+- **The slur and reserved name filters see through separators and number swaps.** "s.a.m.p.l.e" and
+  "s4mple" match "sample".
+- **The age question asks for the birth month and year only.** A player is counted as 12 until the end
+  of their 13th birthday month, because the day is unknown. That errs toward keeping a 12-year-old out.
+  The age step's footer leaves out "Ages 13 and up", so the page doesn't hint at the answer.
+- **Under 13 stores nothing in the database.** The browser gets a session flag and a 30-day cookie
+  with nothing personal in it, so it can't simply try again. Clearing cookies gets around it, as with
+  any site; storing more to stop that would mean keeping data about a child.
+- **The background is stored as one of seven fixed ids.** The bonuses come in later phases.
+
+### Links in emails
+
+- **Tokens are 32 random bytes. Only their SHA-256 hash is stored, and each works once.** Verification
+  links last 24 hours, reset links 1 hour.
+- **Opening a link shows a page with one button. The button does the work.** Mail scanners that open
+  every link can't use one up, and the token leaves the address bar at once, so it isn't left in the
+  browser's history.
+- **Confirming an email doesn't log the player in.** A forwarded link can't hand someone the account.
+  Resetting a password also confirms the email, because it proves the inbox is theirs.
+- **Resend and reset are rate limited.** Verification emails: one a minute and five a day per account.
+  Reset emails: three an hour per address and ten requests an hour per network. Wrong invite codes:
+  ten an hour per network.
+
+### Login
+
+- **The login throttle is borrowed from Bonumark Stream 0.8.7, tagged in the code.** Failures count per
+  account from one network (5 free) and per network across all accounts (20 free) over an hour. Past
+  that, each try waits a delay that doubles from 1 second up to 15 minutes. There is never a hard
+  lockout, and nothing slows an account down from a network that hasn't failed. A refused try checks no
+  password. IPv6 addresses count by their /64 network. Emails and addresses are stored only as hashes,
+  for a day.
+- **A login gets a new session ID and a new CSRF secret.**
+- **Staying logged in uses a selector and validator token in its own cookie** (`__Host-fc_remember`:
+  Secure, HttpOnly, SameSite=Lax). Only a hash of the validator is stored. The token is replaced every
+  time it logs a device back in, and at most once an hour during a visit, so the 30 days always count
+  from the latest visit without a database write on every page.
+- **A replaced token used again means it was copied.** Every token for that player ends and every
+  session logs out. A token replaced in the last 60 seconds still works without alarm, because two
+  pages opened at once both carry the old one.
+- **"Log out everywhere" works through a counter on the player.** Each session remembers the counter
+  from its login. A password change or reset, or a stolen token, raises it, and every older session is
+  logged out on its next page. PHP's session files can't be listed by player, so this is the only way
+  to end them all.
+- **"Keep me logged in" is ticked by default.** It is a phone game played once a day.
+
+### The site
+
+- **The landing page is the front page for visitors. A logged-in player goes straight to /town.**
+- **Tabs whose screens aren't built show "Soon" and aren't links.** Today only Town is built.
+- **Config: keys the code doesn't know are now allowed.** Every key is still required, so a misspelled
+  key still stops the app, as a missing key. Allowing extra keys lets a new key go into the config
+  before the release that reads it, and lets a rollback to an older release start. (This prompt's own
+  release still needs its keys first, because the release before it refuses extra keys.)
+- **nginx rate-limits POSTs to the account forms: 20 a minute per address, with a burst of 20.** A
+  person never meets it. A script flooding the forms gets 429 before PHP does any work. It lives only in
+  the game's own nginx files.
+
+### Command line
+
+- **`bin/invite` makes and lists invite codes, and `bin/admin` grants or revokes the admin flag.** On
+  the server they run as the game's run user through sudo, because only that user can read the config.

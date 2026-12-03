@@ -121,8 +121,8 @@ All of them are on the style guide page.
   form that posts with its CSRF token, or a disabled button with a note. One per scene is the main
   action, in rust.
 - **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
-  Map. The current tab has a rust bar on top. Map is not available yet: it is not a link, it shows a
-  "Soon" stamp, and screen readers hear "not yet available".
+  Map. The current tab has a rust bar on top. A tab whose screen is not built yet is not a link: it
+  shows a "Soon" stamp, and screen readers hear "not yet available". Today only Town is built.
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
 - **Stats.** Square readout boxes for level, day and the like.
@@ -160,10 +160,14 @@ public/assets/js/app.js adds an empty one. Nothing else needs JavaScript.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
 - Today's art is simple placeholder SVGs: scene-town, scene-patrol, portrait-placeholder, missing,
-  the five tab icons and icon-app.
+  the five tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
 
 ## Screenshots
 
-docs/screenshots/ holds the front page and the style guide as they looked at the end of Phase 1,
-prompt 1, at phone width (390 px) and desktop width (1440 px). They are a record, not a spec. The style
-guide page itself is always current.
+docs/screenshots/ is a record, not a spec. The style guide page itself is always current.
+
+- Phase 1, prompt 1: the first front page (home-phone.png, since replaced by the landing page) and the
+  style guide, at phone width (390 px) and desktop width (1440 px).
+- Phase 1, prompt 2: the holding page on a phone.
+- Phase 1, prompt 3: the landing page, the background step of sign-up and the placeholder town
+  screen, on a phone.

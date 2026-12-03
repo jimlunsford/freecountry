@@ -1,0 +1,374 @@
+#!/usr/bin/env bash
+#
+# freecountry-mail-setup: put the Brevo SMTP login and key into a Free Country site's config.
+#
+#   sudo freecountry-mail-setup <site>
+#
+# Settings come from /etc/freecountry-deploy/<site>.conf, the deploy script's settings file.
+# It asks for the SMTP login (shown as you type) and the SMTP key (hidden). Then, as the site's run
+# user, the only user that can read the config:
+#   1. It logs in to the SMTP relay with them. A wrong login or key stops here, and nothing changes.
+#   2. It copies the config to <config>.bak-<time>, next to it.
+#   3. It writes the new config: every value kept, the mail settings set, and app.url added from
+#      HEALTH_URL when the config has none. The new file is read back and compared before it
+#      replaces the old one, in one rename.
+#   4. It checks the new config: every key the game needs, a database login and the SMTP login.
+#
+# The key is never printed, never on a command line and never in the environment. It reaches PHP
+# on standard input. Root runs no game code and never reads the config itself.
+# Run it again to change the key. To undo, copy the backup back over the config.
+#
+# docs/server.md explains it.
+
+set -Eeuo pipefail
+
+readonly SETTINGS_DIR=/etc/freecountry-deploy
+readonly SAFE_PATH=/usr/local/bin:/usr/bin:/bin
+readonly SMTP_HOST=smtp-relay.brevo.com
+readonly SMTP_PORT=465
+
+SITE=''
+SMTP_LOGIN=''
+SMTP_KEY=''
+
+die() {
+    printf 'freecountry-mail-setup: %s\n' "$*" >&2
+    exit 1
+}
+
+say() {
+    printf '%s\n' "$*"
+}
+
+on_error() {
+    local status=$? line=$1
+    printf 'freecountry-mail-setup: failed at line %s (exit %s). The config did not change unless a message above says so.\n' "$line" "$status" >&2
+}
+
+trap 'on_error $LINENO' ERR
+
+# ---------------------------------------------------------------------------------------------
+# Settings: the same file and the same strict reading as freecountry-deploy
+
+load_settings() {
+    local file="$SETTINGS_DIR/$SITE.conf"
+    local key value line number=0
+
+    [[ -f "$file" ]] || die "no settings file for site \"$SITE\" ($file)."
+    check_root_owned "$SETTINGS_DIR"
+    check_root_owned "$file"
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        number=$((number + 1))
+        [[ "$line" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+        [[ "$line" =~ ^([A-Z_]+)=([A-Za-z0-9@%+=:,./_-]*)$ ]] || die "$file line $number is not KEY=value with a plain value."
+        key=${BASH_REMATCH[1]}
+        value=${BASH_REMATCH[2]}
+        case "$key" in
+            RUN_USER | CONFIG_FILE | PHP_BIN | HEALTH_URL)
+                printf -v "$key" '%s' "$value"
+                ;;
+            SITE_ROOT | DEPLOY_USER | COMPOSER_BIN | GAME_REPO | CONTENT_REPO | DEFAULT_REF | CONTENT_REF | \
+                DATABASE | DUMP_DIR | KEEP_RELEASES) ;;
+            *) die "$file line $number: unknown key $key." ;;
+        esac
+    done <"$file"
+
+    for key in RUN_USER CONFIG_FILE PHP_BIN HEALTH_URL; do
+        [[ -n "${!key:-}" ]] || die "$file is missing $key."
+    done
+
+    [[ "$CONFIG_FILE" == /* ]] || die "CONFIG_FILE must be a full path."
+    [[ -x "$PHP_BIN" ]] || die "PHP_BIN $PHP_BIN is not a program."
+    [[ "$HEALTH_URL" =~ ^(https://[A-Za-z0-9.-]+(:[0-9]+)?)(/.*)?$ ]] ||
+        die "HEALTH_URL must start with https:// and a host name."
+    SITE_URL=${BASH_REMATCH[1]}
+
+    local uid
+    uid=$(id -u -- "$RUN_USER" 2>/dev/null) || die "RUN_USER $RUN_USER does not exist."
+    ((uid != 0)) || die "RUN_USER must not be root."
+    RUN_HOME=$(getent passwd "$RUN_USER" | cut -d: -f6)
+
+    readonly RUN_USER CONFIG_FILE PHP_BIN HEALTH_URL SITE_URL RUN_HOME
+}
+
+# A file or folder that root trusts must be owned by root and writable by nobody else.
+check_root_owned() {
+    local path=$1 owner mode
+    owner=$(stat -c %u -- "$path")
+    mode=$(stat -c %a -- "$path")
+    [[ "$owner" == 0 ]] || die "$path must be owned by root."
+    (((8#$mode & 8#022) == 0)) || die "$path must not be writable by its group or by others (mode $mode)."
+}
+
+# Run as the site's run user, with a clean environment and a known PATH.
+as_run() {
+    runuser -u "$RUN_USER" -- env -i HOME="$RUN_HOME" PATH="$SAFE_PATH" LANG=C.UTF-8 "$@"
+}
+
+# PHP as the run user. Errors go to the screen without arguments, so no value can leak in a trace.
+run_php() {
+    as_run "$PHP_BIN" -d display_errors=stderr -d zend.exception_ignore_args=1 -d log_errors=0 -r "$@"
+}
+
+# ---------------------------------------------------------------------------------------------
+# The PHP that does the work, run as the run user. The code is in quoted heredocs on purpose.
+
+# Shared by both steps: the SMTP login check. It prints only reply codes, never what it sent.
+php_common() {
+    cat <<'PHP'
+declare(strict_types=1);
+umask(0077);
+
+function fail(string $message): never
+{
+    fwrite(STDERR, "FAIL $message\n");
+    exit(1);
+}
+
+/** Null when the relay accepts the login and key, or why not. */
+function smtpLoginProblem(string $host, int $port, string $hello, string $user, #[\SensitiveParameter] string $key): ?string
+{
+    $context = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host]]);
+    $socket = @stream_socket_client('ssl://' . $host . ':' . $port, $errno, $error, 20, STREAM_CLIENT_CONNECT, $context);
+    if ($socket === false) {
+        return sprintf('could not reach %s:%d over TLS', $host, $port);
+    }
+    stream_set_timeout($socket, 20);
+    $reply = static function () use ($socket): string {
+        while (($line = fgets($socket, 1024)) !== false) {
+            if (strlen($line) < 4 || $line[3] !== '-') {
+                return preg_match('/\A\d{3}/', $line) === 1 ? substr($line, 0, 3) : 'something else';
+            }
+        }
+
+        return 'nothing';
+    };
+    $steps = [
+        ['greeting', null, '220'],
+        ['EHLO', 'EHLO ' . $hello, '250'],
+        ['AUTH LOGIN', 'AUTH LOGIN', '334'],
+        ['the login', base64_encode($user), '334'],
+        ['the key', base64_encode($key), '235'],
+    ];
+    $problem = null;
+    foreach ($steps as [$name, $send, $expect]) {
+        if ($send !== null) {
+            fwrite($socket, $send . "\r\n");
+        }
+        $code = $reply();
+        if ($code !== $expect) {
+            $problem = $name === 'the key'
+                ? sprintf('the relay refused the login and key (it answered %s). Check that it is the SMTP key, not an API key', $code)
+                : sprintf('the relay answered %s to %s, not %s', $code, $name, $expect);
+            break;
+        }
+    }
+    fwrite($socket, "QUIT\r\n");
+    fclose($socket);
+
+    return $problem;
+}
+PHP
+}
+
+# Step 1 to 3: check the login, back up, write, read back, swap in.
+# Arguments: config file, site URL, SMTP host, SMTP port, time stamp. Login and key on stdin.
+php_write() {
+    cat <<'PHP'
+[, $configFile, $siteUrl, $smtpHost, $smtpPort, $stamp] = $argv;
+$login = rtrim((string) fgets(STDIN), "\r\n");
+$key = rtrim((string) fgets(STDIN), "\r\n");
+if ($login === '' || $key === '') {
+    fail('no login or key arrived');
+}
+
+$hello = (string) parse_url($siteUrl, PHP_URL_HOST);
+$problem = smtpLoginProblem($smtpHost, (int) $smtpPort, $hello, $login, $key);
+if ($problem !== null) {
+    fail($problem . '. Nothing changed.');
+}
+echo "OK   the relay accepts the login and key\n";
+
+$config = require $configFile;
+if (!is_array($config) || !is_array($config['app'] ?? null)) {
+    fail('the config does not return an array with an app section. Nothing changed.');
+}
+$scalarsOnly = static function (array $values) use (&$scalarsOnly): bool {
+    foreach ($values as $value) {
+        if (is_array($value) ? !$scalarsOnly($value) : !(is_scalar($value) || $value === null)) {
+            return false;
+        }
+    }
+
+    return true;
+};
+if (!$scalarsOnly($config)) {
+    fail('the config holds something other than plain values. Nothing changed.');
+}
+
+// app.url goes right after app.env, and only when the config has none.
+$app = $config['app'];
+if (!isset($app['url'])) {
+    $withUrl = [];
+    foreach ($app as $name => $value) {
+        $withUrl[$name] = $value;
+        if ($name === 'env') {
+            $withUrl['url'] = $siteUrl;
+        }
+    }
+    $withUrl['url'] ??= $siteUrl;
+    $app = $withUrl;
+    echo "OK   app.url will be $siteUrl\n";
+}
+
+// The mail section goes before content, where config.example.php has it.
+$mail = ['transport' => 'smtp', 'smtp' => ['host' => $smtpHost, 'port' => (int) $smtpPort, 'user' => $login, 'password' => $key]];
+$new = [];
+foreach ($config as $name => $value) {
+    if ($name === 'mail') {
+        continue;
+    }
+    if ($name === 'content') {
+        $new['mail'] = $mail;
+    }
+    $new[$name] = $name === 'app' ? $app : $value;
+}
+$new['mail'] ??= $mail;
+
+$export = static function (array $values, int $depth) use (&$export): string {
+    $pad = str_repeat('    ', $depth + 1);
+    $out = "[\n";
+    foreach ($values as $name => $value) {
+        $out .= $pad . var_export($name, true) . ' => ' . (is_array($value) ? $export($value, $depth + 1) : var_export($value, true)) . ",\n";
+    }
+
+    return $out . str_repeat('    ', $depth) . ']';
+};
+$backup = $configFile . '.bak-' . $stamp;
+$text = "<?php\n\ndeclare(strict_types=1);\n\n"
+    . "// Free Country: this site's config. Not in any repo. Readable by the game's run user only.\n"
+    . "// Rewritten by freecountry-mail-setup on $stamp, which set the mail settings and kept every\n"
+    . "// other value. The version before is " . basename($backup) . ".\n"
+    . "// The database password and the SMTP key have never been printed.\n\n"
+    . 'return ' . $export($new, 0) . ";\n";
+
+if (file_exists($backup)) {
+    fail("$backup already exists. Nothing changed.");
+}
+if (!copy($configFile, $backup) || !chmod($backup, 0600)) {
+    fail('could not back up the config. Nothing changed.');
+}
+echo "OK   backup: $backup\n";
+
+$temp = tempnam(dirname($configFile), '.config.php.');
+if ($temp === false || file_put_contents($temp, $text) !== strlen($text) || !chmod($temp, 0600)) {
+    if (is_string($temp)) {
+        @unlink($temp);
+    }
+    fail('could not write the new config. The old one is untouched.');
+}
+if ((require $temp) !== $new) {
+    unlink($temp);
+    fail('the new config did not read back the same. The old one is untouched.');
+}
+if (!rename($temp, $configFile)) {
+    unlink($temp);
+    fail('could not move the new config into place. The old one is untouched.');
+}
+echo "OK   the new config is in place, with every other value kept\n";
+PHP
+}
+
+# Step 4: check the saved config. Argument: config file.
+php_check() {
+    cat <<'PHP'
+[, $configFile] = $argv;
+$config = require $configFile;
+
+// Every key the game's ConfigLoader requires. A test keeps this list equal to ConfigLoader::KEYS.
+$keys = [
+    'app.env' => 'string',
+    'app.url' => 'string',
+    'app.test_error_button' => 'bool',
+    'db.host' => 'string',
+    'db.port' => 'int',
+    'db.name' => 'string',
+    'db.user' => 'string',
+    'db.password' => 'string',
+    'session.secure' => 'bool',
+    'log.path' => 'string',
+    'mail.transport' => 'string',
+    'mail.smtp.host' => 'string',
+    'mail.smtp.port' => 'int',
+    'mail.smtp.user' => 'string',
+    'mail.smtp.password' => 'string',
+    'content.path' => 'string',
+];
+$get = static function (string $path) use ($config): mixed {
+    $value = $config;
+    foreach (explode('.', $path) as $part) {
+        if (!is_array($value) || !array_key_exists($part, $value)) {
+            fail("the config is missing $path");
+        }
+        $value = $value[$part];
+    }
+
+    return $value;
+};
+foreach ($keys as $path => $type) {
+    if (get_debug_type($get($path)) !== $type) {
+        fail("$path is not a $type");
+    }
+}
+echo "OK   the config has every key the game needs\n";
+
+try {
+    $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $get('db.host'), $get('db.port'), $get('db.name'));
+    $pdo = new PDO($dsn, $get('db.user'), $get('db.password'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
+} catch (Throwable) {
+    fail('the config no longer logs in to the database');
+}
+echo "OK   the config still logs in to the database $database\n";
+
+$hello = (string) parse_url($get('app.url'), PHP_URL_HOST);
+$problem = smtpLoginProblem($get('mail.smtp.host'), $get('mail.smtp.port'), $hello, $get('mail.smtp.user'), $get('mail.smtp.password'));
+if ($problem !== null) {
+    fail('the saved settings: ' . $problem);
+}
+echo "OK   the saved login and key work\n";
+PHP
+}
+
+# ---------------------------------------------------------------------------------------------
+
+main() {
+    [[ $# -eq 1 ]] || die "usage: freecountry-mail-setup <site>"
+    SITE=$1
+    [[ "$SITE" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "a site name is lowercase letters, digits and dashes."
+    ((EUID == 0)) || die "run it with sudo."
+    [[ -t 0 ]] || die "run it in a terminal: it asks for the SMTP key."
+
+    load_settings
+    as_run test -r "$CONFIG_FILE" || die "the run user can't read $CONFIG_FILE."
+    as_run test -w "$(dirname -- "$CONFIG_FILE")" || die "the run user can't write the config's folder."
+
+    say "Site $SITE: config $CONFIG_FILE, run user $RUN_USER, relay $SMTP_HOST:$SMTP_PORT."
+    read -r -p "Brevo SMTP login (shown as you type): " SMTP_LOGIN
+    read -r -s -p "Brevo SMTP key (hidden; paste it, then press Enter): " SMTP_KEY
+    printf '\n'
+    [[ "$SMTP_LOGIN" =~ ^[^[:space:]]{3,254}$ ]] || die "the login can't be empty or hold spaces. Nothing changed."
+    [[ "$SMTP_KEY" =~ ^[^[:space:]]{16,512}$ ]] || die "that key is empty, too short or holds spaces. Nothing changed."
+
+    local stamp
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    printf '%s\n%s\n' "$SMTP_LOGIN" "$SMTP_KEY" |
+        run_php "$(php_common)"$'\n'"$(php_write)" -- "$CONFIG_FILE" "$SITE_URL" "$SMTP_HOST" "$SMTP_PORT" "$stamp"
+    SMTP_KEY=''
+
+    run_php "$(php_common)"$'\n'"$(php_check)" -- "$CONFIG_FILE"
+    say "DONE. The mail settings are in $CONFIG_FILE."
+}
+
+main "$@"

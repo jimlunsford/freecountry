@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 use FreeCountry\App;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Controller\EnlistController;
 use FreeCountry\Controller\HomeController;
+use FreeCountry\Controller\LoginController;
+use FreeCountry\Controller\PageController;
+use FreeCountry\Controller\ResetController;
 use FreeCountry\Controller\StyleGuideController;
+use FreeCountry\Controller\TownController;
+use FreeCountry\Controller\VerifyController;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
@@ -21,6 +27,79 @@ return static function (Router $router, App $app): void {
         $app->view(),
         $app->content(),
         $app->clock(),
+        $app->auth(),
+    ))($request));
+
+    // Plain pages.
+    $pages = static fn (): PageController => new PageController($app->view());
+    foreach (['about', 'terms', 'privacy'] as $page) {
+        $router->get('/' . $page, static fn (Request $request): Response => $pages()->show($page, $request));
+    }
+
+    // Sign-up.
+    $enlist = static fn (): EnlistController => new EnlistController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->signUp(),
+        $app->accounts(),
+        $app->players(),
+        $app->passwordPolicy(),
+        $app->playerNames(),
+        $app->session(),
+        $app->flash(),
+        $app->config()->secureCookies(),
+    );
+    $router->get('/enlist', static fn (Request $request): Response => $enlist()->show($request));
+    $router->post('/enlist', static fn (Request $request): Response => $enlist()->submit($request));
+    $router->get('/enlist/stop', static fn (Request $request): Response => $enlist()->stop($request));
+
+    // Confirming the email address.
+    $verify = static fn (): VerifyController => new VerifyController(
+        $app->view(),
+        $app->clock(),
+        $app->accounts(),
+        $app->session(),
+        $app->flash(),
+    );
+    $router->get('/check-email', static fn (Request $request): Response => $verify()->checkEmail($request));
+    $router->post('/check-email', static fn (Request $request): Response => $verify()->resend($request));
+    $router->get('/verify', static fn (Request $request): Response => $verify()->show($request));
+    $router->post('/verify', static fn (Request $request): Response => $verify()->confirm($request));
+
+    // Logging in and out.
+    $login = static fn (): LoginController => new LoginController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->accounts(),
+        $app->session(),
+        $app->flash(),
+    );
+    $router->get('/login', static fn (Request $request): Response => $login()->show($request));
+    $router->post('/login', static fn (Request $request): Response => $login()->submit($request));
+    $router->post('/logout', static fn (Request $request): Response => $login()->logout($request));
+
+    // Forgot password.
+    $reset = static fn (): ResetController => new ResetController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->accounts(),
+        $app->passwordPolicy(),
+        $app->session(),
+        $app->flash(),
+    );
+    $router->get('/forgot', static fn (Request $request): Response => $reset()->forgot($request));
+    $router->post('/forgot', static fn (Request $request): Response => $reset()->requestLink($request));
+    $router->get('/reset', static fn (Request $request): Response => $reset()->show($request));
+    $router->post('/reset', static fn (Request $request): Response => $reset()->submit($request));
+
+    // Logged in.
+    $router->get('/town', static fn (Request $request): Response => (new TownController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
     ))($request));
 
     // Development only. In production these addresses do not exist.

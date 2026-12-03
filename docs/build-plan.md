@@ -12,11 +12,13 @@ The first build is one playable Columbus, tested by Jim alone.
 
 - The repos and the skeleton. Done.
 - The dev site on the server, with HTTPS and a safe deploy. It is open to the public and to search
-  engines, and sign-up there is invite-only.
-- The landing page.
-- Sign-up with email verification, the password rules and the age gate.
-- Login and password reset.
-- Email through Brevo.
+  engines, and sign-up there is invite-only. Done.
+- The landing page. Done.
+- Invite-only sign-up with email verification, the password rules, the name rules and the age gate.
+  Done.
+- Login, staying logged in for 30 days, and password reset. Done.
+- Email through Brevo. Done.
+- Invite codes and the admin flag, from the command line. Done.
 
 The live site comes later, before outside players.
 

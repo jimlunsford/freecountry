@@ -12,9 +12,13 @@
     ],
     "require": {
         "php": "^8.3",
+        "ext-curl": "*",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
-        "ext-session": "*"
+        "ext-session": "*",
+        "phpmailer/phpmailer": "^7.3"
     },
     "require-dev": {
         "phpstan/phpstan": "^2.1",

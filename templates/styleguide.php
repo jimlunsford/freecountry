@@ -270,7 +270,7 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
 
 <section class="sg-section" id="tabbar" aria-labelledby="tabbar-title">
   <h2 id="tabbar-title">Tab bar</h2>
-  <p>Logged-in screens get the tab bar, pinned to the bottom of this page. Patrol is the active tab here. Map is not yet available, so it is not a link and says so.</p>
+  <p>Logged-in screens get the tab bar, pinned to the bottom of this page. Town is the active tab here. Patrol, Gear, Safehouse and Map are not built yet, so they are not links and say so.</p>
 </section>
 
 <section class="sg-section" id="art" aria-labelledby="art-title">

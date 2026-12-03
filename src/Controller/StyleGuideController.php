@@ -74,7 +74,7 @@ final class StyleGuideController
             'feedZone' => $this->clock->zoneLabel($now),
             'checkPassed' => $request->queryString('check') === 'passed',
             'testErrorButton' => $this->testErrorButton,
-            'activeTab' => 'patrol',
+            'activeTab' => 'town',
         ]));
     }
 

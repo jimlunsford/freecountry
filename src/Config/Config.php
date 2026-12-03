@@ -18,6 +18,15 @@ final class Config extends Settings
     public const PRODUCTION = 'production';
     public const DEVELOPMENT = 'development';
 
+    /** Send email through the SMTP relay. */
+    public const MAIL_SMTP = 'smtp';
+
+    /** Write email to the log instead of sending it. For tests and local runs. */
+    public const MAIL_LOG = 'log';
+
+    /** A site address: scheme and host, an optional port, no path and no trailing slash. */
+    public const URL = '#\Ahttps?://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?\z#';
+
     /**
      * @param array<array-key, mixed> $data
      */
@@ -39,6 +48,32 @@ final class Config extends Settings
     public function isDevelopment(): bool
     {
         return $this->environment() === self::DEVELOPMENT;
+    }
+
+    /**
+     * The site's own address, like "https://dev.freecountrygame.com". Links in emails start here.
+     */
+    public function url(): string
+    {
+        return $this->string('app.url');
+    }
+
+    /**
+     * The site's host name, like "dev.freecountrygame.com".
+     */
+    public function host(): string
+    {
+        $host = parse_url($this->url(), PHP_URL_HOST);
+
+        return is_string($host) ? $host : 'localhost';
+    }
+
+    /**
+     * True on HTTPS. Cookies are then Secure and carry the __Host- prefix.
+     */
+    public function secureCookies(): bool
+    {
+        return $this->bool('session.secure');
     }
 
     /**

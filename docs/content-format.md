@@ -62,6 +62,13 @@ files it does not understand instead of misreading them. `"name"` and `"note"` a
 }
 ```
 
+The game reads these story files by id:
+
+| File | Where it shows |
+| --- | --- |
+| `story/intro.json` | Not shown yet. The style guide shows the copy in content-sample/, never the private one. |
+| `story/intercept.json` | The radio intercept on the landing page. The title is the intercept's header line, like `INTERCEPT // CITY HALL // 0400`, and each paragraph is one line of the broadcast. |
+
 ## dialogue/
 
 ```json
@@ -125,7 +132,19 @@ files it does not understand instead of misreading them. `"name"` and `"note"` a
 - Both lists may be empty. Every entry must be text.
 - The real slur list exists only in the private content repo. Never put a real term in this repo, in
   tests or in docs. The sample file uses harmless placeholder words.
-- The filter that uses these lists is built in Phase 5.
+- `"contains"` terms are also matched with spaces, dots and other separators taken out, and with
+  common number swaps undone (0 for o, 3 for e), so "s.a.m.p.l.e" or "s4mple" can't slip past.
+- `"whole_word"` terms match where only letters join a word: "Admin1" holds the word "admin",
+  "Badminton" doesn't.
+
+The game reads two filters today, both for player names:
+
+| Filter | What it holds |
+| --- | --- |
+| `filters/slurs.json` | Slurs. A name holding one is refused. |
+| `filters/reserved-names.json` | Staff words (admin, moderator) and the story's character names, so nobody can pass as staff or as a character. Add each character's name here when the story names them. |
+
+Phase 5 uses the slur list on the radio net too.
 
 ## Checking a folder
 
