@@ -87,8 +87,9 @@ made them. If a decision changes, edit it here and say what replaced it.
   same open-licensed fonts unchanged.
 - **Art formats are tried in this order: avif, webp, png, jpg, svg.** Finished art wins over a
   placeholder SVG that was left behind. An unknown name shows the "missing" image and logs a warning.
-- **The style guide exists only in development.** In production the address does not exist. Pages in
-  development tell search engines not to index them.
+- **The style guide exists only in development.** In production the address does not exist. (Phase 1,
+  prompt 1 also told search engines not to index development pages. Prompt 2 dropped that: the dev
+  site is public.)
 - **No JavaScript framework.** One tiny script lets iOS show the pressed state on buttons. The game
   works without it.
 
@@ -105,3 +106,82 @@ made them. If a decision changes, edit it here and say what replaced it.
   supplies, so there is one number to read and one to balance.
 - **The level cap is 10 for chapter one.** It rises with each chapter. The cap lives in the balance
   file as `player.max_level`.
+
+## Phase 1, prompt 2: the dev site on the server
+
+### Hosting
+
+- **The game gets its own PHP-FPM pool, user, socket, database, config, logs and sessions.** Nothing is
+  shared with the other sites on the server, so a problem in one can't reach the other.
+- **Two users: one runs the game, one deploys it.** The run user reads the code and the config and
+  writes only sessions, temp files and logs. The deploy user owns the code, holds the deploy keys and
+  runs git and Composer, and can't read the config. A file-write bug in the game can't become running
+  code, and a broken PHP process can't reach the keys.
+- **Every name the dev site uses on the server marks it as the dev site's.** The live game can get its
+  own user, pool, database and config beside it later without renaming anything.
+- **Read-only deploy keys, one per repo.** The private halves never leave the server.
+- **The database password is made on the server and written straight into the config.** It is never
+  printed, never on a command line, and in no repo. The game has no other secret yet.
+- **The config sits outside every web root and checkout, readable only by the run user.**
+- **Sessions live in the game's own folder and systemd-tmpfiles cleans it daily.** A session file goes
+  after 7 days without use. PHP's own cleanup is off, because it runs only when visitors arrive. Prompt 3
+  can change the lifetime when accounts arrive.
+- **Tighter PHP limits than the server default for this pool.** 1M posts, no uploads, no shell
+  functions, errors logged and never shown.
+- **Composer comes from Ubuntu's package and runs as the deploy user with --no-dev.** The game has no
+  runtime packages, so on the server Composer only builds the autoloader.
+
+### Deploys
+
+- **Releases with an atomic switch.** Each deploy exports both repos with `git archive` into a new
+  release folder, so no .git folder is ever served. A `current` link is switched with one rename. nginx
+  resolves the link once per request, so every request runs in one release, and OPcache never serves
+  stale code.
+- **The private content is exported into each release, and `content.path` may be relative to it.** Code
+  and content switch and roll back together. An absolute path through the `current` link could mix
+  them for up to two minutes, because PHP caches where links point.
+- **Root only orchestrates.** Jim runs `sudo freecountry-deploy dev`. Each step runs as the
+  least-privileged user that can do it. No sudoers change, and Claude Code can't deploy.
+- **A database dump before any migration runs, the newest 10 kept.** A quick undo for a bad migration.
+- **Every migration must keep working with the previous release's code.** Then a code rollback is
+  always safe, and rollback is one command.
+- **A health check after every switch.** If the site doesn't answer 200, the deploy switches back on its
+  own.
+- **The deploy script is checked by shellcheck in CI.**
+
+### Web
+
+- **HTTPS on all three names, with HTTP sent to HTTPS and www sent to the bare domain in one hop.**
+- **HSTS for one week, with no includeSubDomains and no preload.** Easy to back out while the setup is
+  new. It can grow once the live site is settled.
+- **nginx sends the same security headers as the game, plus HSTS, on everything it serves itself.** A
+  test keeps the header snippet equal to `SecurityHeaders::all()`.
+- **Only the front controller runs PHP.** The web root is public/, so nothing outside it can be reached.
+  Hidden files and any .php address get 404. The bare domain runs no PHP at all.
+- **Caching:** asset addresses with `?v=` are cached for a year and never change. Assets without it get
+  a week. The holding page is `no-cache`. Game pages stay `no-store`, sent by PHP.
+- **Access logs leave out query strings,** so tokens in links (invites, resets) never land in a log.
+- **No http2 for now.** On the server's nginx it is set per listening address, so turning it on here
+  would change every other site.
+- **No IPv6 (AAAA) records for the game yet.** Jim handles IPv6 separately.
+
+### The holding page
+
+- **freecountrygame.com shows a static holding page until launch.** Plain HTML and CSS in
+  public/holding/, with the game's fonts and colors and no outside requests. It is served from the dev
+  release, so it deploys with the game. Unknown addresses show it with a 404 status.
+
+### The dev site
+
+- **The dev site is public and open to search engines.** No password and no noindex. Sign-up there will
+  be invite-only. It runs in development mode, so the style guide is there.
+- **Visitors never see error details, even in development.** PHP's display_errors is off for the pool,
+  and the game shows only a reference code.
+- **A "Force a test error" button on the style guide, behind `app.test_error_button`.** It proves on the
+  public site that a crash shows only a reference code. It is off by default, it is a POST with a CSRF
+  token so crawlers can't set it off, and production refuses the setting.
+
+### Process
+
+- **Claude Code merges when Jim says the review passed.** With a merge commit, pinned to the reviewed
+  commit, and then it confirms main is green.

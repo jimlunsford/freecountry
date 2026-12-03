@@ -23,6 +23,10 @@ return [
     'app' => [
         // "production" for the live site. "development" adds dev-only pages such as /styleguide.
         'env' => 'development',
+        // true adds a "Force a test error" button to the style guide. It proves that visitors see
+        // only a reference code and that the details reach the log. Development only: production
+        // refuses true. Leave it false, and turn it on only while testing.
+        'test_error_button' => false,
     ],
 
     'db' => [
@@ -52,7 +56,9 @@ return [
     ],
 
     'content' => [
-        // Full path to a content folder (a checkout of the private content repo).
+        // The content folder: a checkout of the private content repo. Either a full path, or a
+        // path relative to the project folder. On the server each release carries its own
+        // copy in content/, so the server's config says 'content'. It must sit outside public/.
         // Leave empty to use the placeholder content in content-sample/.
         'path' => '',
     ],

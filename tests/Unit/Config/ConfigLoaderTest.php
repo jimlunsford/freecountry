@@ -131,8 +131,11 @@ final class ConfigLoaderTest extends TestCase
         yield 'port zero' => ['db.port', 0, 'between 1 and 65535'];
         yield 'port too high' => ['db.port', 70000, 'between 1 and 65535'];
         yield 'relative log path' => ['log.path', 'logs/app.log', 'Key "log.path" must be a full (absolute) path'];
-        yield 'relative content path' => ['content.path', 'content', 'Key "content.path" must be a full (absolute) path'];
+        yield 'content path that climbs out' => ['content.path', '../content', 'without ".."'];
         yield 'missing content folder' => ['content.path', '/no/such/folder', 'points to a folder that does not exist'];
+        yield 'missing relative content folder' => ['content.path', 'no-such-folder', 'points to a folder that does not exist'];
+        yield 'content inside the web root' => ['content.path', 'public/assets', 'must point outside public/'];
+        yield 'test error button in production' => ['app.test_error_button', true, 'must be false in production'];
     }
 
     #[DataProvider('badValues')]
@@ -159,7 +162,41 @@ final class ConfigLoaderTest extends TestCase
         $data = $this->validData($dir);
         $data['content']['path'] = $dir;
 
-        self::assertSame($dir, $this->loader()->fromArray($data)->string('content.path'));
+        $config = $this->loader()->fromArray($data);
+
+        self::assertSame($dir, $config->string('content.path'));
+        self::assertSame($dir, $config->contentPath('/anywhere'));
+    }
+
+    public function testAContentPathCanBeRelativeToTheProjectFolder(): void
+    {
+        // On the server each release carries its own content/ folder. Here content-sample/ stands in.
+        $root = (string) realpath(self::ROOT);
+        $data = $this->validData($this->makeTempDirectory());
+        $data['content']['path'] = 'content-sample';
+
+        $config = $this->loader()->fromArray($data);
+
+        self::assertSame($root . '/content-sample', $config->contentPath($root));
+    }
+
+    public function testAnEmptyContentPathMeansTheSampleContent(): void
+    {
+        $config = $this->loader()->fromArray($this->validData($this->makeTempDirectory()));
+
+        self::assertSame('/project/content-sample', $config->contentPath('/project'));
+    }
+
+    public function testTheTestErrorButtonIsOffUnlessTurnedOnInDevelopment(): void
+    {
+        $data = $this->validData($this->makeTempDirectory());
+        self::assertFalse($this->loader()->fromArray($data)->testErrorButton());
+
+        $data['app']['env'] = 'development';
+        self::assertFalse($this->loader()->fromArray($data)->testErrorButton());
+
+        $data['app']['test_error_button'] = true;
+        self::assertTrue($this->loader()->fromArray($data)->testErrorButton());
     }
 
     public function testFromEnvironmentNeedsTheVariable(): void
@@ -209,7 +246,7 @@ final class ConfigLoaderTest extends TestCase
     private function validData(string $dir): array
     {
         return [
-            'app' => ['env' => 'production'],
+            'app' => ['env' => 'production', 'test_error_button' => false],
             'db' => [
                 'host' => '127.0.0.1',
                 'port' => 3306,

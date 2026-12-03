@@ -25,7 +25,7 @@ final class MigrateCommandTest extends DatabaseTestCase
         $settings = self::settings();
         $dir = $this->makeTempDirectory();
         self::writeFile($dir . '/config.php', '<?php return ' . var_export([
-            'app' => ['env' => 'development'],
+            'app' => ['env' => 'development', 'test_error_button' => false],
             'db' => [
                 'host' => $settings['host'],
                 'port' => $settings['port'],

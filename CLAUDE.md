@@ -7,7 +7,7 @@ A coalition has invaded the United States. The player is a local in Columbus, In
 resistance. One daily reset at 0400 Eastern. It's a Phoenix 2:33 LLC game made by Jim Lunsford.
 Live site: freecountrygame.com. Dev site: dev.freecountrygame.com.
 
-Jim directs the build from a separate planning chat. Claude Code builds. Jim tests and merges.
+Jim directs the build from a separate planning chat. Claude Code builds. Jim tests and reviews.
 
 ## The rules
 
@@ -90,7 +90,9 @@ Jim directs the build from a separate planning chat. Claude Code builds. Jim tes
 
 ### Every prompt
 
-- Work on a branch. Open one pull request per prompt with a clear description. Never merge it.
+- Work on a branch. Open one pull request per prompt with a clear description.
+- Claude Code doesn't merge on its own. When Jim says the review passed, Claude Code merges with a merge
+  commit, pinned to the reviewed commit, and confirms main is green.
 - No placeholders for Jim to fill in. If a value is needed, decide it or generate it, and say what you chose.
 - Save the prompt in docs/prompts/ (phase-1-prompt-1.md and so on), word for word, with the server's
   hostname replaced by "the server."
@@ -103,9 +105,11 @@ public/                 The web root. Nothing outside it is served.
   index.php             Front controller. Every request that is not a real file comes here.
   assets/css/app.css    The whole look: tokens, fonts, components.
   assets/css/styleguide.css   Extra styles for the style guide page only.
+  assets/css/holding.css      Styles for the holding page only.
   assets/js/app.js      Small enhancements. Optional.
   assets/fonts/         Self-hosted fonts, each with its license.
   assets/art/           Every image. Loaded by name.
+  holding/index.html    The holding page on freecountrygame.com until launch. Static, no PHP.
 src/                    Application code. Namespace FreeCountry\, autoloaded by Composer.
   App.php               Builds services, handles a request, turns errors into error pages.
   helpers.php           e(), the escaping helper.
@@ -125,6 +129,8 @@ templates/              Plain PHP templates. partials/ holds the scene card and 
 config/                 config.example.php, balance.php and routes.php.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve.
+deploy/                 freecountry-deploy (the server's deploy script) and examples/ of the server
+                        files, with made-up names. docs/server.md explains them.
 content-sample/         Placeholder content in the real format.
 tests/                  PHPUnit. Unit/ needs nothing. Database/ needs a MariaDB test database.
 docs/                   Build plan, decisions, design, content format, the build prompts, screenshots.
@@ -146,6 +152,11 @@ docs/                   Build plan, decisions, design, content format, the build
   run anywhere; the runner spots edits by checksum. Migrations only go forward. Roll back by restoring a
   backup, so back up before migrating the live site.
 - Logs go to the file set in `log.path`, outside public/.
+- The server: Jim deploys with `sudo freecountry-deploy dev`, which builds a release from both repos,
+  dumps the database, migrates and switches atomically. Rollback is one command. Every migration must
+  keep working with the previous release's code. docs/server.md has the details.
+- `app.test_error_button` adds a "Force a test error" button to the style guide in development. It is
+  off by default and production refuses it. Turn it on only to prove the error page, then off again.
 
 ## Commands
 

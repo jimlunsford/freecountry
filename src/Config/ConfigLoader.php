@@ -25,6 +25,7 @@ final class ConfigLoader
      */
     public const KEYS = [
         'app.env' => 'string',
+        'app.test_error_button' => 'bool',
         'db.host' => 'string',
         'db.port' => 'int',
         'db.name' => 'string',
@@ -162,6 +163,10 @@ final class ConfigLoader
             $problems[] = 'Key "session.secure" must be true in production, so the session cookie only travels over HTTPS.';
         }
 
+        if ($config->isProduction() && $config->bool('app.test_error_button')) {
+            $problems[] = 'Key "app.test_error_button" must be false in production. The button is a development tool.';
+        }
+
         foreach (['db.host', 'db.name', 'db.user'] as $key) {
             if (trim($config->string($key)) === '') {
                 $problems[] = sprintf('Key "%s" must not be empty.', $key);
@@ -182,10 +187,13 @@ final class ConfigLoader
 
         $contentPath = $config->string('content.path');
         if ($contentPath !== '') {
-            if (!Paths::isAbsolute($contentPath)) {
-                $problems[] = 'Key "content.path" must be a full (absolute) path, or empty for the sample content.';
-            } elseif (!is_dir($contentPath)) {
+            $segments = explode('/', str_replace('\\', '/', $contentPath));
+            if (!Paths::isAbsolute($contentPath) && in_array('..', $segments, true)) {
+                $problems[] = 'Key "content.path" must be a full path, or a path inside the project folder without "..".';
+            } elseif (!is_dir($config->contentPath($this->projectRoot))) {
                 $problems[] = sprintf('Key "content.path" points to a folder that does not exist: %s', $contentPath);
+            } elseif (Paths::isInside($config->contentPath($this->projectRoot), $this->projectRoot . '/public')) {
+                $problems[] = 'Key "content.path" must point outside public/, so the private writing is never served on the web.';
             }
         }
 

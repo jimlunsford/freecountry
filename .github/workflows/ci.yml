@@ -1,4 +1,4 @@
-# Runs on every push and pull request: PHP lint, PHPStan, the content check and PHPUnit.
+# Runs on every push and pull request: PHP lint, PHPStan, the content check, PHPUnit and ShellCheck.
 # The database tests use a throwaway MariaDB container that exists only for the run.
 name: CI
 
@@ -79,3 +79,22 @@ jobs:
 
       - name: PHPUnit
         run: composer test
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      # ShellCheck comes with the runner image. The deploy script runs as root on the server,
+      # so every warning, down to style notes, fails the build.
+      - name: ShellCheck the deploy script
+        run: |
+          shellcheck --version
+          shellcheck --severity=style deploy/freecountry-deploy
+
+      - name: Bash syntax check
+        run: bash -n deploy/freecountry-deploy

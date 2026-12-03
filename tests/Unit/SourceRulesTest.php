@@ -16,8 +16,11 @@ final class SourceRulesTest extends TestCase
 
     /** Folders that hold our own text files. vendor/ and the font files are not ours. */
     private const OWN_PATHS = [
-        'bin', 'config', 'content-sample', 'docs', 'migrations', 'public', 'src', 'templates', 'tests', '.github',
+        'bin', 'config', 'content-sample', 'deploy', 'docs', 'migrations', 'public', 'src', 'templates', 'tests', '.github',
     ];
+
+    /** Our own files with no extension, outside bin/. */
+    private const OWN_SCRIPTS = ['deploy/freecountry-deploy'];
 
     public function testTemplatesOnlyPrintEscapedValuesOrTrustedHtml(): void
     {
@@ -58,8 +61,9 @@ final class SourceRulesTest extends TestCase
     public function testNoEmDashesOrEnDashes(): void
     {
         $files = array_merge(
-            self::files(self::OWN_PATHS, ['php', 'md', 'json', 'css', 'js', 'sql', 'svg', 'yml', 'neon', 'dist', 'txt']),
+            self::files(self::OWN_PATHS, ['php', 'md', 'json', 'css', 'js', 'sql', 'svg', 'yml', 'neon', 'dist', 'txt', 'html', 'conf']),
             self::binScripts(),
+            array_map(static fn (string $script): string => self::ROOT . '/' . $script, self::OWN_SCRIPTS),
             [self::ROOT . '/README.md', self::ROOT . '/CLAUDE.md'],
         );
 
@@ -71,6 +75,19 @@ final class SourceRulesTest extends TestCase
             $text = self::read($file);
             self::assertStringNotContainsString("\u{2014}", $text, $file . ' has an em dash. Use a period, comma or colon.');
             self::assertStringNotContainsString("\u{2013}", $text, $file . ' has an en dash. Use "to" or a hyphen.');
+        }
+    }
+
+    public function testTheDeployFilesAreExecutableAndNameNoServer(): void
+    {
+        foreach (self::OWN_SCRIPTS as $script) {
+            self::assertTrue(is_executable(self::ROOT . '/' . $script), $script . ' must be executable.');
+        }
+
+        // Public files call it "the server". Its own hostname and users stay on the server.
+        $files = array_merge(self::files(['deploy'], ['conf', 'md']), [self::ROOT . '/deploy/freecountry-deploy']);
+        foreach ($files as $file) {
+            self::assertDoesNotMatchRegularExpression('#\bvps\d*\.|/home/#i', self::read($file), $file . ' names something on the server.');
         }
     }
 

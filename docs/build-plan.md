@@ -11,7 +11,8 @@ The first build is one playable Columbus, tested by Jim alone.
 ## Phase 1: Foundation
 
 - The repos and the skeleton. Done.
-- The dev site on the server, with HTTPS, a password and a safe deploy.
+- The dev site on the server, with HTTPS and a safe deploy. It is open to the public and to search
+  engines, and sign-up there is invite-only.
 - The landing page.
 - Sign-up with email verification, the password rules and the age gate.
 - Login and password reset.

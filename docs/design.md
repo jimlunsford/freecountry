@@ -104,6 +104,7 @@ contrast ratios.
 | `color-threat-fill` | `color-bg` | Lit threat segment against the page | 5.78:1 |
 | `color-loot` | `color-line` | Lit loot segment beside an unlit one | 5.26:1 |
 | `color-text-muted` | `color-line` | Lit neutral segment beside an unlit one | 4.17:1 |
+| `color-action-edge` | `color-surface-raised` | Marker on the holding page chip | 3.93:1 |
 
 Add a new pairing to `Palette::TEXT_PAIRS` or `Palette::NON_TEXT_PAIRS` in src/Design/Palette.php and
 the tests check it from then on. Then update these tables.

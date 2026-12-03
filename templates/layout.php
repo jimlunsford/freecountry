@@ -26,9 +26,6 @@ $hasTabbar = $activeTab !== null;
   <meta name="color-scheme" content="dark">
   <!-- Matches --color-bg in app.css. tests/Unit/Design/PaletteTest.php keeps them in step. -->
   <meta name="theme-color" content="#0e110c">
-<?php if ($view->isDevelopment()): ?>
-  <meta name="robots" content="noindex, nofollow">
-<?php endif ?>
   <title><?= e($title) ?></title>
   <link rel="icon" href="<?= e($view->artUrl('icon-app')) ?>" type="image/svg+xml">
   <link rel="stylesheet" href="<?= e($view->asset('css/app.css')) ?>">

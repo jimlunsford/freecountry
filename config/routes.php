@@ -31,9 +31,15 @@ return static function (Router $router, App $app): void {
             new ContentLoader($app->root() . '/content-sample'),
             $app->clock(),
             $app->root() . '/public/assets/css/app.css',
+            $app->config()->testErrorButton(),
         );
 
         $router->get('/styleguide', static fn (Request $request): Response => $styleGuide()->show($request));
         $router->post('/styleguide', static fn (Request $request): Response => $styleGuide()->check($request));
+
+        // Off unless app.test_error_button is true. Proves visitors see only a reference code.
+        if ($app->config()->testErrorButton()) {
+            $router->post('/styleguide/error', static fn (Request $request): Response => $styleGuide()->testError($request));
+        }
     }
 };

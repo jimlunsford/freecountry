@@ -58,9 +58,7 @@ final class ContentLoader
 
     public static function fromConfig(Config $config, string $projectRoot): self
     {
-        $path = $config->string('content.path');
-
-        return new self($path !== '' ? $path : $projectRoot . '/content-sample');
+        return new self($config->contentPath($projectRoot));
     }
 
     public function root(): string
