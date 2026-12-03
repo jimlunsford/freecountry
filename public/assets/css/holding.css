@@ -1,0 +1,155 @@
+/*
+ * Free Country: the holding page on freecountrygame.com, shown until the game launches.
+ *
+ * It loads after app.css and uses its fonts and --color-* tokens. Same rules: colors only
+ * from the tokens (black only for shading and scanlines), sizes in rem, square edges,
+ * 44px tap targets, no motion.
+ */
+
+.holding {
+  /* Faint scanlines over the page, like a drone feed. Black only, so no new color. */
+  background-image:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 18%) 0, rgb(0 0 0 / 18%) 1px, transparent 1px, transparent 3px),
+    radial-gradient(120% 50% at 50% 0%, var(--color-surface) 0%, var(--color-bg) 70%);
+}
+
+.holding__page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: max(var(--space-6), env(safe-area-inset-top, 0px));
+  padding-bottom: max(var(--space-5), env(safe-area-inset-bottom, 0px));
+}
+
+/* The poster: a framed block with scope-style corner brackets. */
+.poster {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  margin-block: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+
+.poster::before,
+.poster::after {
+  position: absolute;
+  width: 2.5rem;
+  height: 2.5rem;
+  content: "";
+  border-color: var(--color-line-strong);
+  border-style: solid;
+}
+
+.poster::before {
+  top: 0;
+  left: 0;
+  border-width: 3px 0 0 3px;
+}
+
+.poster::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 3px 3px 0;
+}
+
+.poster__kicker {
+  margin-bottom: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.poster__title {
+  margin: 0;
+  font-size: clamp(3.5rem, 2rem + 12vw, 7.5rem);
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+}
+
+.poster__title span {
+  display: block;
+}
+
+.poster__bar {
+  width: 6rem;
+  height: 0.5rem;
+  margin: var(--space-5) 0;
+  background-color: var(--color-action);
+  box-shadow: inset 0 -3px 0 var(--shade);
+}
+
+.poster__line {
+  margin-bottom: var(--space-5);
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.poster__status {
+  margin-bottom: var(--space-6);
+}
+
+.poster__chip {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background-color: var(--color-surface-raised);
+  border: var(--edge-strong);
+}
+
+/* "Coming soon" carries a sign as well as color: a square marker before the words. */
+.poster__chip::before {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.6em;
+  vertical-align: 0.1em;
+  content: "";
+  background-color: var(--color-action-edge);
+}
+
+.poster__repo {
+  margin: 0;
+}
+
+.poster__footer {
+  padding-top: var(--space-4);
+  border-top: var(--edge);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.poster__footer p {
+  margin: 0;
+}
+
+/* Footer links get full-height tap targets. */
+.poster__footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+@media (min-width: 40rem) {
+  .poster {
+    padding: var(--space-7) var(--space-6);
+  }
+
+  .poster__repo .btn {
+    display: inline-flex;
+    width: auto;
+  }
+}

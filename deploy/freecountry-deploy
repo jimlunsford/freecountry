@@ -1,0 +1,457 @@
+#!/usr/bin/env bash
+#
+# freecountry-deploy: build, migrate and switch a Free Country site, or roll it back.
+#
+#   sudo freecountry-deploy <site>                  Deploy the default branch (main).
+#   sudo freecountry-deploy <site> --ref <ref>      Deploy a branch, a tag or a full commit hash.
+#   sudo freecountry-deploy <site> rollback [<id>]  Go back to the previous release, or to <id>.
+#   sudo freecountry-deploy <site> status           List the releases and show which one is live.
+#
+# Settings come from /etc/freecountry-deploy/<site>.conf (see deploy/examples/deploy.conf).
+# Root only orchestrates. Each step runs as the least-privileged user that can do it:
+#   - the deploy user fetches, exports, runs Composer and the content check, sets file
+#     permissions and switches the "current" link;
+#   - the run user (the PHP pool's user, the only one that can read the config) runs migrations;
+#   - root dumps the database before a migration and runs the health check.
+# Root never runs git, Composer or game code.
+#
+# docs/server.md explains the layout, the rollback and the migration rule.
+
+set -Eeuo pipefail
+shopt -s nullglob
+
+readonly SETTINGS_DIR=/etc/freecountry-deploy
+readonly SAFE_PATH=/usr/local/bin:/usr/bin:/bin
+readonly KEEP_DUMPS=10
+readonly RELEASE_ID_PATTERN='^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}-[0-9a-f]{7}$'
+
+SITE=''
+BUILD_DIR=''
+
+die() {
+    printf 'freecountry-deploy: %s\n' "$*" >&2
+    exit 1
+}
+
+say() {
+    printf '%s\n' "$*"
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  freecountry-deploy <site> [--ref <ref>]   Build and deploy. <ref> is a branch, a tag or a full commit hash.
+  freecountry-deploy <site> rollback [<id>] Switch back to the previous release, or to release <id>.
+  freecountry-deploy <site> status          List the releases. The live one is marked with "*".
+USAGE
+}
+
+on_error() {
+    local status=$? line=$1
+    printf 'freecountry-deploy: failed at line %s (exit %s). The live release did not change unless a message above says so.\n' "$line" "$status" >&2
+}
+
+cleanup() {
+    if [[ -n "$BUILD_DIR" ]]; then
+        as_deploy rm -rf -- "$BUILD_DIR" "$BUILD_DIR.content" || true
+    fi
+}
+
+trap 'on_error $LINENO' ERR
+trap cleanup EXIT
+
+# ---------------------------------------------------------------------------------------------
+# Settings
+
+# Read KEY=value lines. Only known keys, only plain values: the file is data, never run as code.
+load_settings() {
+    local file="$SETTINGS_DIR/$SITE.conf"
+    local key value line number=0
+
+    [[ -f "$file" ]] || die "no settings file for site \"$SITE\" ($file)."
+    check_root_owned "$SETTINGS_DIR"
+    check_root_owned "$file"
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        number=$((number + 1))
+        [[ "$line" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+        [[ "$line" =~ ^([A-Z_]+)=([A-Za-z0-9@%+=:,./_-]*)$ ]] || die "$file line $number is not KEY=value with a plain value."
+        key=${BASH_REMATCH[1]}
+        value=${BASH_REMATCH[2]}
+        case "$key" in
+            SITE_ROOT | RUN_USER | DEPLOY_USER | CONFIG_FILE | PHP_BIN | COMPOSER_BIN | GAME_REPO | CONTENT_REPO | \
+                DEFAULT_REF | CONTENT_REF | DATABASE | DUMP_DIR | HEALTH_URL | KEEP_RELEASES)
+                printf -v "$key" '%s' "$value"
+                ;;
+            *) die "$file line $number: unknown key $key." ;;
+        esac
+    done <"$file"
+
+    for key in SITE_ROOT RUN_USER DEPLOY_USER CONFIG_FILE PHP_BIN COMPOSER_BIN GAME_REPO CONTENT_REPO \
+        DEFAULT_REF CONTENT_REF DATABASE DUMP_DIR HEALTH_URL KEEP_RELEASES; do
+        [[ -n "${!key:-}" ]] || die "$file is missing $key."
+    done
+
+    [[ "$SITE_ROOT" == /* && "$SITE_ROOT" != */ ]] || die "SITE_ROOT must be a full path without a trailing slash."
+    [[ "$DUMP_DIR" == /* ]] || die "DUMP_DIR must be a full path."
+    [[ "$CONFIG_FILE" == /* ]] || die "CONFIG_FILE must be a full path."
+    [[ "$DATABASE" =~ ^[A-Za-z0-9_]+$ ]] || die "DATABASE may hold only letters, digits and underscores."
+    [[ "$HEALTH_URL" == https://* ]] || die "HEALTH_URL must start with https://."
+    if [[ ! "$KEEP_RELEASES" =~ ^[0-9]+$ ]] || ((KEEP_RELEASES < 2)); then
+        die "KEEP_RELEASES must be a number, 2 or more."
+    fi
+    [[ -x "$PHP_BIN" ]] || die "PHP_BIN $PHP_BIN is not a program."
+    [[ -f "$COMPOSER_BIN" ]] || die "COMPOSER_BIN $COMPOSER_BIN does not exist."
+    check_ref_name "$DEFAULT_REF"
+    check_ref_name "$CONTENT_REF"
+
+    check_user RUN_USER "$RUN_USER"
+    check_user DEPLOY_USER "$DEPLOY_USER"
+    [[ "$RUN_USER" != "$DEPLOY_USER" ]] || die "RUN_USER and DEPLOY_USER must be different users."
+
+    RUN_GROUP=$(id -gn -- "$RUN_USER")
+    id -Gn -- "$DEPLOY_USER" | tr ' ' '\n' | grep -qxF -- "$RUN_GROUP" ||
+        die "DEPLOY_USER must be a member of the group $RUN_GROUP, so release files can carry it."
+
+    RUN_HOME=$(getent passwd "$RUN_USER" | cut -d: -f6)
+    DEPLOY_HOME=$(getent passwd "$DEPLOY_USER" | cut -d: -f6)
+
+    [[ -d "$SITE_ROOT/releases" ]] || die "$SITE_ROOT/releases does not exist."
+    [[ "$(stat -c %U -- "$SITE_ROOT")" == "$DEPLOY_USER" ]] || die "$SITE_ROOT must be owned by $DEPLOY_USER."
+
+    GAME_MIRROR="$SITE_ROOT/repos/freecountry.git"
+    CONTENT_MIRROR="$SITE_ROOT/repos/freecountry-content.git"
+    readonly SITE_ROOT RUN_USER DEPLOY_USER CONFIG_FILE PHP_BIN COMPOSER_BIN GAME_REPO CONTENT_REPO DEFAULT_REF \
+        CONTENT_REF DATABASE DUMP_DIR HEALTH_URL KEEP_RELEASES RUN_GROUP RUN_HOME DEPLOY_HOME GAME_MIRROR CONTENT_MIRROR
+}
+
+# A file or folder that root trusts must be owned by root and writable by nobody else.
+check_root_owned() {
+    local path=$1 owner mode
+    owner=$(stat -c %u -- "$path")
+    mode=$(stat -c %a -- "$path")
+    [[ "$owner" == 0 ]] || die "$path must be owned by root."
+    (((8#$mode & 8#022) == 0)) || die "$path must not be writable by its group or by others (mode $mode)."
+}
+
+check_user() {
+    local label=$1 user=$2 uid
+    uid=$(id -u -- "$user" 2>/dev/null) || die "$label $user does not exist."
+    ((uid != 0)) || die "$label must not be root."
+}
+
+check_ref_name() {
+    local ref=$1
+    [[ "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$ref" != *..* && "$ref" != *.lock && "$ref" != */ ]] ||
+        die "\"$ref\" is not a branch, tag or commit name this script accepts."
+}
+
+# ---------------------------------------------------------------------------------------------
+# Running steps as the right user, with a clean environment and a known PATH
+
+as_user() {
+    local user=$1 home=$2
+    shift 2
+    runuser -u "$user" -- env -i HOME="$home" PATH="$SAFE_PATH" LANG=C.UTF-8 "$@"
+}
+
+as_deploy() {
+    as_user "$DEPLOY_USER" "$DEPLOY_HOME" "$@"
+}
+
+as_run() {
+    as_user "$RUN_USER" "$RUN_HOME" FREECOUNTRY_CONFIG="$CONFIG_FILE" "$@"
+}
+
+lock() {
+    exec 9>"/run/lock/freecountry-deploy-$SITE.lock"
+    flock -n 9 || die "another deploy or rollback of $SITE is running."
+}
+
+# ---------------------------------------------------------------------------------------------
+# Releases
+
+current_release() {
+    local target
+    target=$(readlink -- "$SITE_ROOT/current" 2>/dev/null) || return 0
+    basename -- "$target"
+}
+
+# Release folders, oldest first. Names start with the UTC build time, so name order is time order.
+list_releases() {
+    local dir name
+    for dir in "$SITE_ROOT"/releases/*/; do
+        name=$(basename -- "$dir")
+        if [[ "$name" =~ $RELEASE_ID_PATTERN ]]; then
+            printf '%s\n' "$name"
+        fi
+    done | sort
+}
+
+# Point "current" at a release. The new link is made beside the old one and renamed over it,
+# which is atomic: every request sees either the old release or the new one.
+switch_to() {
+    local id=$1
+    [[ -d "$SITE_ROOT/releases/$id" ]] || die "release $id does not exist."
+    as_deploy ln -sfn -- "releases/$id" "$SITE_ROOT/.current-next"
+    as_deploy mv -Tf -- "$SITE_ROOT/.current-next" "$SITE_ROOT/current"
+}
+
+healthy() {
+    local attempt code
+    for attempt in 1 2 3; do
+        code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 15 --proto =https -- "$HEALTH_URL") || code=000
+        if [[ "$code" == 200 ]]; then
+            say "Health check: $HEALTH_URL answered 200."
+            return 0
+        fi
+        say "Health check attempt $attempt: $HEALTH_URL answered $code."
+        sleep 2
+    done
+    return 1
+}
+
+journal() {
+    logger -t freecountry-deploy -- "site=$SITE $* by=${SUDO_USER:-root}"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Deploy
+
+# Keep a bare mirror of a repo, fetched over SSH with the deploy user's read-only key.
+fetch_mirror() {
+    local mirror=$1 url=$2
+    if [[ ! -d "$mirror" ]]; then
+        as_deploy git init --quiet --bare -- "$mirror"
+        as_deploy git -C "$mirror" remote add origin "$url"
+        as_deploy git -C "$mirror" config remote.origin.fetch '+refs/heads/*:refs/heads/*'
+    fi
+    as_deploy git -C "$mirror" remote set-url origin "$url"
+    as_deploy git -C "$mirror" fetch --quiet --prune --tags origin
+}
+
+# Turn a branch, tag or full commit hash into a commit hash.
+resolve_ref() {
+    local mirror=$1 ref=$2 commit candidate
+    for candidate in "refs/heads/$ref" "refs/tags/$ref"; do
+        if commit=$(as_deploy git -C "$mirror" rev-parse --verify --quiet "$candidate^{commit}"); then
+            printf '%s\n' "$commit"
+            return 0
+        fi
+    done
+    if [[ "$ref" =~ ^[0-9a-f]{40}$ ]] && commit=$(as_deploy git -C "$mirror" rev-parse --verify --quiet "$ref^{commit}"); then
+        printf '%s\n' "$commit"
+        return 0
+    fi
+    die "\"$ref\" is not a branch, tag or commit in $(basename -- "$mirror")."
+}
+
+set_permissions() {
+    local dir=$1
+    # Everything belongs to the run user's group: it can read the code, never change it.
+    as_deploy chgrp -R -h -- "$RUN_GROUP" "$dir"
+    as_deploy find "$dir" -type d -exec chmod 0750 {} +
+    as_deploy find "$dir" -type f -exec chmod 0640 {} +
+    # public/ is the web root. nginx reads it as "other", so it alone is open to everyone.
+    as_deploy find "$dir/public" -type d -exec chmod 0755 {} +
+    as_deploy find "$dir/public" -type f -exec chmod 0644 {} +
+    # The release folder itself lets nginx pass through to public/ without listing anything.
+    as_deploy chmod 0751 "$dir"
+}
+
+pending_migrations() {
+    local status
+    status=$(as_run "$PHP_BIN" "$1/bin/migrate" --status) || die "bin/migrate --status failed. Is the database up, and is the config right?"
+    ! grep -qE '^[0-9]+ applied, 0 pending\.$' <<<"$status"
+}
+
+dump_database() {
+    local id=$1 file
+    install -d -o root -g root -m 0700 -- "$DUMP_DIR"
+    file="$DUMP_DIR/$DATABASE-before-$id.sql.gz"
+    (
+        umask 077
+        mariadb-dump --single-transaction --quick --routines --triggers --events \
+            --default-character-set=utf8mb4 "$DATABASE" | gzip -c >"$file.partial"
+        mv -f -- "$file.partial" "$file"
+    )
+    say "Database dump: $file"
+
+    local dumps old
+    mapfile -t dumps < <(find "$DUMP_DIR" -maxdepth 1 -type f -name "$DATABASE-before-*.sql.gz" -printf '%f\n' | sort)
+    if ((${#dumps[@]} > KEEP_DUMPS)); then
+        for old in "${dumps[@]:0:${#dumps[@]}-KEEP_DUMPS}"; do
+            rm -f -- "${DUMP_DIR:?}/$old"
+        done
+    fi
+}
+
+prune_releases() {
+    local live=$1 previous=$2 releases count old
+    mapfile -t releases < <(list_releases)
+    count=${#releases[@]}
+    ((count > KEEP_RELEASES)) || return 0
+    for old in "${releases[@]:0:count-KEEP_RELEASES}"; do
+        [[ "$old" == "$live" || "$old" == "$previous" ]] && continue
+        as_deploy rm -rf -- "${SITE_ROOT:?}/releases/$old"
+        say "Removed old release $old"
+    done
+}
+
+deploy() {
+    local ref=$1 code content id previous built
+
+    lock
+    # A build left behind by a crash is never live, so it is safe to clear under the lock.
+    for built in "$SITE_ROOT"/releases/.build-*/; do
+        as_deploy rm -rf -- "$built"
+    done
+
+    say "Fetching both repos"
+    fetch_mirror "$GAME_MIRROR" "$GAME_REPO"
+    fetch_mirror "$CONTENT_MIRROR" "$CONTENT_REPO"
+    code=$(resolve_ref "$GAME_MIRROR" "$ref")
+    content=$(resolve_ref "$CONTENT_MIRROR" "$CONTENT_REF")
+    built=$(date -u +%Y%m%dT%H%M%SZ)
+    id="$built-${code:0:7}-${content:0:7}"
+    say "Building release $id (game $ref at ${code:0:12}, content $CONTENT_REF at ${content:0:12})"
+
+    # Export both commits. git archive writes no .git folder, so none can reach a release.
+    BUILD_DIR="$SITE_ROOT/releases/.build-$id"
+    as_deploy mkdir -- "$BUILD_DIR" "$BUILD_DIR.content"
+    as_deploy git -C "$GAME_MIRROR" archive --format=tar "$code" | as_deploy tar -x -C "$BUILD_DIR"
+    [[ ! -e "$BUILD_DIR/content" ]] || die "the game repo has a content/ folder. It must never be committed."
+    as_deploy mv -T -- "$BUILD_DIR.content" "$BUILD_DIR/content"
+    as_deploy git -C "$CONTENT_MIRROR" archive --format=tar "$content" | as_deploy tar -x -C "$BUILD_DIR/content"
+    printf 'release=%s\ngame_ref=%s\ngame_commit=%s\ncontent_ref=%s\ncontent_commit=%s\nbuilt_utc=%s\nbuilt_by=%s\n' \
+        "$id" "$ref" "$code" "$CONTENT_REF" "$content" "$built" "${SUDO_USER:-root}" |
+        as_deploy tee -- "$BUILD_DIR/REVISION" >/dev/null
+
+    say "Installing the autoloader (no dev packages)"
+    as_deploy "$PHP_BIN" "$COMPOSER_BIN" install --working-dir="$BUILD_DIR" --no-dev --no-interaction --no-progress \
+        --prefer-dist --optimize-autoloader --no-plugins --no-scripts
+    as_deploy "$PHP_BIN" "$COMPOSER_BIN" check-platform-reqs --working-dir="$BUILD_DIR" --no-dev --no-interaction
+
+    say "Checking the content"
+    as_deploy "$PHP_BIN" "$BUILD_DIR/bin/content-check" "$BUILD_DIR/content"
+
+    set_permissions "$BUILD_DIR"
+    as_deploy mv -T -- "$BUILD_DIR" "$SITE_ROOT/releases/$id"
+    BUILD_DIR=''
+
+    local release="$SITE_ROOT/releases/$id"
+    if pending_migrations "$release"; then
+        say "Migrations are pending. Dumping the database first."
+        dump_database "$id"
+        as_run "$PHP_BIN" "$release/bin/migrate"
+    else
+        say "No pending migrations."
+    fi
+    as_run "$PHP_BIN" "$release/bin/migrate" --status
+
+    previous=$(current_release)
+    switch_to "$id"
+    say "Switched current to $id"
+
+    if ! healthy; then
+        if [[ -n "$previous" ]]; then
+            switch_to "$previous"
+            journal "deploy of $id failed its health check, rolled back to $previous"
+            die "the health check failed. current is back on $previous."
+        fi
+        journal "deploy of $id failed its health check, no earlier release"
+        die "the health check failed, and there is no earlier release to go back to."
+    fi
+
+    prune_releases "$id" "$previous"
+    journal "deployed $id game=$code content=$content ref=$ref"
+    say "DEPLOYED $id"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Rollback and status
+
+rollback() {
+    local target=${1:-} live releases i
+
+    lock
+    live=$(current_release)
+    [[ -n "$live" ]] || die "nothing is live yet, so there is nothing to roll back."
+    mapfile -t releases < <(list_releases)
+
+    if [[ -z "$target" ]]; then
+        for ((i = ${#releases[@]} - 1; i >= 0; i--)); do
+            if [[ "${releases[i]}" < "$live" ]]; then
+                target=${releases[i]}
+                break
+            fi
+        done
+        [[ -n "$target" ]] || die "there is no release older than $live."
+    fi
+    [[ "$target" =~ $RELEASE_ID_PATTERN ]] || die "\"$target\" is not a release id. Run: freecountry-deploy $SITE status"
+    [[ "$target" != "$live" ]] || die "$target is already live."
+
+    switch_to "$target"
+    if ! healthy; then
+        switch_to "$live"
+        journal "rollback to $target failed its health check, back on $live"
+        die "the health check failed on $target. current is back on $live."
+    fi
+    journal "rolled back from $live to $target"
+    say "ROLLED BACK to $target"
+}
+
+status() {
+    local live id ref commit
+    live=$(current_release)
+    say "Releases for $SITE, oldest first. * marks the live one."
+    while IFS= read -r id; do
+        ref=$(sed -n 's/^game_ref=//p' -- "$SITE_ROOT/releases/$id/REVISION" 2>/dev/null || true)
+        commit=$(sed -n 's/^game_commit=//p' -- "$SITE_ROOT/releases/$id/REVISION" 2>/dev/null || true)
+        printf '%s %s  %s %s\n' "$([[ "$id" == "$live" ]] && printf '*' || printf ' ')" "$id" "${ref:-?}" "${commit:0:12}"
+    done < <(list_releases)
+    [[ -n "$live" ]] || say "(nothing is live yet)"
+}
+
+# ---------------------------------------------------------------------------------------------
+
+main() {
+    if [[ $# -eq 0 || "$1" == -h || "$1" == --help ]]; then
+        usage
+        exit 0
+    fi
+    ((EUID == 0)) || die "run this with sudo."
+
+    SITE=$1
+    shift
+    [[ "$SITE" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "\"$SITE\" is not a site name."
+
+    umask 027
+    cd /
+    load_settings
+
+    case "${1:-}" in
+        '')
+            deploy "$DEFAULT_REF"
+            ;;
+        --ref)
+            [[ $# -eq 2 ]] || die "--ref needs exactly one value."
+            check_ref_name "$2"
+            deploy "$2"
+            ;;
+        rollback)
+            [[ $# -le 2 ]] || die "rollback takes at most one release id."
+            rollback "${2:-}"
+            ;;
+        status)
+            [[ $# -eq 1 ]] || die "status takes no arguments."
+            status
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+}
+
+main "$@"

@@ -23,6 +23,7 @@ declare(strict_types=1);
  * @var string $feedTime
  * @var string $feedZone
  * @var bool $checkPassed
+ * @var bool $testErrorButton
  */
 
 $sections = [
@@ -291,4 +292,11 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
   <h2 id="errors-title">Error pages</h2>
   <p>Players see a short message and a reference code, never error details.</p>
   <p><a href="/styleguide/no-such-page">See the 404 page</a>. The "Send without a token" button above shows the 403 page.</p>
+<?php if ($testErrorButton): ?>
+  <p>This button breaks a request on purpose. The page shows only a reference code, and the details go to the log. It shows only while app.test_error_button is true in the config.</p>
+  <form class="sg-plain-form" method="post" action="/styleguide/error">
+    <?= $view->csrfField() ?>
+    <button class="btn" type="submit"><span class="btn__label"><span>Force a test error</span><span class="btn__note">Shows the 500 page</span></span></button>
+  </form>
+<?php endif ?>
 </section>

@@ -46,7 +46,42 @@ final class AppTest extends TestCase
 
         self::assertSame(200, $response->status);
         self::assertStringContainsString('<h1>Style guide</h1>', $response->body);
-        self::assertStringContainsString('noindex', $response->body);
+        self::assertStringNotContainsString('noindex', $response->body, 'The dev site is open to search engines.');
+    }
+
+    public function testTheTestErrorButtonIsGoneWhenItIsOff(): void
+    {
+        $app = $this->app('development');
+
+        self::assertStringNotContainsString('Force a test error', $app->handle(new Request('GET', '/styleguide'))->body);
+        self::assertSame(404, $this->post($app, '/styleguide/error')->status);
+    }
+
+    public function testTheTestErrorButtonShowsOnlyAReferenceAndLogsTheDetails(): void
+    {
+        $app = $this->app('development', '', true);
+
+        self::assertStringContainsString('Force a test error', $app->handle(new Request('GET', '/styleguide'))->body);
+
+        $response = $this->post($app, '/styleguide/error');
+
+        self::assertSame(500, $response->status);
+        self::assertStringContainsString('Signal lost', $response->body);
+        self::assertSame(1, preg_match('#Reference: <code>([0-9a-f]{8})</code>#', $response->body, $match));
+        foreach (['Test error', 'RuntimeException', 'StyleGuideController', 'Stack trace', '{main}', (string) realpath(self::ROOT)] as $detail) {
+            self::assertStringNotContainsString($detail, $response->body, 'Visitors never see error details.');
+        }
+
+        $log = (string) file_get_contents($app->logger()->path());
+        self::assertStringContainsString('"ref":"' . $match[1] . '"', $log);
+        self::assertStringContainsString('RuntimeException: Test error from the style guide button.', $log);
+    }
+
+    public function testTheTestErrorButtonStillNeedsItsToken(): void
+    {
+        $response = $this->app('development', '', true)->handle(new Request('POST', '/styleguide/error'));
+
+        self::assertSame(403, $response->status);
     }
 
     public function testTheStyleGuideNeverReadsThePrivateContent(): void
@@ -143,12 +178,12 @@ final class AppTest extends TestCase
         self::assertStringContainsString('content.json', $log);
     }
 
-    private function app(string $environment, string $contentPath = ''): App
+    private function app(string $environment, string $contentPath = '', bool $testErrorButton = false): App
     {
         $dir = $this->makeTempDirectory();
         $root = (string) realpath(self::ROOT);
         $config = (new ConfigLoader($root))->fromArray([
-            'app' => ['env' => $environment],
+            'app' => ['env' => $environment, 'test_error_button' => $testErrorButton],
             'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => 'unused', 'user' => 'unused', 'password' => ''],
             'session' => ['secure' => true],
             'log' => ['path' => $dir . '/logs/freecountry.log'],

@@ -14,7 +14,8 @@
 /.phpunit.cache/
 /.phpunit.result.cache
 
-# Local copies of the private content. Real content stays outside this folder.
+# Copies of the private content. Never commit them. On the server, each release gets its own
+# content/ folder from the deploy; that folder is never a git checkout of this repo.
 /content/
 /content-local/
 

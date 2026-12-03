@@ -10,7 +10,8 @@ It follows the tradition of Legend of the Green Dragon: short daily turns, a sto
 town you come back to every day.
 
 **Status: in development.** Nothing is playable yet. The game will live at
-[freecountrygame.com](https://freecountrygame.com).
+[freecountrygame.com](https://freecountrygame.com). The work in progress runs at
+[dev.freecountrygame.com](https://dev.freecountrygame.com).
 
 ## How it's built
 
@@ -18,7 +19,8 @@ Jim Lunsford designs and directs the game. Claude Code writes the code under his
 tests every phase.
 
 Jim plans each step in a separate chat and hands Claude Code one prompt at a time. Each prompt becomes
-one pull request. Jim reviews it, tests it and merges it. The prompts are saved in
+one pull request. Jim reviews it and tests it. When he says the review passed, Claude Code merges it
+with a merge commit. The prompts are saved in
 [docs/prompts/](docs/prompts/), and the rules every build session follows are in [CLAUDE.md](CLAUDE.md).
 
 ## The stack, and why
@@ -104,9 +106,10 @@ CI they always run.
 | `config/` | The config example, the balance file with every game number, and the routes. |
 | `migrations/` | Numbered SQL files for the database. |
 | `bin/` | Command-line scripts: `serve`, `migrate`, `content-check` and `lint`. |
+| `deploy/` | The server's deploy script and examples of the server files. See [docs/server.md](docs/server.md). |
 | `content-sample/` | Placeholder story content in the real format. |
 | `tests/` | PHPUnit tests. |
-| `docs/` | The [build plan](docs/build-plan.md), [decisions](docs/decisions.md), [design](docs/design.md) and [content format](docs/content-format.md). |
+| `docs/` | The [build plan](docs/build-plan.md), [decisions](docs/decisions.md), [design](docs/design.md), [content format](docs/content-format.md) and [server](docs/server.md). |
 
 ## Credits
 

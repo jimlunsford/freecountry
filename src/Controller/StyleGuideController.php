@@ -45,6 +45,7 @@ final class StyleGuideController
         private readonly ContentLoader $content,
         private readonly GameClock $clock,
         private readonly string $cssFile,
+        private readonly bool $testErrorButton = false,
     ) {
     }
 
@@ -72,6 +73,7 @@ final class StyleGuideController
             'feedTime' => $this->clock->time($now),
             'feedZone' => $this->clock->zoneLabel($now),
             'checkPassed' => $request->queryString('check') === 'passed',
+            'testErrorButton' => $this->testErrorButton,
             'activeTab' => 'patrol',
         ]));
     }
@@ -82,6 +84,16 @@ final class StyleGuideController
     public function check(Request $request): Response
     {
         return Response::redirect('/styleguide?check=passed#forms');
+    }
+
+    /**
+     * The "Force a test error" button. Throws on purpose, so the error page and the log can be
+     * checked on a real server. config/routes.php adds this address only when app.env is
+     * "development" and app.test_error_button is true.
+     */
+    public function testError(Request $request): never
+    {
+        throw new \RuntimeException('Test error from the style guide button. Nothing is broken.');
     }
 
     /**

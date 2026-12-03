@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Config;
 
+use FreeCountry\Support\Paths;
 use FreeCountry\Support\Settings;
 
 /**
@@ -38,6 +39,30 @@ final class Config extends Settings
     public function isDevelopment(): bool
     {
         return $this->environment() === self::DEVELOPMENT;
+    }
+
+    /**
+     * The content folder to read. content.path may be a full path, or a path relative to the
+     * project folder (on the server, each release carries its own content/ folder). Empty means
+     * the placeholder content in content-sample/.
+     */
+    public function contentPath(string $projectRoot): string
+    {
+        $path = $this->string('content.path');
+
+        return match (true) {
+            $path === '' => $projectRoot . '/content-sample',
+            Paths::isAbsolute($path) => $path,
+            default => $projectRoot . '/' . $path,
+        };
+    }
+
+    /**
+     * True when the style guide may show the "Force a test error" button. Development only.
+     */
+    public function testErrorButton(): bool
+    {
+        return $this->isDevelopment() && $this->bool('app.test_error_button');
     }
 
     /**
