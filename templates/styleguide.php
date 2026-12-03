@@ -18,8 +18,13 @@ declare(strict_types=1);
  * @var float $textMinimum
  * @var float $nonTextMinimum
  * @var array{id: string, title: string, paragraphs: list<string>} $story
- * @var array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>}>} $event
+ * @var array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>, sometimes: list<string>}>} $event
  * @var array{id: string, speaker: string, lines: array<string, list<string>>} $dialogue
+ * @var array{id: string, speaker: string, lines: array<string, list<string>>} $harlan
+ * @var \FreeCountry\Game\PlayerState $sampleState
+ * @var string $resetTime
+ * @var string $resetZone
+ * @var int $secondsLeft
  * @var string $feedTime
  * @var string $feedZone
  * @var bool $checkPassed
@@ -195,6 +200,8 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
     <div class="stat"><dt class="label">Day</dt><dd class="readout">001</dd></div>
     <div class="stat"><dt class="label">Patrols</dt><dd class="readout">18</dd></div>
   </dl>
+  <p>The town's status strip: health, patrols left, carried supplies and the time to the next 0400. The countdown is right without JavaScript; with it, it ticks.</p>
+  <?= $view->render('partials/status', ['state' => $sampleState, 'resetTime' => $resetTime, 'resetZone' => $resetZone, 'secondsLeft' => $secondsLeft]) ?>
 </section>
 
 <section class="sg-section" id="log" aria-labelledby="log-title">
@@ -238,6 +245,15 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
       <div class="story"><p><?= e($greeting) ?></p></div>
     </div>
   </div>
+  <p>A voice on the town screen: what it is, who speaks and the line for the game day.</p>
+  <?= $view->render('partials/voice', [
+      'id' => 'sg-voice-title',
+      'headingLevel' => 3,
+      'title' => 'Standing orders',
+      'speaker' => $harlan['speaker'],
+      'line' => $harlan['lines']['standing_orders'][0] ?? '',
+      'art' => 'portrait-harlan',
+  ]) ?>
 </section>
 
 <section class="sg-section" id="forms" aria-labelledby="forms-title">

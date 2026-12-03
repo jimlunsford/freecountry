@@ -1,0 +1,24 @@
+{
+  "id": "rubble",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (rubble)",
+  "text": [
+    "Placeholder scene for the rubble event."
+  ],
+  "choices": [
+    {
+      "id": "dig",
+      "label": "Placeholder choice (dig)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    },
+    {
+      "id": "mark-it",
+      "label": "Placeholder choice (mark-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

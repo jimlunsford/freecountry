@@ -14,6 +14,7 @@ use FreeCountry\Account\Player;
 use FreeCountry\Account\Players;
 use FreeCountry\Account\RateLimiter;
 use FreeCountry\Account\RememberTokens;
+use FreeCountry\Balance\Balance;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Database\Migrator;
 use FreeCountry\Design\Palette;
@@ -52,7 +53,10 @@ abstract class AccountTestCase extends DatabaseTestCase
 
         (new Migrator($this->db, self::ROOT . '/migrations'))->migrate();
         $this->now = new \DateTimeImmutable('2026-12-03 15:00:00', new \DateTimeZone('UTC'));
-        $this->clock = new GameClock('America/New_York', fn (): \DateTimeImmutable => $this->now);
+        $this->clock = GameClock::fromBalance(
+            Balance::load(self::ROOT . '/config/balance.php'),
+            fn (): \DateTimeImmutable => $this->now,
+        );
         $this->logger = new Logger($this->makeTempDirectory() . '/logs/freecountry.log');
         $this->outbox = new Outbox(new LogMailer($this->logger), $this->logger);
     }

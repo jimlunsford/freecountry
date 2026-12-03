@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a loudspeaker horn on a pole, facing the street</title>
+  <rect width="320" height="320" fill="#161a13"/>
+  <path d="M0 80 H320 M0 160 H320 M0 240 H320 M80 0 V320 M160 0 V320 M240 0 V320" stroke="#1f2519" stroke-width="2"/>
+  <rect x="146" y="120" width="16" height="200" fill="#3a4331"/>
+  <rect x="120" y="128" width="68" height="12" fill="#5d6a4c"/>
+  <path d="M150 96 L230 56 L230 168 L150 128 Z" fill="#5d6a4c"/>
+  <rect x="128" y="96" width="26" height="32" fill="#3a4331"/>
+  <path d="M248 84 Q264 112 248 140 M262 70 Q286 112 262 154" fill="none" stroke="#a4a694" stroke-width="5"/>
+</svg>

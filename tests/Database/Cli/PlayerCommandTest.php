@@ -15,8 +15,10 @@ use FreeCountry\Account\Player;
 use FreeCountry\Account\PlayerDeletion;
 use FreeCountry\Account\RememberResult;
 use FreeCountry\Account\RememberTokens;
+use FreeCountry\Balance\Balance;
 use FreeCountry\Cli\PlayerCommand;
 use FreeCountry\Database\Database;
+use FreeCountry\Game\PlayerStates;
 use FreeCountry\Support\Logger;
 use FreeCountry\Tests\Support\AccountTestCase;
 
@@ -143,7 +145,8 @@ final class PlayerCommandTest extends AccountTestCase
 
     /**
      * A player who signed up with an invite, confirmed, failed a login, logged in, asked for a
-     * reset, ticked keep me logged in, was sent a fresh link and was named in a second sign-up.
+     * reset, ticked keep me logged in, was sent a fresh link, was named in a second sign-up and
+     * has a game day.
      *
      * @return array{Player, string} The player and their remember-me cookie value.
      */
@@ -161,6 +164,7 @@ final class PlayerCommandTest extends AccountTestCase
         self::assertNotNull($player);
         $this->players()->recordLogin($player->id, self::IP, $this->now->modify('+5 minutes'));
         EmailTokens::verification($this->db)->issue($player->id, $this->now);
+        (new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php')))->current($player->id, $this->now);
 
         return [$player, (new RememberTokens($this->db))->issue($player->id, $this->now)];
     }
@@ -181,7 +185,7 @@ final class PlayerCommandTest extends AccountTestCase
     private function footprint(Player $player): array
     {
         $counts = ['players' => $this->countRows('SELECT COUNT(*) FROM players WHERE id = ?', [$player->id])];
-        foreach (['verification_tokens', 'used_verification_tokens', 'password_reset_tokens', 'remember_tokens'] as $table) {
+        foreach (['verification_tokens', 'used_verification_tokens', 'password_reset_tokens', 'remember_tokens', 'player_state'] as $table) {
             $counts[$table] = $this->countRows('SELECT COUNT(*) FROM ' . $table . ' WHERE player_id = ?', [$player->id]);
         }
         $counts['login_attempts'] = $this->countRows('SELECT COUNT(*) FROM login_attempts WHERE email_hash = ?', [LoginThrottle::emailHash($player->email)]);

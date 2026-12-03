@@ -1,0 +1,14 @@
+{
+  "id": "made",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (made)",
+  "text": [
+    "Placeholder scene for the made event."
+  ],
+  "choices": [
+    {
+      "id": "move-on",
+      "label": "Move on"
+    }
+  ]
+}

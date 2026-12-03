@@ -1,0 +1,28 @@
+{
+  "id": "aid-station",
+  "note": "Placeholder. The real lines are in the private content repo.",
+  "speaker": "Sample medic",
+  "lines": {
+    "walk_in": [
+      "Placeholder walk in line."
+    ],
+    "hurt": [
+      "Placeholder hurt line."
+    ],
+    "healed": [
+      "Placeholder healed line ({cost})."
+    ],
+    "not_enough_supplies": [
+      "Placeholder not enough supplies line."
+    ],
+    "full_health": [
+      "Placeholder full health line."
+    ],
+    "out_until_reset": [
+      "Placeholder out until the reset line."
+    ],
+    "after_reset": [
+      "Placeholder after the reset line."
+    ]
+  }
+}

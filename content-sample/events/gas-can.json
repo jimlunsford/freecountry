@@ -1,0 +1,27 @@
+{
+  "id": "gas-can",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (gas-can)",
+  "text": [
+    "Placeholder scene for the gas-can event."
+  ],
+  "choices": [
+    {
+      "id": "take-it",
+      "label": "Placeholder choice (take-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "leave-it",
+      "label": "Placeholder choice (leave-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

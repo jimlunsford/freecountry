@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FreeCountry\App;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Controller\DevToolsController;
 use FreeCountry\Controller\EnlistController;
 use FreeCountry\Controller\HomeController;
 use FreeCountry\Controller\LoginController;
@@ -100,6 +101,8 @@ return static function (Router $router, App $app): void {
         $app->view(),
         $app->clock(),
         $app->auth(),
+        $app->playerStates(),
+        $app->content(),
     ))($request));
 
     // Development only. In production these addresses do not exist.
@@ -120,5 +123,18 @@ return static function (Router $router, App $app): void {
         if ($app->config()->testErrorButton()) {
             $router->post('/styleguide/error', static fn (Request $request): Response => $styleGuide()->testError($request));
         }
+
+        // The dev tools, for admins only. Anyone else gets the 404 page.
+        $devTools = static fn (): DevToolsController => new DevToolsController(
+            $app->view(),
+            $app->clock(),
+            $app->auth(),
+            $app->playerStates(),
+            $app->flash(),
+            $app->logger(),
+            static fn (): Response => $app->errorResponse(404),
+        );
+        $router->get('/dev/tools', static fn (Request $request): Response => $devTools()->show($request));
+        $router->post('/dev/tools', static fn (Request $request): Response => $devTools()->use($request));
     }
 };

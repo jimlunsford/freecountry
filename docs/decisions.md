@@ -363,3 +363,118 @@ made them. If a decision changes, edit it here and say what replaced it.
 - **A deleted player's sessions end on their next page.** A session holds only the player's id, and
   that id no longer finds a player. MariaDB doesn't reuse ids.
 - **A deleted email and name are free to sign up again.**
+
+## Phase 2, prompt 1: content and the town
+
+### Phase 2 targets (decided Dec 3, 2026)
+
+Prompts 2 and 3 build to these. Each number goes in config/balance.php when the code that uses it is
+built.
+
+- **A day of play takes 10 to 15 minutes: 15 patrols a day, fights of 3 to 5 rounds.**
+- **Quiet pays half, Patrol pays normal, Hunt pays double.** Hunt's better chance of enemy gear comes
+  with gear in Phase 3.
+- **Difficulty.** A careful player who heals when hurt ends the day in the aid station about 1 day in 5
+  on Patrol, and about every other day if hunting a lot. Most losses come from pushing on with low
+  health. A fight simulator in the tests proves the odds (prompt 2).
+- **Healing.** Natural healing takes a player from empty to full in about 4 hours. A full heal at the
+  aid station costs about what 2 Patrol wins bring in. Everyone is at full health at 0400.
+- **Events.** About 1 patrol in 5 is an event instead of a fight, a bit more on Quiet and a bit less on
+  Hunt. An event can cost health or carried supplies but never drops a player below 1 health. Some
+  events turn into a fight, which works like any other fight.
+- **Enemies: the eight Columbus enemies.** Scouts show up mostly on Quiet, heavies mostly on Hunt.
+  Phase 3 adds the other 16.
+- **Starikov's loudspeaker: one line per game day, the same for everyone, changing at 0400.** The order
+  is shuffled, and no line repeats until all 30 have played.
+- **Harlan's standing orders: one at a time, changing at 0400.** Phase 4 briefings add milestone orders
+  on top.
+
+### Content
+
+- **Content format 2: an event choice may leave out `"text"` and may add `"sometimes"`.** Writing Batch
+  1 has choices whose only result is a number or a fight, with no line after it, and choices that
+  usually end one way and sometimes another, each with its own line. Two optional fields on a choice
+  hold both. Nothing else in the format changed. docs/content-format.md has the details.
+- **The format number went from 1 to 2.** Each release reads only its own format, so old code refuses
+  new content instead of misreading it. Merge the content pull request first, then the code, then
+  deploy. A deploy between the two merges stops at the content check and the site keeps running the
+  release before.
+- **An event with no choice in the batch gets one choice, "Move on".** That includes the three straight
+  fights: the player presses Move on and the fight starts.
+- **bin/content-check also checks what the game reads.** After the format, it checks that every file and
+  line list the game reads is there, that events/ matches config/events.php both ways, and that lines
+  use only the placeholders the game fills in. The deploy runs it on the private content, which has no
+  CI of its own, so content the game can't read never goes live. src/Content/ContentContract.php lists
+  what the game reads.
+- **The game logic is recorded by id in config/enemies.php and config/events.php.** Each enemy's faction
+  and role, and what each event choice does. They hold no story text and no numbers: sizes are "small"
+  or "medium", and every size and chance is a named number in config/balance.php. src/Game/Catalog
+  reads both files and refuses anything it doesn't understand. Prompt 2 wires them into patrols.
+- **A choice either always ends one way, or usually ends one way and sometimes another.** One balance
+  number, `events.sometimes_percent`, is the chance of the "sometimes" result for every two-way choice.
+  A result is a list of effects (gain or lose supplies or health, by size) or a fight with a named
+  enemy, which is the whole result. An empty result means nothing happens.
+- **content-sample/ has a placeholder file for every id the game reads.** The game runs on it alone. A
+  test checks that the logic and content-sample/ name the same ids.
+- **The story's characters are reserved player names.** Their full names, ranked names and unusual
+  surnames are blocked anywhere in a name. A full name that sits inside a longer common name is blocked
+  only as whole words, in each spelling a name can hold. Common surnames on their own stay open.
+
+### The game day and the 0400 reset
+
+- **A player's day lives in one row of player_state:** the game day, patrols left, health, supplies
+  carried, the out-until-0400 lock, and the level (stored now, used in Phase 3). The row is made the
+  first time the game sees the player, with full health, a full day of patrols and the starting
+  supplies.
+- **A game day is named by the Eastern date it starts on at 0400.** 0300 on Dec 4 still belongs to game
+  day Dec 3. GameClock works it out, so the reset stays at 0400 through daylight saving time: the game
+  day that starts the day before the clocks spring forward lasts 23 hours, and the one that starts the
+  day before they fall back lasts 25.
+- **The reset happens when the game next sees the player, not on a schedule.** The first time the game
+  sees a player in a new game day, their day rolls over: patrols refill, health goes to full and the
+  lock lifts. Carried supplies stay carried. A player who skips days rolls over once, to today. One
+  conditional UPDATE does it, so two pages opening at once roll the day over once.
+- **No cron job or timer.** This replaces the plan's "plain cron job" for the reset. Nothing has to
+  happen on schedule yet, and a reset that runs when the player shows up can't miss a night. Add a job
+  only when something must happen on schedule.
+- **Stored values are capped at the balance file's limits when read.** Lowering full health, patrols
+  per day or the level cap never shows a player more than full before their next new day.
+- **Dev jumps move only the jumping player's day, through a day offset.** The offset is stored, so the
+  real 0400 still rolls their day over too. "Back to the clock's day" clears it. Only the dev tools set
+  it.
+- **Deleting a player deletes their player_state row.** `bin/player delete` counts it.
+
+### The town
+
+- **The loudspeaker line and the standing order come from the game day itself.** Each list plays in a
+  shuffled order with no stored state: the day number picks a run through the list and a place in it,
+  and each run is shuffled from a SHA-256 seed, so every server shows the same line. No line repeats
+  within a run, and a run never starts with the line that ended the one before. Each list has its own
+  order. Adding or removing lines changes the order from that day on.
+- **The lines follow the player's own game day.** Everyone sees the same line, except an admin who has
+  jumped ahead with the dev tools, who sees the next day's.
+- **The town's heading is Town, under the player's name and background.** Below the feed: the status
+  strip (health and patrols as meters with their numbers, supplies carried, the countdown), Harlan's
+  standing order, Starikov's loudspeaker line, then the actions. Patrol and Aid station say "Soon" until
+  prompts 2 and 3 build them, and the Scavenger until Phase 3. There is no boss button yet.
+- **The countdown works without JavaScript.** The server prints the time left to the next 0400, and
+  screen readers hear it in words. app.js ticks it each second, counted from when the page loaded, so
+  a wrong phone clock doesn't matter, and reloads the page just after 0400 to show the new day.
+- **The Town tab was already marked available in Phase 1.** Nothing changed there.
+
+### Dev test tools
+
+- **/dev/tools exists only in development, and only for admins.** In production the route isn't
+  registered and the town has no link to it; a test proves both. Anyone else gets the plain 404 page,
+  so the page doesn't show that it exists.
+- **The tools:** jump to the next 0400, set health, give supplies, set patrols left, set the level, lock
+  or clear the out-until-0400 lock, and go back to the clock's day after a jump. Each checks its value
+  against the balance file's limits.
+- **Every use is logged, refused ones too,** with the player's id, the tool, the value and the result.
+
+### Tests
+
+- **Database tests collect PHP's reference cycles after every request and every test.** Each app the
+  test browser builds, and each finished test, sits in a reference cycle, so PHP closed its database
+  connection only when its cycle collector happened to run. The suite could pass MariaDB's default
+  limit of 151 connections. Now it peaks at 3.

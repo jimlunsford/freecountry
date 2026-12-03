@@ -1,0 +1,27 @@
+{
+  "id": "water-main",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (water-main)",
+  "text": [
+    "Placeholder scene for the water-main event."
+  ],
+  "choices": [
+    {
+      "id": "wade",
+      "label": "Placeholder choice (wade)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    },
+    {
+      "id": "cross-the-lot",
+      "label": "Placeholder choice (cross-the-lot)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "vdv-paratrooper",
+  "note": "Placeholder. The real lines are in the private content repo.",
+  "speaker": "Sample enemy (vdv-paratrooper)",
+  "lines": {
+    "card": [
+      "Placeholder card line."
+    ],
+    "contact": [
+      "Placeholder contact line one.",
+      "Placeholder contact line two."
+    ],
+    "attack": [
+      "Placeholder attack line one ({dmg}).",
+      "Placeholder attack line two ({dmg})."
+    ],
+    "down": [
+      "Placeholder down line."
+    ]
+  }
+}

@@ -25,7 +25,7 @@ use FreeCountry\Support\Files;
 final class ContentLoader
 {
     /** The format version this code understands. content.json must match. */
-    public const FORMAT = 1;
+    public const FORMAT = 2;
 
     public const MANIFEST = 'content.json';
 
@@ -37,7 +37,11 @@ final class ContentLoader
     /** Keys inside dialogue "lines": lowercase words joined by underscores. */
     private const LINE_KEY = '/\A[a-z0-9]+(?:_[a-z0-9]+)*\z/';
 
-    private const MAX_CHOICES = 4;
+    /** A scene shows at most four buttons, so an event has at most four choices. */
+    public const MAX_CHOICES = 4;
+
+    /** Fields a choice may hold. "text" and "sometimes" are optional. */
+    private const CHOICE_FIELDS = ['id', 'label', 'text', 'sometimes'];
 
     /** Every file may carry a "note" for writers. The game ignores it. */
     private const FIELDS = [
@@ -97,7 +101,27 @@ final class ContentLoader
     }
 
     /**
-     * @return array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>}>}
+     * One named list of lines from a dialogue file. A missing list is an error, so a content
+     * folder that lacks a line the game needs fails loudly instead of showing nothing.
+     *
+     * @return non-empty-list<string>
+     */
+    public function dialogueLines(string $id, string $key): array
+    {
+        $lines = $this->dialogue($id)['lines'][$key] ?? [];
+        if ($lines === []) {
+            throw new ContentException(sprintf('dialogue/%s.json: no "%s" lines.', $id, $key));
+        }
+
+        return $lines;
+    }
+
+    /**
+     * An event. In each choice, "text" is what the player reads after the usual result and
+     * "sometimes" is what they read after the less likely one. Either list may be empty: then
+     * that result shows only its numbers, with no line.
+     *
+     * @return array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>, sometimes: list<string>}>}
      */
     public function event(string $id): array
     {
@@ -111,6 +135,7 @@ final class ContentLoader
                     'id' => self::text($choice['id'] ?? null),
                     'label' => self::text($choice['label'] ?? null),
                     'text' => self::lines($choice['text'] ?? null),
+                    'sometimes' => self::lines($choice['sometimes'] ?? null),
                 ];
             }
         }
@@ -376,7 +401,7 @@ final class ContentLoader
             }
 
             foreach (array_keys($choice) as $key) {
-                if (!in_array($key, ['id', 'label', 'text'], true)) {
+                if (!in_array($key, self::CHOICE_FIELDS, true)) {
                     $problems[] = sprintf('%s: unknown field "%s".', $where, $key);
                 }
             }
@@ -391,7 +416,11 @@ final class ContentLoader
             }
 
             self::requireText($choice, 'label', $where, $problems);
-            self::requireLines($choice, 'text', $where, $problems);
+            foreach (['text', 'sometimes'] as $field) {
+                if (array_key_exists($field, $choice)) {
+                    self::requireLines($choice, $field, $where, $problems);
+                }
+            }
         }
     }
 

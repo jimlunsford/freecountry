@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Controller;
+
+use FreeCountry\Account\Auth;
+use FreeCountry\Account\Player;
+use FreeCountry\Clock\GameClock;
+use FreeCountry\Game\PlayerStates;
+use FreeCountry\Http\Request;
+use FreeCountry\Http\Response;
+use FreeCountry\Support\Flash;
+use FreeCountry\Support\Logger;
+use FreeCountry\View\View;
+
+/**
+ * Dev tools for testing the game day on the dev site: jump to the next 0400, set health,
+ * patrols left and level, give supplies, and set or clear the out-until-0400 lock.
+ *
+ * Development only and admins only. config/routes.php adds these addresses only when app.env
+ * is "development", so in production they don't exist. Anyone who isn't a logged-in admin gets
+ * the same 404 as an address that doesn't exist. Every use is logged.
+ */
+final class DevToolsController
+{
+    /** Tools that take a number. */
+    private const NUMBER_TOOLS = ['health', 'supplies', 'patrols', 'level'];
+
+    /** Tools without a number. */
+    private const PLAIN_TOOLS = ['jump', 'clock', 'lock', 'unlock'];
+
+    /**
+     * @param \Closure(): Response $notFound The app's 404 page.
+     */
+    public function __construct(
+        private readonly View $view,
+        private readonly GameClock $clock,
+        private readonly Auth $auth,
+        private readonly PlayerStates $states,
+        private readonly Flash $flash,
+        private readonly Logger $logger,
+        private readonly \Closure $notFound,
+    ) {
+    }
+
+    public function show(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $admin = $this->admin($request, $now);
+        if ($admin === null) {
+            return ($this->notFound)();
+        }
+
+        $state = $this->states->current($admin->id, $now);
+        $clockDay = $this->clock->day($now);
+
+        return Response::html($this->view->page('dev/tools', [
+            'pageTitle' => 'Dev tools',
+            'activeTab' => 'town',
+            'state' => $state,
+            'clockDay' => $clockDay,
+            'daysAhead' => GameClock::daysBetween($clockDay, $state->gameDay),
+            'maxLevel' => $this->states->maxLevel(),
+            'resetTime' => $this->clock->dailyReset(),
+            'flash' => $this->flash->take(),
+        ]));
+    }
+
+    public function use(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $admin = $this->admin($request, $now);
+        if ($admin === null) {
+            return ($this->notFound)();
+        }
+
+        $tool = $request->postString('tool') ?? '';
+        $raw = trim($request->postString('value') ?? '');
+        $value = preg_match('/\A-?\d{1,9}\z/', $raw) === 1 ? (int) $raw : null;
+
+        if (!in_array($tool, [...self::NUMBER_TOOLS, ...self::PLAIN_TOOLS], true)) {
+            return $this->done($admin, $tool, null, Flash::ALERT, 'Unknown tool.');
+        }
+        if (in_array($tool, self::NUMBER_TOOLS, true) && $value === null) {
+            return $this->done($admin, $tool, $raw, Flash::ALERT, 'Enter a whole number.');
+        }
+
+        try {
+            $state = match ($tool) {
+                'jump' => $this->states->jumpToNextDay($admin->id, $now),
+                'clock' => $this->states->backToTheClock($admin->id, $now),
+                'health' => $this->states->setHealth($admin->id, $value, $now),
+                'supplies' => $this->states->addSupplies($admin->id, $value, $now),
+                'patrols' => $this->states->setPatrolsLeft($admin->id, $value, $now),
+                'level' => $this->states->setLevel($admin->id, $value, $now),
+                'lock' => $this->states->setOutUntilReset($admin->id, true, $now),
+                default => $this->states->setOutUntilReset($admin->id, false, $now),
+            };
+        } catch (\InvalidArgumentException $exception) {
+            return $this->done($admin, $tool, $raw, Flash::ALERT, $exception->getMessage());
+        }
+
+        $message = match ($tool) {
+            'jump' => sprintf('Jumped to %s. Game day %s started: patrols refilled, health full, lock lifted.', $this->clock->dailyReset(), $state->gameDay),
+            'clock' => sprintf('Back on the clock\'s day, %s. Nothing else changed.', $state->gameDay),
+            'health' => sprintf('Health set to %d.', $state->health),
+            'supplies' => sprintf('Added %d supplies. You carry %d.', $value, $state->supplies),
+            'patrols' => sprintf('Patrols left set to %d.', $state->patrolsLeft),
+            'level' => sprintf('Level set to %d.', $state->level),
+            'lock' => sprintf('Out until %s.', $this->clock->dailyReset()),
+            default => 'The lock is cleared.',
+        };
+
+        return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::DONE, $message);
+    }
+
+    /**
+     * Log the use, carry the result to the next page and go back to the tools.
+     */
+    private function done(Player $admin, string $tool, ?string $value, string $kind, string $message): Response
+    {
+        $this->logger->info('Dev tool used', [
+            'player_id' => $admin->id,
+            'tool' => $tool,
+            'value' => $value,
+            'result' => $kind === Flash::DONE ? 'done' : $message,
+        ]);
+        $this->flash->set($kind, $message);
+
+        return Response::redirect('/dev/tools');
+    }
+
+    private function admin(Request $request, \DateTimeInterface $now): ?Player
+    {
+        $player = $this->auth->player($request, $now);
+
+        return $player !== null && $player->isAdmin ? $player : null;
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "checkpoint",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (checkpoint)",
+  "text": [
+    "Placeholder scene for the checkpoint event."
+  ],
+  "choices": [
+    {
+      "id": "wait-in-line",
+      "label": "Placeholder choice (wait-in-line)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "go-around",
+      "label": "Placeholder choice (go-around)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    }
+  ]
+}

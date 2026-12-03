@@ -1,0 +1,14 @@
+{
+  "id": "loose-dog",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (loose-dog)",
+  "text": [
+    "Placeholder scene for the loose-dog event."
+  ],
+  "choices": [
+    {
+      "id": "move-on",
+      "label": "Move on"
+    }
+  ]
+}

@@ -27,8 +27,8 @@ final class PlayerCommand
           bin/player delete EMAIL   Delete the player with this email, and everything tied to them.
 
         It shows the player it found and asks you to type yes before it deletes anything.
-        Deleting removes the player, their email links and remember-me tokens, their login
-        attempts and their rate-limit counts, all at once. It can't be undone.
+        Deleting removes the player, their email links and remember-me tokens, their game state,
+        their login attempts and their rate-limit counts, all at once. It can't be undone.
         The invite code they used stays spent.
         Capitals in the email don't matter.
         The config file comes from the FREECOUNTRY_CONFIG environment variable.
@@ -132,6 +132,7 @@ final class PlayerCommand
             'Used verification links' => (string) $removed['used_verification_tokens'],
             'Reset links' => (string) $removed['password_reset_tokens'],
             'Remember-me tokens' => (string) $removed['remember_tokens'],
+            'Game state' => (string) $removed['player_state'],
             'Login attempts' => (string) $removed['login_attempts'],
             'Rate-limit counts' => (string) $removed['rate_limits'],
         ]));

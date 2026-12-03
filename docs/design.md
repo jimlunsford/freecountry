@@ -86,7 +86,7 @@ contrast ratios.
 | `color-player` | `color-bg` | Player and health readouts on the page | 8.84:1 |
 | `color-player` | `color-surface` | Healing in the combat log | 8.19:1 |
 | `color-loot` | `color-bg` | Loot on the page | 9.65:1 |
-| `color-loot` | `color-surface` | Loot in the combat log | 8.95:1 |
+| `color-loot` | `color-surface` | Loot in the combat log and supplies in the status strip | 8.95:1 |
 | `color-disabled-text` | `color-disabled-bg` | Disabled button label | 5.40:1 |
 | `color-disabled-text` | `color-surface` | Unavailable tab label in the tab bar | 6.30:1 |
 
@@ -125,7 +125,12 @@ All of them are on the style guide page.
   shows a "Soon" stamp, and screen readers hear "not yet available". Today only Town is built.
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
-- **Stats.** Square readout boxes for level, day and the like.
+- **Stats.** Square readout boxes for level, day and the like. `stats--fit` fits as many to a row as
+  the width allows, `stats--two` keeps two to a row, and `stat--wide` gives one box a whole row.
+- **Status strip** (templates/partials/status.php). The top of the town: health and patrols left as
+  meters, then supplies carried and the countdown to 0400.
+- **Voice panel** (templates/partials/voice.php). A panel with a header strip, the speaker's portrait,
+  their name and one line. The town uses it for Harlan's standing order and Starikov's loudspeaker.
 - **Combat log.** Monospace lines with a 24-hour timestamp. Values carry a sign and a unit.
 - **Notices.** A colored edge plus a word up front: Done, Alert, Loot, Note.
 - **Badges.** Small outlined tags.
@@ -137,7 +142,9 @@ All of them are on the style guide page.
 
 Buttons press in the moment a finger lands: no transition, a 2px drop, and the shading flips from the
 bottom edge to the top. iOS shows the pressed state only when the page has a touch listener, so
-public/assets/js/app.js adds an empty one. Nothing else needs JavaScript.
+public/assets/js/app.js adds an empty one. app.js also shows the Show button on password fields and
+ticks the town's countdown. Both work without it: the password field stays hidden, and the countdown
+shows the time left when the page loaded.
 
 ## Accessibility
 
@@ -145,6 +152,7 @@ public/assets/js/app.js adds an empty one. Nothing else needs JavaScript.
   has a marker and `aria-current`, and form errors say "Error".
 - Meters are one `role="meter"` element with a name and a value, so screen readers read each bar once.
 - Decorative parts (HUD chips, button numbers, the "Soon" stamp) are hidden from screen readers.
+- The countdown's ticking digits are hidden from screen readers, which hear the time left in words.
 - Every image needs alt text. Pass an empty string only for pure decoration.
 - A "Skip to content" link appears on keyboard focus. The focus ring is a 3px smoke-white outline.
 - `prefers-reduced-motion` turns off the feed flicker and every transition. Nothing loops.
@@ -159,8 +167,9 @@ public/assets/js/app.js adds an empty one. Nothing else needs JavaScript.
   jpg, svg. Finished art wins over a placeholder SVG left behind.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
-- Today's art is simple placeholder SVGs: scene-town, scene-patrol, portrait-placeholder, missing,
-  the five tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
+- Today's art is simple placeholder SVGs: scene-town, scene-patrol, portrait-placeholder,
+  portrait-harlan, portrait-starikov, missing, the five tab icons, icon-app and poster-landing (the
+  landing page's full-screen poster, 9:16).
 
 ## Screenshots
 
@@ -171,3 +180,5 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
 - Phase 1, prompt 2: the holding page on a phone.
 - Phase 1, prompt 3: the landing page, the background step of sign-up and the placeholder town
   screen, on a phone.
+- Phase 2, prompt 1: the town (town-phone.png, replacing the placeholder) and the dev tools, on a
+  phone. Both show content-sample/, never the private content.

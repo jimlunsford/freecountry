@@ -1,0 +1,21 @@
+{
+  "id": "last-truck",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (last-truck)",
+  "text": [
+    "Placeholder scene for the last-truck event."
+  ],
+  "choices": [
+    {
+      "id": "hit-it",
+      "label": "Placeholder choice (hit-it)"
+    },
+    {
+      "id": "let-it-pass",
+      "label": "Placeholder choice (let-it-pass)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

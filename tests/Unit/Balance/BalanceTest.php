@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Tests\Unit\Balance;
 
 use FreeCountry\Balance\Balance;
+use FreeCountry\Game\Size;
 use FreeCountry\Support\SettingsException;
 use PHPUnit\Framework\TestCase;
 
@@ -29,14 +30,32 @@ final class BalanceTest extends TestCase
         );
     }
 
-    public function testTheStarterNumbersAreSensible(): void
+    public function testTheNumbersAreSensible(): void
     {
         $balance = Balance::load(self::FILE);
 
-        self::assertGreaterThan(0, $balance->int('patrol.per_day'));
-        self::assertGreaterThan(0, $balance->int('player.starting_health'));
+        self::assertSame(15, $balance->int('patrol.per_day'), 'Phase 2 target: 15 patrols a day.');
+        self::assertGreaterThan(1, $balance->int('player.max_health'));
         self::assertGreaterThan(1, $balance->int('player.max_level'));
         self::assertGreaterThanOrEqual(0, $balance->int('economy.starting_supplies'));
+    }
+
+    public function testEveryEventSizeAndChanceHasANumber(): void
+    {
+        $balance = Balance::load(self::FILE);
+
+        $chance = $balance->int('events.sometimes_percent');
+        self::assertGreaterThan(0, $chance);
+        self::assertLessThan(50, $chance, '"Sometimes" must be less likely than "usually".');
+
+        foreach (Size::cases() as $size) {
+            self::assertGreaterThan(0, $balance->int('events.supplies.' . $size->value));
+            $health = $balance->int('events.health_percent.' . $size->value);
+            self::assertGreaterThan(0, $health);
+            self::assertLessThan(100, $health);
+        }
+        self::assertLessThan($balance->int('events.supplies.medium'), $balance->int('events.supplies.small'));
+        self::assertLessThan($balance->int('events.health_percent.medium'), $balance->int('events.health_percent.small'));
     }
 
     public function testAskingForTheWrongTypeFailsLoudly(): void

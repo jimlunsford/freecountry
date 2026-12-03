@@ -75,7 +75,9 @@ The script stops at the first problem. In order, it:
 4. Installs the runtime packages and builds the autoloader with Composer (`--no-dev`). The one runtime
    package is PHPMailer. Composer downloads it from GitHub the first time and keeps it in the deploy
    user's cache after that.
-5. Checks the content with `bin/content-check`. The content repo has no CI, so this is its gate.
+5. Checks the content with `bin/content-check`. The content repo has no CI, so this is its gate. It
+   checks the format and everything the new release's code reads, so content missing a file, a line
+   list or an event the code expects stops the deploy.
 6. Sets the file permissions.
 7. If a migration is pending, dumps the database first, then runs `bin/migrate` as the run user.
 8. Switches `current` to the new release with one atomic rename.
@@ -198,7 +200,8 @@ To mark an account as admin, by its email (`revoke` undoes it):
 sudo -u fcgame env FREECOUNTRY_CONFIG=/etc/fcgame/config.php php /srv/fcgame/current/bin/admin grant player@example.com
 ```
 
-Admin does nothing yet. Phase 2's dev-only test tools will need it.
+On the dev site, admins get the dev tools at /dev/tools. In production admin does nothing yet: the dev
+tools don't exist there.
 
 To delete a player, by their email:
 

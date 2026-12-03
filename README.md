@@ -10,7 +10,8 @@ It follows the tradition of Legend of the Green Dragon: short daily turns, a sto
 town you come back to every day.
 
 **Status: in development.** The game itself isn't playable yet. The dev site has the landing page,
-invite-only sign-up, login and password reset. The game will live at
+invite-only sign-up, login, password reset and the town: the player's day, the daily lines and the
+countdown to the 0400 reset. The game will live at
 [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
 [dev.freecountrygame.com](https://dev.freecountrygame.com).
 
@@ -96,6 +97,13 @@ style guide run without a database.
 
    Enlist with it at http://127.0.0.1:8000/enlist. The link to confirm your email is in the log.
 
+6. For the dev tools at http://127.0.0.1:8000/dev/tools, which jump your game day to the next 0400 and
+   set health, supplies, patrols and level, make yourself an admin:
+
+   ```bash
+   FREECOUNTRY_CONFIG="$HOME/freecountry-local/config.php" bin/admin grant you@example.com
+   ```
+
 ## Checks
 
 ```bash
@@ -114,12 +122,12 @@ CI they always run.
 | `public/` | The web root: the front controller, CSS, JavaScript, fonts and art. |
 | `src/` | The application code. |
 | `templates/` | Plain PHP templates, including the scene card every screen is built on. |
-| `config/` | The config example, the balance file with every game number, and the routes. |
+| `config/` | The config example, the balance file with every game number, the routes, and the game logic by id: the enemies and what each event choice does. |
 | `migrations/` | Numbered SQL files for the database. |
 | `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite`, `admin` and `player`. |
 | `resources/` | Data the code reads that isn't content, like the hashed list of common passwords. |
 | `deploy/` | The server's deploy script and examples of the server files. See [docs/server.md](docs/server.md). |
-| `content-sample/` | Placeholder story content in the real format. |
+| `content-sample/` | Placeholder content in the real format, with a file for every id the game reads. |
 | `tests/` | PHPUnit tests. |
 | `docs/` | The [build plan](docs/build-plan.md), [decisions](docs/decisions.md), [design](docs/design.md), [content format](docs/content-format.md) and [server](docs/server.md). |
 

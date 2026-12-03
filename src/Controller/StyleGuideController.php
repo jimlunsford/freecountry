@@ -7,6 +7,7 @@ namespace FreeCountry\Controller;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\PlayerState;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\View\View;
@@ -53,6 +54,7 @@ final class StyleGuideController
     {
         $palette = Palette::fromFile($this->cssFile);
         $now = $this->clock->now();
+        $nextReset = $this->clock->nextReset($now);
 
         $colors = [];
         foreach ($palette->all() as $token => $hex) {
@@ -68,8 +70,13 @@ final class StyleGuideController
             'textMinimum' => Palette::TEXT_MINIMUM,
             'nonTextMinimum' => Palette::NON_TEXT_MINIMUM,
             'story' => $this->content->story('intro'),
-            'event' => $this->content->event('sample-event'),
+            'event' => $this->content->event('checkpoint'),
             'dialogue' => $this->content->dialogue('sample-contact'),
+            'harlan' => $this->content->dialogue('harlan'),
+            'sampleState' => new PlayerState(0, $this->clock->day($now), 0, 1, 64, 100, 50, 9, 15, false),
+            'resetTime' => $this->clock->dailyReset(),
+            'resetZone' => $this->clock->zoneLabel($nextReset),
+            'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
             'feedTime' => $this->clock->time($now),
             'feedZone' => $this->clock->zoneLabel($now),
             'checkPassed' => $request->queryString('check') === 'passed',

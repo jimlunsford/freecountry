@@ -1,0 +1,27 @@
+{
+  "id": "free-pack",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (free-pack)",
+  "text": [
+    "Placeholder scene for the free-pack event."
+  ],
+  "choices": [
+    {
+      "id": "grab-it",
+      "label": "Placeholder choice (grab-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "leave-it",
+      "label": "Placeholder choice (leave-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

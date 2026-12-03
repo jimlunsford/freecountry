@@ -1,0 +1,21 @@
+{
+  "id": "wide-tracks",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (wide-tracks)",
+  "text": [
+    "Placeholder scene for the wide-tracks event."
+  ],
+  "choices": [
+    {
+      "id": "follow",
+      "label": "Placeholder choice (follow)"
+    },
+    {
+      "id": "note-it",
+      "label": "Placeholder choice (note-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}
