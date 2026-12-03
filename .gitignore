@@ -1,0 +1,27 @@
+# Dependencies. Composer installs them. They are never committed.
+/vendor/
+
+# Real config and secrets. Only config/config.example.php belongs in git.
+# The real config file lives outside the project folder on the server.
+/config/config.php
+/config/*.local.php
+.env
+.env.*
+
+# Logs and caches
+*.log
+/logs/
+/.phpunit.cache/
+/.phpunit.result.cache
+
+# Local copies of the private content. Real content stays outside this folder.
+/content/
+/content-local/
+
+# Editors and operating systems
+/.idea/
+/.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db

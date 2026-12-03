@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Tests\Unit\Balance;
+
+use FreeCountry\Balance\Balance;
+use FreeCountry\Support\SettingsException;
+use PHPUnit\Framework\TestCase;
+
+final class BalanceTest extends TestCase
+{
+    private const FILE = __DIR__ . '/../../../config/balance.php';
+
+    public function testTheBalanceFileLoads(): void
+    {
+        self::assertTrue(Balance::load(self::FILE)->has('patrol.per_day'));
+    }
+
+    public function testTheClockSettingsAreValid(): void
+    {
+        $balance = Balance::load(self::FILE);
+
+        self::assertSame('America/New_York', $balance->string('clock.timezone'));
+        self::assertMatchesRegularExpression(
+            '/\A(?:[01]\d|2[0-3])[0-5]\d\z/',
+            $balance->string('clock.daily_reset'),
+            'The reset time is a 24-hour clock time like 0400.',
+        );
+    }
+
+    public function testTheStarterNumbersAreSensible(): void
+    {
+        $balance = Balance::load(self::FILE);
+
+        self::assertGreaterThan(0, $balance->int('patrol.per_day'));
+        self::assertGreaterThan(0, $balance->int('player.starting_health'));
+        self::assertGreaterThan(1, $balance->int('player.max_level'));
+        self::assertGreaterThanOrEqual(0, $balance->int('economy.starting_supplies'));
+    }
+
+    public function testAskingForTheWrongTypeFailsLoudly(): void
+    {
+        $this->expectException(SettingsException::class);
+        $this->expectExceptionMessage('The balance setting "patrol.per_day" must be a string, got int.');
+
+        Balance::load(self::FILE)->string('patrol.per_day');
+    }
+
+    public function testAMissingSettingFailsLoudly(): void
+    {
+        $this->expectException(SettingsException::class);
+        $this->expectExceptionMessage('Missing balance setting "patrol.per_week".');
+
+        Balance::load(self::FILE)->int('patrol.per_week');
+    }
+
+    public function testAMissingFileIsReported(): void
+    {
+        $this->expectException(SettingsException::class);
+
+        Balance::load('/no/such/balance.php');
+    }
+
+    public function testWholeNumbersCountAsNumbers(): void
+    {
+        $balance = new Balance(['combat' => ['crit_multiplier' => 2]]);
+
+        self::assertSame(2.0, $balance->float('combat.crit_multiplier'));
+    }
+}

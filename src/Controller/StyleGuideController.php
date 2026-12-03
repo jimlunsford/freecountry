@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Controller;
+
+use FreeCountry\Clock\GameClock;
+use FreeCountry\Content\ContentLoader;
+use FreeCountry\Design\Palette;
+use FreeCountry\Http\Request;
+use FreeCountry\Http\Response;
+use FreeCountry\View\View;
+
+/**
+ * Every interface component on one page. Development only.
+ *
+ * config/routes.php registers this page only when app.env is "development",
+ * so in production the address does not exist and returns 404.
+ */
+final class StyleGuideController
+{
+    /** What each color token is for. Shown next to its swatch. */
+    public const ROLES = [
+        'color-bg' => 'Page background. Near-black olive.',
+        'color-surface' => 'Panels, the tab bar, the combat log.',
+        'color-surface-raised' => 'Raised panels and HUD labels.',
+        'color-line' => 'Dividers and unlit bar segments.',
+        'color-line-strong' => 'Input and secondary button borders.',
+        'color-text' => 'Smoke white. Story text, headings, focus ring.',
+        'color-text-muted' => 'Labels, captions, inactive tabs.',
+        'color-action' => 'Rust. The main action button.',
+        'color-action-edge' => 'Button edge and the active tab marker.',
+        'color-action-pressed' => 'The main action button while pressed.',
+        'color-action-text' => 'Rust text: links and highlights.',
+        'color-threat' => 'Red. Threats and damage, as text.',
+        'color-threat-fill' => 'Red. Enemy bar segments.',
+        'color-player' => 'Olive. The player and health.',
+        'color-loot' => 'Muted gold. Loot and rewards.',
+        'color-disabled-bg' => 'Disabled button background.',
+        'color-disabled-text' => 'Disabled button label.',
+    ];
+
+    public function __construct(
+        private readonly View $view,
+        private readonly ContentLoader $content,
+        private readonly GameClock $clock,
+        private readonly string $cssFile,
+    ) {
+    }
+
+    public function show(Request $request): Response
+    {
+        $palette = Palette::fromFile($this->cssFile);
+        $now = $this->clock->now();
+
+        $colors = [];
+        foreach ($palette->all() as $token => $hex) {
+            $colors[] = ['token' => $token, 'hex' => $hex, 'role' => self::ROLES[$token] ?? ''];
+        }
+
+        return Response::html($this->view->page('styleguide', [
+            'pageTitle' => 'Style guide',
+            'styles' => ['css/styleguide.css'],
+            'colors' => $colors,
+            'textPairs' => self::pairs($palette, Palette::TEXT_PAIRS, Palette::TEXT_MINIMUM),
+            'nonTextPairs' => self::pairs($palette, Palette::NON_TEXT_PAIRS, Palette::NON_TEXT_MINIMUM),
+            'textMinimum' => Palette::TEXT_MINIMUM,
+            'nonTextMinimum' => Palette::NON_TEXT_MINIMUM,
+            'story' => $this->content->story('intro'),
+            'event' => $this->content->event('sample-event'),
+            'dialogue' => $this->content->dialogue('sample-contact'),
+            'feedTime' => $this->clock->time($now),
+            'feedZone' => $this->clock->zoneLabel($now),
+            'checkPassed' => $request->queryString('check') === 'passed',
+            'activeTab' => 'patrol',
+        ]));
+    }
+
+    /**
+     * Handles the CSRF demo form. The app has already checked the token by the time this runs.
+     */
+    public function check(Request $request): Response
+    {
+        return Response::redirect('/styleguide?check=passed#forms');
+    }
+
+    /**
+     * @param list<array{string, string, string}> $pairs
+     * @return list<array{fg: string, bg: string, fgHex: string, bgHex: string, use: string, ratio: string, passes: bool}>
+     */
+    private static function pairs(Palette $palette, array $pairs, float $minimum): array
+    {
+        $rows = [];
+        foreach ($pairs as [$fg, $bg, $use]) {
+            $ratio = $palette->contrast($fg, $bg);
+            $rows[] = [
+                'fg' => $fg,
+                'bg' => $bg,
+                'fgHex' => $palette->hex($fg),
+                'bgHex' => $palette->hex($bg),
+                'use' => $use,
+                'ratio' => number_format($ratio, 2),
+                'passes' => $ratio >= $minimum,
+            ];
+        }
+
+        return $rows;
+    }
+}

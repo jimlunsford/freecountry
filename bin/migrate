@@ -1,0 +1,14 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Apply pending database migrations. Run "bin/migrate --help" for options.
+ */
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+date_default_timezone_set('UTC');
+
+exit((new FreeCountry\Cli\MigrateCommand(dirname(__DIR__), STDOUT, STDERR))->run(array_slice($argv, 1)));

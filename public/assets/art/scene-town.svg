@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a small Indiana town at dusk, smoke rising behind it</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e110c"/>
+      <stop offset="0.5" stop-color="#1f2519"/>
+      <stop offset="0.8" stop-color="#4a2c1b"/>
+      <stop offset="1" stop-color="#7a3a1c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.62" cy="1" r="0.7">
+      <stop offset="0" stop-color="#cc5f33" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#cc5f33" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="smoke" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#5d6a4c" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#5d6a4c" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="150" width="640" height="210" fill="url(#glow)"/>
+  <path d="M440 262 C420 214 462 182 444 134 C432 100 466 66 452 18 L494 18 C510 62 478 100 492 132 C512 182 468 214 486 262 Z" fill="url(#smoke)"/>
+  <path fill="#1a2016" d="M0 270 V250 H38 V236 H70 V246 H96 V222 H120 V240 H160 V228 H196 V248 H226 V214 H246 V246 H282 V232 H326 V244 H356 V222 H384 V240 H424 V230 H462 V250 H494 V218 H520 V244 H556 V232 H596 V248 H640 V270 Z"/>
+  <rect x="176" y="104" width="26" height="170" fill="#141a10"/>
+  <rect x="186" y="116" width="6" height="128" fill="#3a4331"/>
+  <rect x="181" y="122" width="16" height="16" fill="none" stroke="#a4a694" stroke-width="2"/>
+  <rect x="292" y="232" width="96" height="44" fill="#141a10"/>
+  <rect x="326" y="186" width="28" height="48" fill="#141a10"/>
+  <polygon points="322,188 340,156 358,188" fill="#141a10"/>
+  <circle cx="340" cy="206" r="8" fill="none" stroke="#d4b660" stroke-width="2" opacity="0.8"/>
+  <rect x="520" y="166" width="54" height="26" fill="#141a10"/>
+  <polygon points="520,166 547,150 574,166" fill="#141a10"/>
+  <path d="M528 192 L522 268 M566 192 L572 268 M547 192 V268 M526 220 H568" stroke="#141a10" stroke-width="5" fill="none"/>
+  <path fill="#0b0e09" d="M0 360 V286 H44 V270 H90 V292 H132 L150 276 L168 292 H214 V280 H262 V296 H300 V282 H348 V266 H392 V290 H436 L456 274 L476 290 H520 V278 H568 V294 H604 V276 H640 V360 Z"/>
+  <g fill="#d4b660" opacity="0.75">
+    <rect x="56" y="280" width="5" height="5"/>
+    <rect x="72" y="280" width="5" height="5"/>
+    <rect x="232" y="288" width="5" height="5"/>
+    <rect x="360" y="276" width="5" height="5"/>
+    <rect x="374" y="276" width="5" height="5"/>
+    <rect x="530" y="286" width="5" height="5"/>
+    <rect x="300" y="244" width="4" height="6"/>
+    <rect x="312" y="244" width="4" height="6"/>
+    <rect x="364" y="244" width="4" height="6"/>
+  </g>
+  <path d="M0 214 Q160 236 320 220 T640 226" stroke="#3a4331" stroke-width="1.5" fill="none"/>
+</svg>

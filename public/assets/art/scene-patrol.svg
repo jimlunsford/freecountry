@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a county road at night, power lines running to the horizon</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <circle cx="502" cy="74" r="20" fill="#ebe8dc" opacity="0.85"/>
+  <circle cx="510" cy="68" r="20" fill="#161a13" opacity="0.9"/>
+  <path fill="#141a10" d="M0 206 Q40 196 80 204 T160 200 T240 206 T320 198 T400 204 T480 196 T560 204 T640 200 V214 H0 Z"/>
+  <rect x="92" y="160" width="22" height="46" fill="#141a10"/>
+  <path d="M92 160 Q103 146 114 160 Z" fill="#141a10"/>
+  <polygon points="0,212 304,206 120,360 0,360" fill="#121710"/>
+  <polygon points="336,206 640,212 640,360 520,360" fill="#10140d"/>
+  <polygon points="304,206 336,206 520,360 120,360" fill="#1f2519"/>
+  <g fill="#a4a694" opacity="0.6">
+    <polygon points="318,212 322,212 323,222 317,222"/>
+    <polygon points="316,236 324,236 326,256 314,256"/>
+    <polygon points="312,284 328,284 332,320 308,320"/>
+  </g>
+  <g stroke="#3a4331" stroke-width="4" fill="none">
+    <path d="M600 110 V300 M578 128 H622"/>
+    <path d="M500 150 V250 M486 160 H514" stroke-width="3"/>
+    <path d="M436 176 V228 M427 182 H445" stroke-width="2"/>
+    <path d="M394 190 V214 M388 194 H400" stroke-width="1.5"/>
+  </g>
+  <path d="M622 128 Q560 150 514 160 Q478 172 445 182 Q420 190 400 194 M578 128 Q530 152 486 160 Q455 172 427 182 Q404 190 388 194" stroke="#3a4331" stroke-width="1" fill="none"/>
+</svg>

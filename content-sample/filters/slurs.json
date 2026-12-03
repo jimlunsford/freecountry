@@ -1,0 +1,10 @@
+{
+  "id": "slurs",
+  "note": "Sample list with harmless placeholder terms. The real list lives only in the private content repo.",
+  "contains": [
+    "placeholderterm"
+  ],
+  "whole_word": [
+    "sampleword"
+  ]
+}

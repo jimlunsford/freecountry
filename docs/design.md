@@ -1,0 +1,168 @@
+# Design
+
+The base of the look. Every later screen is built from these parts. To see them all at once, run the
+game in development and open /styleguide.
+
+## The idea
+
+A gritty, modern tactical HUD, not an old text game. The art sits in a frame like a scope or a drone
+feed. Readouts are monospace. Bars are segmented. Edges are square. The phone comes first: one column,
+big buttons at the bottom where the thumb lands, and a tab bar for getting around.
+
+## Fonts
+
+Three free, open-licensed fonts, self-hosted in public/assets/fonts/. Pages make no requests to font
+services.
+
+| Font | Used for | Weights | Source |
+| --- | --- | --- | --- |
+| Barlow Condensed | Headings, labels, buttons, tabs | 500, 600, 700 | [jpt/barlow](https://github.com/jpt/barlow) |
+| Barlow | Story text and body text | 400, 400 italic, 600 | [jpt/barlow](https://github.com/jpt/barlow) |
+| JetBrains Mono | Numbers, timestamps, the combat log, HUD chips | 400, 700 | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) |
+
+- License: SIL Open Font License 1.1. Each folder holds its OFL.txt.
+- The files are woff2, taken unchanged from the Fontsource 5.3.0 packages (@fontsource/barlow,
+  @fontsource/barlow-condensed and @fontsource/jetbrains-mono), which republish the fonts above.
+- Each weight comes in two subsets, latin and latin-ext. The browser downloads latin-ext only when a
+  page uses one of its characters. All 16 files total 344 KB, and a page loads only what it uses.
+- `font-display: swap` shows text right away in a system font, then swaps in the real one.
+- If a font file is missing, the CSS falls back to system fonts of the same kind.
+
+## Sizes
+
+- Sizes are in rem, so text follows the player's text size settings. On iPhone and iPad the page also
+  follows Dynamic Type.
+- Story text is 1.125rem: 18px at the default size, never below 16px.
+- Body text is 1rem. The smallest text is 0.75rem, used only for short HUD labels and tags.
+- Tap targets are at least 44px tall, and grow with the text size. Main action buttons are at least
+  52px.
+
+## Color roles
+
+Colors live as tokens in public/assets/css/app.css. Nothing else in the CSS names a color, apart from
+plain black at low opacity for shadows and scanlines.
+
+| Token | Hex | Job |
+| --- | --- | --- |
+| `--color-bg` | `#0e110c` | Page background. Near-black olive. |
+| `--color-surface` | `#161a13` | Panels, the tab bar, the combat log. |
+| `--color-surface-raised` | `#1f2519` | Raised panels and HUD labels. |
+| `--color-line` | `#3a4331` | Dividers and unlit bar segments. |
+| `--color-line-strong` | `#5d6a4c` | Input and secondary button borders. |
+| `--color-text` | `#ebe8dc` | Smoke white. Story text, headings, focus ring. |
+| `--color-text-muted` | `#a4a694` | Labels, captions, inactive tabs. |
+| `--color-action` | `#a9451e` | Rust. The main action button. |
+| `--color-action-edge` | `#cc5f33` | Button edge and the active tab marker. |
+| `--color-action-pressed` | `#8f3714` | The main action button while pressed. |
+| `--color-action-text` | `#e8824f` | Rust text: links and highlights. |
+| `--color-threat` | `#ff6a5c` | Red. Threats and damage, as text. |
+| `--color-threat-fill` | `#ff4d3d` | Red. Enemy bar segments. |
+| `--color-player` | `#9fbb63` | Olive. The player and health. |
+| `--color-loot` | `#d4b660` | Muted gold. Loot and rewards. |
+| `--color-disabled-bg` | `#22281d` | Disabled button background. |
+| `--color-disabled-text` | `#9a9c8b` | Disabled button label. |
+
+## Contrast
+
+Every pairing below is checked by tests/Unit/Design/PaletteTest.php on every push. The ratios are WCAG 2
+contrast ratios.
+
+### Text: needs 4.5:1 (WCAG AA)
+
+| Text | Background | Where | Ratio |
+| --- | --- | --- | --- |
+| `color-text` | `color-bg` | Story text and headings on the page | 15.49:1 |
+| `color-text` | `color-surface` | Text on panels and the tab bar | 14.36:1 |
+| `color-text` | `color-surface-raised` | Text on raised panels and HUD labels | 12.80:1 |
+| `color-text-muted` | `color-bg` | Labels and secondary text on the page | 7.66:1 |
+| `color-text-muted` | `color-surface` | Inactive tab labels and panel captions | 7.10:1 |
+| `color-text-muted` | `color-surface-raised` | Captions on raised panels | 6.33:1 |
+| `color-text` | `color-action` | Main action button label | 4.81:1 |
+| `color-text` | `color-action-pressed` | Main action button label while pressed | 6.28:1 |
+| `color-action-text` | `color-bg` | Links and rust highlights on the page | 7.01:1 |
+| `color-action-text` | `color-surface` | Links and rust highlights on panels | 6.49:1 |
+| `color-threat` | `color-bg` | Threats and damage on the page | 6.76:1 |
+| `color-threat` | `color-surface` | Damage in the combat log | 6.27:1 |
+| `color-player` | `color-bg` | Player and health readouts on the page | 8.84:1 |
+| `color-player` | `color-surface` | Healing in the combat log | 8.19:1 |
+| `color-loot` | `color-bg` | Loot on the page | 9.65:1 |
+| `color-loot` | `color-surface` | Loot in the combat log | 8.95:1 |
+| `color-disabled-text` | `color-disabled-bg` | Disabled button label | 5.40:1 |
+| `color-disabled-text` | `color-surface` | Unavailable tab label in the tab bar | 6.30:1 |
+
+### Bars, borders and focus: needs 3:1 (WCAG AA, non-text)
+
+| Part | Next to | What | Ratio |
+| --- | --- | --- | --- |
+| `color-action` | `color-bg` | Main action button against the page | 3.22:1 |
+| `color-action-edge` | `color-bg` | Button edge and the active tab marker | 4.76:1 |
+| `color-line-strong` | `color-bg` | Input and secondary button borders | 3.29:1 |
+| `color-line-strong` | `color-surface` | Input borders on panels | 3.05:1 |
+| `color-text` | `color-bg` | Keyboard focus ring | 15.49:1 |
+| `color-player` | `color-line` | Lit health segment beside an unlit one | 4.82:1 |
+| `color-threat-fill` | `color-line` | Lit threat segment beside an unlit one | 3.15:1 |
+| `color-threat-fill` | `color-bg` | Lit threat segment against the page | 5.78:1 |
+| `color-loot` | `color-line` | Lit loot segment beside an unlit one | 5.26:1 |
+| `color-text-muted` | `color-line` | Lit neutral segment beside an unlit one | 4.17:1 |
+
+Add a new pairing to `Palette::TEXT_PAIRS` or `Palette::NON_TEXT_PAIRS` in src/Design/Palette.php and
+the tests check it from then on. Then update these tables.
+
+## Components
+
+All of them are on the style guide page.
+
+- **Scene card** (`$view->scene([...])`). Art on the feed at the top, story text in the middle, and two
+  to four actions at the bottom. Every game screen is built on it.
+- **Feed** (templates/partials/feed.php). The art in a 16:9 frame with scanlines, corner brackets, a
+  center reticle and up to four HUD chips. It flickers once as it loads.
+- **Action buttons** (templates/partials/actions.php). Full width, square, numbered 01 to 04. A link, a
+  form that posts with its CSRF token, or a disabled button with a note. One per scene is the main
+  action, in rust.
+- **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
+  Map. The current tab has a rust bar on top. Map is not available yet: it is not a link, it shows a
+  "Soon" stamp, and screen readers hear "not yet available".
+- **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
+  Any value above zero lights at least one segment.
+- **Stats.** Square readout boxes for level, day and the like.
+- **Combat log.** Monospace lines with a 24-hour timestamp. Values carry a sign and a unit.
+- **Notices.** A colored edge plus a word up front: Done, Alert, Loot, Note.
+- **Badges.** Small outlined tags.
+- **Panels and dialogue.** Boxes with a header strip. Dialogue puts the speaker's portrait beside the
+  line.
+- **Forms.** Labels above fields, help text below, errors in words, never color alone.
+
+## Tap feedback
+
+Buttons press in the moment a finger lands: no transition, a 2px drop, and the shading flips from the
+bottom edge to the top. iOS shows the pressed state only when the page has a touch listener, so
+public/assets/js/app.js adds an empty one. Nothing else needs JavaScript.
+
+## Accessibility
+
+- Color is never the only signal. Bars print their values, notices start with a word, the active tab
+  has a marker and `aria-current`, and form errors say "Error".
+- Meters are one `role="meter"` element with a name and a value, so screen readers read each bar once.
+- Decorative parts (HUD chips, button numbers, the "Soon" stamp) are hidden from screen readers.
+- Every image needs alt text. Pass an empty string only for pure decoration.
+- A "Skip to content" link appears on keyboard focus. The focus ring is a 3px smoke-white outline.
+- `prefers-reduced-motion` turns off the feed flicker and every transition. Nothing loops.
+
+## Art
+
+- Every image lives in public/assets/art/ and loads by name through the art helper:
+  `$view->art('scene-town', 'alt text')`.
+- Names are lowercase words joined by hyphens, starting with a kind: `scene-`, `portrait-`, `enemy-`,
+  `item-` or `icon-`.
+- To swap art, drop in a file with the same name. Formats are tried in this order: avif, webp, png,
+  jpg, svg. Finished art wins over a placeholder SVG left behind.
+- An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
+- Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
+- Today's art is simple placeholder SVGs: scene-town, scene-patrol, portrait-placeholder, missing,
+  the five tab icons and icon-app.
+
+## Screenshots
+
+docs/screenshots/ holds the front page and the style guide as they looked at the end of Phase 1,
+prompt 1, at phone width (390 px) and desktop width (1440 px). They are a record, not a spec. The style
+guide page itself is always current.

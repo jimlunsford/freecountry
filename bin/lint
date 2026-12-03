@@ -1,0 +1,12 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Check every PHP file for syntax errors. CI runs this on every push.
+ */
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+exit((new FreeCountry\Cli\LintCommand(dirname(__DIR__), STDOUT, STDERR))->run());

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">No signal</title>
+  <defs>
+    <pattern id="hatch" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="16" fill="#161a13"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="#0e110c"/>
+  <rect width="640" height="360" fill="url(#hatch)"/>
+  <rect x="200" y="214" width="240" height="56" fill="#0e110c" stroke="#5d6a4c" stroke-width="2"/>
+  <text x="320" y="252" text-anchor="middle" font-family="monospace" font-size="28" font-weight="700" letter-spacing="6" fill="#ebe8dc">NO SIGNAL</text>
+</svg>

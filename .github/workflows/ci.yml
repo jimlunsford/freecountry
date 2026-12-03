@@ -1,0 +1,81 @@
+# Runs on every push and pull request: PHP lint, PHPStan, the content check and PHPUnit.
+# The database tests use a throwaway MariaDB container that exists only for the run.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.3 is what the server runs. 8.4 is checked so an upgrade holds no surprises.
+        php: ['8.3', '8.4']
+
+    services:
+      mariadb:
+        # Matches the server's MariaDB 10.11.
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: freecountry_test
+          MARIADB_USER: freecountry
+          # Not a secret: this container is created for one run and thrown away.
+          MARIADB_PASSWORD: ci-throwaway
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      FC_TEST_DB_HOST: 127.0.0.1
+      FC_TEST_DB_PORT: '3306'
+      FC_TEST_DB_NAME: freecountry_test
+      FC_TEST_DB_USER: freecountry
+      FC_TEST_DB_PASSWORD: ci-throwaway
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      - name: Check composer.json
+        run: composer validate --strict
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHP lint
+        run: composer lint
+
+      - name: PHPStan
+        run: composer stan
+
+      - name: Check the sample content
+        run: bin/content-check content-sample
+
+      - name: PHPUnit
+        run: composer test
