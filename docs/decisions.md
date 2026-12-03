@@ -58,7 +58,7 @@ made them. If a decision changes, edit it here and say what replaced it.
 - **A strict Content-Security-Policy with no inline code.** Only the site's own scripts, styles, fonts
   and images can load, which blocks most injected code.
 - **Security headers for pages are sent by PHP.** The server config will add HSTS and the same headers
-  for static files (Phase 1, prompt 2).
+  for static files when the server is set up, in a later prompt.
 - **Errors are logged with a short reference code and players see a plain error page.** Players never
   see error details, and the code finds the full error in the log.
 
