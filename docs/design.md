@@ -160,10 +160,14 @@ public/assets/js/app.js adds an empty one. Nothing else needs JavaScript.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
 - Today's art is simple placeholder SVGs: scene-town, scene-patrol, portrait-placeholder, missing,
-  the five tab icons and icon-app.
+  the five tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
 
 ## Screenshots
 
-docs/screenshots/ holds the front page and the style guide as they looked at the end of Phase 1,
-prompt 1, at phone width (390 px) and desktop width (1440 px). They are a record, not a spec. The style
-guide page itself is always current.
+docs/screenshots/ is a record, not a spec. The style guide page itself is always current.
+
+- Phase 1, prompt 1: the first front page (home-phone.png, since replaced by the landing page) and the
+  style guide, at phone width (390 px) and desktop width (1440 px).
+- Phase 1, prompt 2: the holding page on a phone.
+- Phase 1, prompt 3: the landing page, the background step of sign-up and the placeholder town
+  screen, on a phone.
