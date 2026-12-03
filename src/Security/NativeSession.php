@@ -28,6 +28,24 @@ final class NativeSession implements SessionStore
         return $this->secure ? self::NAME_SECURE : self::NAME_PLAIN;
     }
 
+    /**
+     * The session cookie's settings. Browsers refuse a __Host- cookie unless it is
+     * Secure, has path "/" and names no domain, so the secure settings keep all three.
+     *
+     * @return array{lifetime: int, path: string, domain: string, secure: bool, httponly: bool, samesite: 'Lax'|'Strict'|'None'}
+     */
+    public function cookieParams(): array
+    {
+        return [
+            'lifetime' => 0,
+            'path' => '/',
+            'domain' => '',
+            'secure' => $this->secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ];
+    }
+
     public function get(string $key): mixed
     {
         if (!$this->resume()) {
@@ -84,14 +102,7 @@ final class NativeSession implements SessionStore
         }
 
         session_name($this->name());
-        session_set_cookie_params([
-            'lifetime' => 0,
-            'path' => '/',
-            'domain' => '',
-            'secure' => $this->secure,
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
+        session_set_cookie_params($this->cookieParams());
 
         $started = session_start([
             'use_strict_mode' => true,
