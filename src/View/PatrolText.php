@@ -61,7 +61,7 @@ final class PatrolText
     }
 
     /**
-     * The whole log, oldest first.
+     * The whole log, oldest first, as the player reads it: with the cop's line when they moved first.
      *
      * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
      */
@@ -69,7 +69,7 @@ final class PatrolText
     {
         $rows = [];
         $name = $this->enemyInLine($fight->enemyId);
-        foreach ($fight->log as $index => $entry) {
+        foreach ($fight->shownLog() as $index => $entry) {
             $rows[] = [
                 'time' => $this->clock->time(new \DateTimeImmutable('@' . $entry->at)),
                 'round' => $entry->round,

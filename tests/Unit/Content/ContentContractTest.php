@@ -128,7 +128,7 @@ final class ContentContractTest extends TestCase
             ]),
             'dialogue/level-up.json' => '{"id": "level-up", "speaker": "L", "lines": {"banner": ["Level {xp}."]}}',
             'dialogue/safehouse.json' => '{"id": "safehouse", "speaker": "S", "lines": {"walk_in": ["A basement, {hp}."]}}',
-            'dialogue/backgrounds.json' => '{"id": "backgrounds", "speaker": "B", "lines": {"cop": ["Badge {xp}."], "cop_bonus": ["Spots {enemy}."]}}',
+            'dialogue/backgrounds.json' => '{"id": "backgrounds", "speaker": "B", "lines": {"cop": ["Badge {xp}."], "cop_bonus": ["Moves first, {enemy}."]}}',
         ]);
 
         $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());

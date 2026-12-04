@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Unit\Game\Combat;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Content\ContentContract;
 use FreeCountry\Game\Catalog;
@@ -51,7 +52,8 @@ final class LogLineTest extends TestCase
 
         $seen = [];
         for ($i = 0; $i < 300; $i++) {
-            $player = $players->stats(1, null)->fighter(100, 40);
+            // Every other fight is a cop's, so the cop's line comes up too.
+            $player = $players->stats(1, $i % 2 === 0 ? null : Background::Cop)->fighter(100, 40);
             $result = new MoveResult($combat->start($dice->one($enemies), $player, 0), $player);
             while ($result->fight->isOpen()) {
                 $moves = array_values(array_filter(Move::cases(), static fn (Move $move): bool => $combat->allows($result->fight, $move, $result->player)));
@@ -61,7 +63,7 @@ final class LogLineTest extends TestCase
                 $result = $combat->play($result->fight, $dice->one($moves), $result->player, 0);
             }
 
-            foreach ($result->fight->log as $entry) {
+            foreach ($result->fight->shownLog() as $entry) {
                 $filled = ['enemy', ...array_keys($entry->values())];
                 $fills = $entry->line->fills();
                 sort($filled);

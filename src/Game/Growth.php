@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Game;
 
 /**
- * Health, Attack and Defense added: what levels give a player, or what a level gives an enemy.
+ * Health, Attack and Defense added: what levels give a player.
  */
 final class Growth
 {
@@ -17,7 +17,7 @@ final class Growth
     }
 
     /**
-     * This growth this many times over, like an enemy's step for every level above 1.
+     * This growth this many times over, like a level's step for every level above 1.
      */
     public function times(int $count): self
     {

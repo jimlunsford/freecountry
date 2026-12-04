@@ -17,6 +17,7 @@ final class PlayerStats
     /**
      * @param int $damagePercent How much more damage their hits do: the veteran's bonus.
      * @param int $damageTakenPercent How much less damage hits on them do: the firefighter's bonus.
+     * @param int $firstMovePercent In how many fights, in percent, they move first: the cop's bonus.
      * @param Background|null $background Null for none, as in the simulators.
      * @param int $mark The XP that reaches this level.
      * @param int|null $nextMark The XP that reaches the next level, or null at the top level.
@@ -28,6 +29,7 @@ final class PlayerStats
         public readonly int $defense,
         public readonly int $damagePercent = 0,
         public readonly int $damageTakenPercent = 0,
+        public readonly int $firstMovePercent = 0,
         public readonly ?Background $background = null,
         public readonly ?Loadout $loadout = null,
         public readonly int $mark = 0,
@@ -49,6 +51,7 @@ final class PlayerStats
             $this->level,
             $this->damagePercent,
             $this->damageTakenPercent,
+            $this->firstMovePercent,
         );
     }
 }

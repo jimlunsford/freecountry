@@ -35,7 +35,7 @@ final class ContentContract
         'combat-log' => [
             'attack_hit', 'attack_miss', 'aim', 'aimed_shot_hit', 'aimed_shot_miss', 'take_cover', 'cover_hit',
             'bandage', 'bandage_empty', 'fall_back', 'fall_back_caught', 'enemy_miss', 'fight_it_out',
-            'low_health', 'win', 'lose',
+            'low_health', 'win', 'lose', 'cop_first',
         ],
         'after-the-fight' => ['win', 'lose', 'out_until_reset', 'fell_back'],
         'aid-station' => [

@@ -26,7 +26,7 @@ final class DayResults
      * @param Background|null $background The background played, or null for none.
      * @param int $tier The gear tier worn. 0 is no gear.
      * @param int $rounds Rounds played, over every fight.
-     * @param int $spotted Ambushes a cop spotted.
+     * @param int $firstMoves Fights the player moved first in: the cop's bonus.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -50,7 +50,7 @@ final class DayResults
         public readonly ?Background $background = null,
         public readonly int $tier = 1,
         public readonly int $rounds = 0,
-        public readonly int $spotted = 0,
+        public readonly int $firstMoves = 0,
     ) {
     }
 
@@ -88,7 +88,7 @@ final class DayResults
             $first->background,
             $first->tier,
             $sum(static fn (self $run): int => $run->rounds),
-            $sum(static fn (self $run): int => $run->spotted),
+            $sum(static fn (self $run): int => $run->firstMoves),
         );
     }
 

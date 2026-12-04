@@ -9,6 +9,7 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\LogEntry;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Patrol\LevelUp;
@@ -230,7 +231,7 @@ final class PatrolsTest extends AccountTestCase
         // The next mark brings a level-up from the level they have now.
         $this->states()->setXp($this->playerId, 999, $this->now);
         $this->startFight(Risk::Hunt, 'motor-rifleman', serial: 1);
-        // At level 3 the rifleman has 38 health and hits 91 percent of the time. Hit 16, it
+        // At level 3 the rifleman has 39 health and hits 93 percent of the time. Hit 16, it
         // misses; hit 16, it misses; hit 16 and it is down.
         $this->dice->then(1, 125, 96, 1, 125, 96, 1, 125);
         $won = $this->patrols()->move($this->playerId, 2, 0, Move::FightItOut, $this->now);
@@ -239,42 +240,82 @@ final class PatrolsTest extends AccountTestCase
         self::assertEquals(new LevelUp(3, 4), $won->levelUp);
     }
 
-    public function testACopSpotsAnAmbushAndGetsTheUsualResultInstead(): void
+    public function testACopWhoMovesFirstKeepsItThroughAReloadAndTheEnemyWaitsInRoundOne(): void
     {
         $this->playerId = $this->makePlayer('cop@example.com', name: 'Rook', background: Background::Cop)->id;
-        $this->startEvent(Risk::Patrol, 'checkpoint');
+        // After the seed, the cop's roll: 15 or less of first_move_percent 15 moves first.
+        $fight = $this->startFight(Risk::Patrol, 'motor-rifleman', firstMoveRoll: 15);
 
-        // "Sometimes" comes up, a fight with the dog team, and the cop's roll at 75 percent spots it.
-        $this->dice->then(25, 75);
-        $done = $this->patrols()->choose($this->playerId, 1, 'go-around', $this->now);
+        self::assertTrue($fight->fight?->firstMove);
+        self::assertSame([LogLine::Contact, LogLine::CopFirst], array_map(static fn (LogEntry $entry): LogLine => $entry->line, $fight->fight->shownLog()));
+        $stored = $this->db->fetchValue('SELECT fight FROM patrols WHERE player_id = ?', [$this->playerId]);
+        self::assertIsString($stored);
+        self::assertStringContainsString('"first_move":true', $stored);
+        self::assertStringNotContainsString('cop_first', $stored, "The cop's line isn't stored, so the previous release can still read the fight.");
+        self::assertSame(0, $this->dice->left());
 
-        self::assertSame(PatrolStatus::Done, $done->status);
-        self::assertNull($done->fight, 'No fight.');
-        self::assertFalse($done->sometimes, 'The usual result.');
-        self::assertStringContainsString('"spotted":true', $this->log());
+        $reloaded = $this->patrols()->latest($this->playerId);
+        self::assertTrue($reloaded?->fight?->firstMove, 'A reload never rolls again.');
+        self::assertSame(0, $this->dice->left());
+
+        // A hit for 13, and no answer from the rifleman.
+        $this->dice->then(1, 125);
+        $moved = $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+
+        self::assertSame(17, $moved->fight?->enemyHealth);
+        self::assertSame(100, $this->state()->health);
+        self::assertSame(0, $this->dice->left());
+
+        $this->dice->then(1, 125, 90, 1, 125);
+        $won = $this->patrols()->move($this->playerId, 1, 1, Move::FightItOut, $this->now);
+        self::assertSame(PatrolStatus::Won, $won->status);
+        self::assertStringContainsString('"first_move":true', $this->log());
     }
 
-    public function testACopWhoMissesTheAmbushFightsItLikeAnyoneElse(): void
+    public function testACopWhoDoesNotMoveFirstFightsLikeAnyoneElse(): void
+    {
+        $this->playerId = $this->makePlayer('cop@example.com', name: 'Rook', background: Background::Cop)->id;
+        $fight = $this->startFight(Risk::Patrol, 'motor-rifleman', firstMoveRoll: 16);
+
+        self::assertFalse($fight->fight?->firstMove);
+        self::assertCount(1, $fight->fight->shownLog(), 'Only the contact line.');
+
+        // A miss, then the rifleman hits for 10.
+        $this->dice->then(94, 1, 100);
+        $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+        self::assertSame(90, $this->state()->health);
+    }
+
+    public function testACopMovesFirstInAFightFromAnEventToo(): void
     {
         $this->playerId = $this->makePlayer('cop@example.com', name: 'Rook', background: Background::Cop)->id;
         $this->startEvent(Risk::Patrol, 'checkpoint');
 
-        $this->dice->then(25, 76, self::SEED);
+        // "Sometimes" comes up, a fight with the dog team, then the seed and the cop's roll.
+        $this->dice->then(25, self::SEED, 1);
         $fight = $this->patrols()->choose($this->playerId, 1, 'go-around', $this->now);
 
         self::assertSame(PatrolStatus::Fight, $fight->status);
         self::assertSame('dog-team', $fight->fight?->enemyId);
-        self::assertTrue($fight->sometimes);
+        self::assertTrue($fight->fight->firstMove);
+        self::assertSame(LogLine::CopFirst, $fight->fight->shownLog()[1]->line);
+        self::assertTrue($this->patrols()->latest($this->playerId)?->fight?->firstMove, 'Kept with the fight.');
     }
 
-    public function testOnlyACopRollsToSpotAnAmbush(): void
+    public function testOnlyACopRollsToMoveFirst(): void
     {
-        $this->startEvent(Risk::Patrol, 'checkpoint');
+        $fight = $this->startFight(Risk::Patrol, 'motor-rifleman');
+        self::assertFalse($fight->fight?->firstMove, 'The mechanic never moves first.');
+        self::assertSame(0, $this->dice->left());
 
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+        $this->startEvent(Risk::Patrol, 'checkpoint', serial: 1);
         $this->dice->then(25, self::SEED);
-        $fight = $this->patrols()->choose($this->playerId, 1, 'go-around', $this->now);
+        $ambush = $this->patrols()->choose($this->playerId, 2, 'go-around', $this->now);
 
-        self::assertSame('dog-team', $fight->fight?->enemyId, 'The mechanic walks into it.');
+        self::assertSame('dog-team', $ambush->fight?->enemyId);
+        self::assertFalse($ambush->fight->firstMove);
         self::assertSame(0, $this->dice->left());
     }
 
@@ -467,9 +508,10 @@ final class PatrolsTest extends AccountTestCase
     }
 
     /**
-     * Start a fight with this enemy: no event, then its role, its side, and the seed.
+     * Start a fight with this enemy: no event, then its role, its side, and the seed. For a cop,
+     * $firstMoveRoll is the roll to move first.
      */
-    private function startFight(Risk $risk, string $enemyId, int $serial = 0, ?Balance $balance = null): Patrol
+    private function startFight(Risk $risk, string $enemyId, int $serial = 0, ?Balance $balance = null, ?int $firstMoveRoll = null): Patrol
     {
         $enemy = Catalog::load(self::ROOT . '/config')->enemy($enemyId);
         $roles = $this->rules()->roleWeights($risk);
@@ -482,6 +524,9 @@ final class PatrolsTest extends AccountTestCase
         }
 
         $this->dice->then(100, $before + 1, $enemy->faction->value === 'russia' ? 1 : 100, 0, self::SEED);
+        if ($firstMoveRoll !== null) {
+            $this->dice->then($firstMoveRoll);
+        }
         $patrol = $this->patrols($balance)->start($this->playerId, $serial, $risk, $this->now);
         self::assertSame($enemyId, $patrol->fight?->enemyId);
 

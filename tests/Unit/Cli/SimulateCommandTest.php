@@ -22,7 +22,9 @@ final class SimulateCommandTest extends TestCase
             '| Level | XP | Health | Attack | Defense | Tier | Scout | Rifleman | Specialist | Heavy |',
             '| 1 | 0 | 100 | 12 | 6 | 1 | 24, 8, 2 | 30, 13, 3 | 32, 15, 4 | 36, 20, 5 |',
             '| 10 | 4,800 | 190 | 25 | 19 | 5 | ',
-            '| Role | Health | Attack | Defense |',
+            "Enemy growth: against a player of each level, every enemy's health and Attack as a percent of its level 1 numbers.",
+            "| Level | Health | Attack |\n| ---: | ---: | ---: |\n| 1 | 100% | 100% |",
+            '| 10 | 220% | 285% |',
             '| Tier | From level | Weapon Attack | Armor Defense |',
             '## Fights',
             '| Enemy | Role | Win rate | Rounds | Health lost | XP a win: Q, P, H | Supplies a win: Q, P, H |',
@@ -47,7 +49,7 @@ final class SimulateCommandTest extends TestCase
             '## Careers',
             '| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |',
             '## Backgrounds',
-            '| Background | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Spotted: Q, P, H |',
+            '| Background | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Moved first: Q, P, H |',
             '| Firefighter | ',
             '## Targets',
             '| Rounds a fight, Patrol, every level | 3 to 5 | ',
@@ -55,7 +57,8 @@ final class SimulateCommandTest extends TestCase
             '| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | ',
             '| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | ',
             '| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | ',
-            '| Days lost, Patrol player, every level | 13.0% to 28.0%, and 15.0% to 25.0% at level 1 | ',
+            '| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | ',
+            '| No level harder than level 1, Patrol player | At most ',
             '| Patrol player, level 10 | Around day 25 (22 to 28) | ',
             '| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | ',
             '| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | ',
@@ -64,6 +67,7 @@ final class SimulateCommandTest extends TestCase
         }
         self::assertSame(2, substr_count($out, '| Quiet player | Quiet every time | '), 'One row in each sitting pattern.');
         self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Days lost, '), 'At level 1 and at every level, in one sitting.');
+        self::assertSame(3, substr_count(self::section($out, '## Targets'), '| No level harder than level 1, '), 'One for each player.');
         self::assertSame(str_contains($out, '| No |') ? 1 : 0, $code, $err);
     }
 

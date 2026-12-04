@@ -65,7 +65,7 @@ final class DaySimulator
     private const TOTALS = [
         'lost' => 0, 'patrols' => 0, 'fights' => 0, 'wins' => 0, 'events' => 0, 'xp' => 0, 'earned' => 0, 'heals' => 0,
         'healCost' => 0, 'bandages' => 0, 'bandageCost' => 0, 'suppliesLost' => 0, 'carriedAtEnd' => 0, 'stashGrowth' => 0,
-        'rounds' => 0, 'spotted' => 0,
+        'rounds' => 0, 'firstMoves' => 0,
     ];
 
     public function __construct(
@@ -154,7 +154,7 @@ final class DaySimulator
             $background,
             $player->stats->loadout->tier ?? 0,
             $totals['rounds'],
-            $totals['spotted'],
+            $totals['firstMoves'],
         );
     }
 
@@ -209,8 +209,7 @@ final class DaySimulator
             $enemy = $encounter->enemy;
             if ($encounter->event !== null) {
                 $totals['events']++;
-                $choice = $this->patrolRules->choose($this->dice->one($encounter->event->choices), $this->dice, $bonuses->spotPercent($background));
-                $totals['spotted'] += $choice->spotted ? 1 : 0;
+                $choice = $this->patrolRules->choose($this->dice->one($encounter->event->choices), $this->dice);
                 if ($choice->outcome->fight === null) {
                     $changes = $this->patrolRules->apply($choice->outcome, $risk, $player->health, $player->stats->maxHealth, $player->carried);
                     $player->health += $changes->health;
@@ -323,6 +322,7 @@ final class DaySimulator
         $rules = $this->combat->rules();
         $low = $rules->lowHealth($player->maxHealth);
         $result = new MoveResult($this->combat->start($enemy, $player, 0), $player);
+        $totals['firstMoves'] += $result->fight->firstMove ? 1 : 0;
         $bandaged = false;
 
         while ($result->fight->isOpen()) {

@@ -85,6 +85,7 @@ final class PlayerRules
             $this->baseDefense + $growth->defense + $loadout->defense,
             $this->bonuses->damagePercent($background),
             $this->bonuses->damageTakenPercent($background),
+            $this->bonuses->firstMovePercent($background),
             $background,
             $loadout,
             $this->levels->mark($level),

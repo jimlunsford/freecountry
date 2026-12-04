@@ -14,6 +14,8 @@ final class Fighter
      * @param int $damagePercent How much more damage the player's hits do, in percent: the veteran's bonus.
      * @param int $damageTakenPercent How much less damage hits on the player do, in percent: the
      *     firefighter's bonus.
+     * @param int $firstMovePercent In how many fights, in percent, the player moves first: the
+     *     cop's bonus. The enemy doesn't act in round one.
      */
     public function __construct(
         public readonly int $health,
@@ -24,6 +26,7 @@ final class Fighter
         public readonly int $level = 1,
         public readonly int $damagePercent = 0,
         public readonly int $damageTakenPercent = 0,
+        public readonly int $firstMovePercent = 0,
     ) {
     }
 
@@ -38,6 +41,7 @@ final class Fighter
             $this->level,
             $this->damagePercent,
             $this->damageTakenPercent,
+            $this->firstMovePercent,
         );
     }
 }

@@ -102,16 +102,17 @@ final class BalanceTest extends TestCase
             'mechanic' => 'trade_percent',
             'nurse' => 'heal_percent',
             'hunter' => 'supplies_percent',
-            'cop' => 'spot_percent',
+            'cop' => 'first_move_percent',
             'veteran' => 'damage_percent',
             'farmer' => 'health_percent',
             'firefighter' => 'damage_taken_percent',
         ] as $background => $bonus) {
             self::assertGreaterThan(0, $balance->int('backgrounds.' . $background . '.' . $bonus), $background);
         }
-        foreach (['scout', 'rifleman', 'specialist', 'heavy'] as $role) {
-            foreach (['health', 'attack', 'defense'] as $stat) {
-                self::assertGreaterThanOrEqual(0, $balance->int('enemy_growth.' . $role . '.' . $stat), $role . ' ' . $stat);
+        self::assertSame(range(2, $balance->int('player.max_level')), array_keys($balance->array('enemy_growth')), 'Enemy growth for every level from 2 up.');
+        foreach (range(2, $balance->int('player.max_level')) as $level) {
+            foreach (['health', 'attack'] as $stat) {
+                self::assertGreaterThan(100, $balance->int('enemy_growth.' . $level . '.' . $stat), 'Enemies grow at level ' . $level);
             }
         }
         self::assertSame(60, $balance->int('patrol.risks.quiet.xp_percent'), "Quiet's XP pay splits from its supply pay.");

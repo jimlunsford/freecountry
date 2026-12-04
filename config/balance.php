@@ -113,8 +113,8 @@ return [
         // its level: Dutch gets a new weapon and armor every 2 levels. attack is what the weapon
         // adds to Attack, and defense what the armor adds to Defense. Tier 5 together adds 18,
         // the same Attack and Defense the levels from 1 to 10 add. Each tier adds 1 Attack and
-        // 1 Defense to the one before: bigger steps make the level after a new tier much harder
-        // than the level with it, because enemies grow every level and gear every other level.
+        // 1 Defense to the one before, and enemy_growth takes bigger Attack steps at the tier
+        // levels to match.
         // Until Phase 3, prompt 2 builds real gear, every player fights as if wearing the tier for
         // their level (src/Game/Gear/GearStandIn.php). The simulators use the same budget.
         'tiers' => [
@@ -137,9 +137,11 @@ return [
         'nurse' => ['heal_percent' => 20],
         // Hunter: this many percent more supplies from every win.
         'hunter' => ['supplies_percent' => 10],
-        // Cop: spots ambushes. When an event's "sometimes" result is a fight, a cop sees it coming
-        // this many percent of the time and gets the "usually" result instead.
-        'cop' => ['spot_percent' => 75],
+        // Cop: sees trouble first (decision 43). In this many percent of fights, patrol fights and
+        // fights from events alike, the cop moves first: the enemy doesn't act in round one,
+        // whatever the cop's move. It's rolled when the fight starts and stored with it. About 1
+        // fight in 7: at 1 in 4 the cop lost the fewest days of any background by a clear margin.
+        'cop' => ['first_move_percent' => 15],
         // Veteran: hits do this many percent more damage.
         'veteran' => ['damage_percent' => 2],
         // Farmer: this many percent more full health, at every level.
@@ -191,16 +193,27 @@ return [
     ],
 
     'enemy_growth' => [
-        // Enemies grow with the player's level, slower than the player does: what each role adds
-        // to its health, Attack and Defense for every level the player has above 1. The player
-        // adds 10 health, and Attack and Defense from levels and gear. An enemy's Attack has to
-        // keep up with the player's health and Defense together, so its step is the biggest; even
-        // so, each hit takes a slightly smaller share of the player's health as levels climb.
-        // That small drift is the player pulling ahead. Heavies hold Hunt near its target.
-        'scout' => ['health' => 5, 'attack' => 1, 'defense' => 0],
-        'rifleman' => ['health' => 4, 'attack' => 2, 'defense' => 0],
-        'specialist' => ['health' => 3, 'attack' => 2, 'defense' => 1],
-        'heavy' => ['health' => 5, 'attack' => 4, 'defense' => 0],
+        // Enemies grow with the player's level. Against a player of each level, every enemy has
+        // that level's percent of its level 1 health and Attack (enemies above), rounded to the
+        // nearest whole number, halves up. Defense, XP and supplies stay. One table serves every
+        // role. It runs from level 2 to player.max_level, and no number is below the level
+        // before's. bin/simulate shows each role's numbers at each level.
+        // The player's health and Defense multiply each other, so they get tougher faster with
+        // each level, and enemy Attack has to climb faster too: to about 2.85 times by level 10.
+        // Its steps are bigger at the levels where a new gear tier comes in (3, 5, 7 and 9),
+        // because the player gets more there. Health keeps a fight at about the same number of
+        // rounds. Tuned with bin/simulate so no level above 1 runs harder than level 1, and most
+        // run a little easier: a step of 1 in a heavy's Attack moves days lost by about a sixth,
+        // so small changes here matter.
+        2 => ['health' => 115, 'attack' => 111],
+        3 => ['health' => 131, 'attack' => 135],
+        4 => ['health' => 142, 'attack' => 150],
+        5 => ['health' => 155, 'attack' => 173],
+        6 => ['health' => 164, 'attack' => 194],
+        7 => ['health' => 177, 'attack' => 219],
+        8 => ['health' => 191, 'attack' => 238],
+        9 => ['health' => 207, 'attack' => 264],
+        10 => ['health' => 220, 'attack' => 285],
     ],
 
     'economy' => [

@@ -11,7 +11,6 @@ use FreeCountry\Game\Combat\EnemyStats;
 use FreeCountry\Game\Outcome;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
-use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Size;
 use FreeCountry\Support\SettingsException;
 use FreeCountry\Tests\Support\ScriptedDice;
@@ -126,58 +125,6 @@ final class PatrolRulesTest extends TestCase
         $usually = self::rules()->choose($choice, new ScriptedDice(26));
         self::assertFalse($usually->sometimes);
         self::assertNull($usually->outcome->fight);
-    }
-
-    public function testACopSpotsAnAmbushAndGetsTheUsualResultInstead(): void
-    {
-        $choice = new Choice('hide', new Outcome(), new Outcome(fight: 'sicario'));
-
-        // "Sometimes" comes up (25 of sometimes_percent 25), then the cop's roll at 75 percent.
-        $spotted = self::rules()->choose($choice, new ScriptedDice(25, 75), 75);
-        self::assertFalse($spotted->sometimes);
-        self::assertTrue($spotted->spotted);
-        self::assertNull($spotted->outcome->fight, 'The usual result: no fight.');
-
-        $missed = self::rules()->choose($choice, new ScriptedDice(25, 76), 75);
-        self::assertTrue($missed->sometimes);
-        self::assertFalse($missed->spotted);
-        self::assertSame('sicario', $missed->outcome->fight);
-    }
-
-    public function testOnlyACopFacingAnAmbushRollsToSpotIt(): void
-    {
-        $ambush = new Choice('hide', new Outcome(), new Outcome(fight: 'sicario'));
-        $loss = new Choice('wait', new Outcome(), new Outcome(loseSupplies: Size::Small));
-
-        $dice = new ScriptedDice(25);
-        self::assertSame('sicario', self::rules()->choose($ambush, $dice)->outcome->fight, 'Anyone else is ambushed.');
-        self::assertCount(1, $dice->asked);
-
-        $dice = new ScriptedDice(25);
-        self::assertTrue(self::rules()->choose($loss, $dice, 75)->sometimes, 'A cop still loses supplies.');
-        self::assertCount(1, $dice->asked, 'No ambush, no roll to spot one.');
-
-        $dice = new ScriptedDice(26);
-        self::assertFalse(self::rules()->choose($ambush, $dice, 75)->spotted, 'The usual result needs no spotting.');
-        self::assertCount(1, $dice->asked);
-    }
-
-    public function testACopSpotsAboutTheirShareOfAmbushesWithSeededDice(): void
-    {
-        $ambush = new Choice('hide', new Outcome(), new Outcome(fight: 'sicario'));
-        $rules = self::rules();
-        $dice = RandomDice::seeded(11);
-
-        $ambushes = 0;
-        $spotted = 0;
-        for ($i = 0; $i < 4000; $i++) {
-            $result = $rules->choose($ambush, $dice, 75);
-            $ambushes += $result->sometimes || $result->spotted ? 1 : 0;
-            $spotted += $result->spotted ? 1 : 0;
-        }
-
-        self::assertEqualsWithDelta(0.25, $ambushes / 4000, 0.03, 'Sometimes is 25 percent.');
-        self::assertEqualsWithDelta(0.75, $spotted / $ambushes, 0.05, 'A cop spots 75 percent of them.');
     }
 
     public function testSuppliesFoundArePaidAtTheRisksPay(): void

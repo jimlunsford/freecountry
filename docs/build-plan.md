@@ -101,8 +101,9 @@ prompt 1 built to them, and the simulator's results.
 - Gear names tell the story: early gear is what a Columbus local has, climbing to captured and military
   gear. Drops carry their faction's real designations. No brand names anywhere.
 - Background bonuses are small tweaks, and no background should be the obvious pick. Mechanic: better
-  trades with Dutch. Nurse: heals more at the aid station. Hunter: more supplies. Cop: spots ambushes.
-  Veteran: hits harder. Farmer: more health. Firefighter: takes a little less damage.
+  trades with Dutch. Nurse: heals more at the aid station. Hunter: more supplies. Cop: sees trouble
+  first, and in some fights moves first (decision 43 replaced spotting ambushes). Veteran: hits harder.
+  Farmer: more health. Firefighter: takes a little less damage.
 
 ## Phase 4: Story
 

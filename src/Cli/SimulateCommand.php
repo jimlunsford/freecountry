@@ -365,7 +365,9 @@ final class SimulateCommand
 
         $checks = [];
         foreach (PlayStyle::cases() as $style) {
-            $checks[] = self::daysLostEveryLevel($style, array_map(static fn (array $byStyle): DayResults => $byStyle[$style->value], $results));
+            $byLevel = array_map(static fn (array $byStyle): DayResults => $byStyle[$style->value], $results);
+            $checks[] = self::daysLostEveryLevel($style, $byLevel);
+            $checks[] = Targets::noHarderThanLevelOne($style, $byLevel);
         }
 
         return $checks;
@@ -426,18 +428,18 @@ final class SimulateCommand
         }
 
         $this->write($this->out, sprintf(
-            "\n## Backgrounds\n\n%s days per player at each of levels %s, added up, played as in Every level. The mechanic's edge is with Dutch,\nwhom the day simulator never visits, so the mechanic's row is the game with no bonus. Spotted is ambushes a cop saw coming, a day.\n\n",
+            "\n## Backgrounds\n\n%s days per player at each of levels %s, added up, played as in Every level. The mechanic's edge is with Dutch,\nwhom the day simulator never visits, so the mechanic's row is the game with no bonus. Moved first is fights the cop moved first in, a day.\n\n",
             Targets::number($days, 0),
             implode(', ', self::BACKGROUND_LEVELS),
         ));
         $this->write($this->out, self::table(
-            ['Background', 'Days lost: Q, P, H', 'XP a day: Q, P, H', 'Supplies kept a day: Q, P, H', 'Spotted: Q, P, H'],
+            ['Background', 'Days lost: Q, P, H', 'XP a day: Q, P, H', 'Supplies kept a day: Q, P, H', 'Moved first: Q, P, H'],
             array_map(static fn (Background $background): array => [
                 $background->label(),
                 self::styles($results[$background->value], static fn (DayResults $result): string => Targets::percent($result->lossRate())),
                 self::styles($results[$background->value], static fn (DayResults $result): string => Targets::number($result->perDay($result->xp), 0)),
                 self::styles($results[$background->value], static fn (DayResults $result): string => Targets::number($result->keptPerDay(), 0)),
-                self::styles($results[$background->value], static fn (DayResults $result): string => Targets::number($result->perDay($result->spotted), 2)),
+                self::styles($results[$background->value], static fn (DayResults $result): string => Targets::number($result->perDay($result->firstMoves), 2)),
             ], Background::cases()),
             ['left', 'right', 'right', 'right', 'right'],
         ));
@@ -487,15 +489,15 @@ final class SimulateCommand
             }, range(1, $levels->maxLevel)),
             ['right', 'right', 'right', 'right', 'right', 'right', ...array_map(static fn (Role $role): string => 'right', Role::cases())],
         ));
-        $this->write($this->out, "\nWhat each role adds for every level above 1: health, Attack, Defense.\n\n");
+        $this->write($this->out, "\nEnemy growth: against a player of each level, every enemy's health and Attack as a percent of its level 1 numbers.\nDefense stays.\n\n");
         $this->write($this->out, self::table(
-            ['Role', 'Health', 'Attack', 'Defense'],
-            array_map(static function (Role $role) use ($combat): array {
-                $growth = $combat->enemyGrowth($role);
+            ['Level', 'Health', 'Attack'],
+            array_map(static function (int $level) use ($combat): array {
+                $growth = $combat->growth($level);
 
-                return [$role->label(), (string) $growth->health, (string) $growth->attack, (string) $growth->defense];
-            }, Role::cases()),
-            ['left', 'right', 'right', 'right'],
+                return [(string) $level, $growth->healthPercent . '%', $growth->attackPercent . '%'];
+            }, range(1, $levels->maxLevel)),
+            ['right', 'right', 'right'],
         ));
         $this->write($this->out, "\nThe gear budget: what Dutch's weapon adds to Attack and his armor to Defense, at each tier.\n\n");
         $this->write($this->out, self::table(
@@ -530,7 +532,7 @@ final class SimulateCommand
 
     /**
      * Days lost for one player, held at every level: level 1 to Phase 2's target, the others to the
-     * wider margin.
+     * level window, with its wider easy side.
      *
      * @param array<int, DayResults> $byLevel Keyed by level.
      */

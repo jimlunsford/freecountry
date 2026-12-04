@@ -178,7 +178,8 @@ docs/                   Build plan, decisions, design, content format, the build
 - Patrols and fights: `$app->patrols()` starts a patrol, makes an event's choice and plays a fight's
   moves. Each action is one transaction that locks the player's day, then their patrol. Every form
   carries the patrol's serial, and a move's form the round, so nothing plays twice. A form only names a
-  risk, a choice or a move; the dice decide the rest.
+  risk, a choice or a move; the dice decide the rest. Anything a fight rolls at its start, like the
+  log's seed and whether a cop moves first, is stored with the fight, so a reload never rolls again.
 - The town: `$app->aidStation()` heals and `$app->stash()` moves supplies between carried and stashed.
   Each action is one transaction that locks the player's day, then their latest patrol, and refuses
   while a fight or an event is open (TownRefusal says why). Every town form carries the supplies the
@@ -191,7 +192,7 @@ docs/                   Build plan, decisions, design, content format, the build
   result screen's banner. `PlayerRules::stats()` gives a player's full health, Attack and Defense from
   the level, what they wear and their background. What they wear is decided in one place,
   `GearStandIn::loadout()`, until real gear replaces it. Enemies grow to the player's level when a fight
-  starts.
+  starts: `enemy_growth` gives each level a percent of every enemy's level 1 health and Attack.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulator tests hold
   the Phase 2 and Phase 3 targets, and docs/decisions.md keeps the latest results tables.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and

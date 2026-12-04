@@ -97,20 +97,29 @@ final class SimulatorTest extends TestCase
     }
 
     /**
-     * Level 1 is Phase 2's game, held by the tests above. Above it, the wider margin.
+     * Level 1 is Phase 2's game, held by the tests above. Above it, the level window, and no level
+     * harder than level 1 beyond the sampling margin.
      */
     public function testTheDaysLostTargetsHoldAtEveryLevelWearingTheTierForIt(): void
     {
-        foreach (range(2, 10) as $level) {
-            foreach (PlayStyle::cases() as $style) {
+        foreach (PlayStyle::cases() as $style) {
+            $byLevel = [];
+            foreach (range(1, 10) as $level) {
                 $days = self::days(1)->run($style, self::LEVEL_DAYS, Sittings::One, $level);
-                $check = Targets::daysLost($days);
-
-                self::assertNotNull($check);
-                self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+                $byLevel[$level] = $days;
                 self::assertSame($level, $days->level);
                 self::assertSame(self::days(1)->players()->gear()->tier($level), $days->tier);
+                if ($level === 1) {
+                    continue;
+                }
+
+                $check = Targets::daysLost($days);
+                self::assertNotNull($check);
+                self::assertTrue($check->holds, $check->target . ': ' . $check->result);
             }
+
+            $check = Targets::noHarderThanLevelOne($style, $byLevel);
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
     }
 
@@ -172,8 +181,10 @@ final class SimulatorTest extends TestCase
         $hunter = $run(Background::Hunter);
         self::assertGreaterThan($none->suppliesEarned, $hunter->suppliesEarned);
         self::assertSame($none->xp, $hunter->xp);
-        self::assertGreaterThan(0, $run(Background::Cop)->spotted);
-        self::assertSame(0, $none->spotted);
+        $cop = $run(Background::Cop);
+        $share = self::balance()->int('backgrounds.cop.first_move_percent') / 100;
+        self::assertEqualsWithDelta($share, $cop->firstMoves / $cop->fights, 0.02, 'The cop moves first in their share of fights.');
+        self::assertSame(0, $none->firstMoves);
         // The veteran's, farmer's and firefighter's edges are a couple of points of days lost, less
         // than the noise of a short run. CombatTest and PlayerRulesTest hold each one exactly.
     }

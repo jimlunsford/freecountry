@@ -19,7 +19,11 @@ use FreeCountry\Game\Enemy;
  *   The enemy  to hit (1 to 100), then the swing if it hits. After a failed fall back there is
  *              no roll to hit: that hit can't miss.
  *
- * Starting a fight rolls once, for the seed that picks the log's lines.
+ * Starting a fight rolls once, for the seed that picks the log's lines. For a player who can move
+ * first, the cop, it then rolls once more (1 to 100) to see if they do. When they do, the enemy
+ * doesn't act in round one, whatever the move: no roll for it, and a fall back gets away without a
+ * roll, since only the enemy's hit stops one. The cop's line follows the contact line in the log
+ * the player reads (Fight::shownLog()).
  */
 final class Combat
 {
@@ -46,12 +50,14 @@ final class Combat
 
     /**
      * A new fight with the enemy at full health, grown to the player's level, and its contact line
-     * in the log. The fight keeps the enemy's numbers from the start.
+     * in the log. The fight keeps the enemy's numbers from the start, and whether the player moves
+     * first.
      */
     public function start(Enemy $enemy, Fighter $player, int $at): Fight
     {
         $stats = $this->rules->enemy($enemy->role, $player->level);
         $seed = $this->dice->roll(0, self::SEED_MAX);
+        $firstMove = $player->firstMovePercent > 0 && $this->dice->percent($player->firstMovePercent);
 
         return new Fight(
             $enemy->id,
@@ -62,6 +68,7 @@ final class Combat
             FightStatus::Open,
             $seed,
             [new LogEntry(LogLine::Contact, 0, $at, $player->health)],
+            $firstMove,
         );
     }
 
@@ -103,6 +110,8 @@ final class Combat
     private function round(Fight $fight, Move $move, Fighter $player, int $at): MoveResult
     {
         $round = $fight->round + 1;
+        // The player moved first: the enemy doesn't act this round.
+        $enemyWaits = $fight->firstMove && $round === 1;
         $enemy = $fight->enemy;
         $enemyHealth = $fight->enemyHealth;
         $health = $player->health;
@@ -157,7 +166,7 @@ final class Combat
 
             case Move::FallBack:
                 $aimed = false;
-                if ($this->dice->percent($this->rules->fallBackPercent)) {
+                if ($enemyWaits || $this->dice->percent($this->rules->fallBackPercent)) {
                     $status = FightStatus::FellBack;
                     $entry(LogLine::FallBack);
                 } else {
@@ -170,7 +179,7 @@ final class Combat
             $status = FightStatus::Won;
             $entry(LogLine::Down);
             $entry(LogLine::Win);
-        } elseif ($status === FightStatus::Open) {
+        } elseif ($status === FightStatus::Open && !$enemyWaits) {
             $before = $health;
             if ($sureHit || $this->dice->percent($this->rules->hitChance($enemy->attack, $defense))) {
                 $dmg = $this->rules->damage($enemy->attack, $defense, $this->swing(), -$player->damageTakenPercent);
@@ -202,6 +211,7 @@ final class Combat
             $status,
             $fight->seed,
             [...$fight->log, ...$log],
+            $fight->firstMove,
         );
 
         return new MoveResult($next, $player->with($health, $supplies));
@@ -221,6 +231,7 @@ final class Combat
             $fight->status,
             $fight->seed,
             [...$fight->log, ...$entries],
+            $fight->firstMove,
         );
     }
 

@@ -11,14 +11,9 @@ use FreeCountry\Game\Outcome;
  */
 final class ChoiceResult
 {
-    /**
-     * @param bool $spotted True when a cop spotted an ambush: the "sometimes" result was a fight,
-     *     and they got the usual result instead.
-     */
     public function __construct(
         public readonly Outcome $outcome,
         public readonly bool $sometimes,
-        public readonly bool $spotted = false,
     ) {
     }
 }

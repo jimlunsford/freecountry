@@ -24,7 +24,7 @@ final class BackgroundBonusesTest extends TestCase
             'trade' => [Background::Mechanic, 10, $bonuses->tradePercent(...)],
             'heal' => [Background::Nurse, 20, $bonuses->healPercent(...)],
             'supplies' => [Background::Hunter, 10, $bonuses->suppliesPercent(...)],
-            'spot' => [Background::Cop, 75, $bonuses->spotPercent(...)],
+            'first move' => [Background::Cop, 15, $bonuses->firstMovePercent(...)],
             'damage' => [Background::Veteran, 2, $bonuses->damagePercent(...)],
             'health' => [Background::Farmer, 2, $bonuses->healthPercent(...)],
             'damage taken' => [Background::Firefighter, 2, $bonuses->damageTakenPercent(...)],
@@ -71,7 +71,7 @@ final class BackgroundBonusesTest extends TestCase
             "The background numbers in the balance file don't work:",
             'backgrounds.mechanic.trade_percent is 100. It must be 0 to 99.',
             'backgrounds.nurse.heal_percent is -1. It must be 0 to 1000.',
-            'backgrounds.cop.spot_percent is 101. It must be 0 to 100.',
+            'backgrounds.cop.first_move_percent is 101. It must be 0 to 100.',
             'backgrounds.firefighter.damage_taken_percent is 100. It must be 0 to 99.',
         ] as $expected) {
             self::assertStringContainsString($expected, $message);

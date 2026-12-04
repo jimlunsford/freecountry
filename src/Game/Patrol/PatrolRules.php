@@ -208,21 +208,10 @@ final class PatrolRules
     /**
      * How an event choice ends: its usual result, or its "sometimes" result at
      * events.sometimes_percent.
-     *
-     * A "sometimes" result that is a fight is an ambush. A cop spots one $spotPercent of the time
-     * and gets the usual result instead. That roll comes only for a cop facing an ambush, after
-     * the roll for "sometimes".
-     *
-     * @param int $spotPercent The chance to spot an ambush, in percent: the cop's bonus. 0 for
-     *     everyone else.
      */
-    public function choose(Choice $choice, Dice $dice, int $spotPercent = 0): ChoiceResult
+    public function choose(Choice $choice, Dice $dice): ChoiceResult
     {
         if ($choice->sometimes !== null && $dice->percent($this->sometimesPercent)) {
-            if ($choice->sometimes->fight !== null && $spotPercent > 0 && $dice->percent($spotPercent)) {
-                return new ChoiceResult($choice->usually, false, true);
-            }
-
             return new ChoiceResult($choice->sometimes, true);
         }
 

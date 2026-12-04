@@ -50,6 +50,9 @@
     ],
     "lose": [
       "Placeholder loss line."
+    ],
+    "cop_first": [
+      "Placeholder cop first line."
     ]
   }
 }

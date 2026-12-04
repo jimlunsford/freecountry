@@ -27,15 +27,21 @@ final class Targets
     public const HUNTER_DAYS_LOST = [0.40, 0.60];
 
     /**
-     * The same targets at every level from 1 to 10, wearing Dutch's tier for the level. The margin
-     * is wider: the player pulls a little ahead as levels climb, and the level after a new tier
-     * runs a little harder than the level with it.
+     * The same targets at every level from 2 to 10, wearing Dutch's tier for the level. The hard
+     * side is Phase 2's. The easy side is wider, because the player pulls a little ahead as levels
+     * climb.
      */
-    public const LEVEL_QUIET_DAYS_LOST = [0.04, 0.14];
+    public const LEVEL_QUIET_DAYS_LOST = [0.04, 0.13];
 
-    public const LEVEL_PATROL_DAYS_LOST = [0.13, 0.28];
+    public const LEVEL_PATROL_DAYS_LOST = [0.13, 0.25];
 
-    public const LEVEL_HUNTER_DAYS_LOST = [0.36, 0.63];
+    public const LEVEL_HUNTER_DAYS_LOST = [0.36, 0.60];
+
+    /**
+     * No level runs harder than level 1: at every level above it, days lost at each risk are at
+     * most level 1's plus this, as a fraction. It is the room left for sampling noise: 2 points.
+     */
+    public const LEVEL_ONE_MARGIN = 0.02;
 
     /** Fights average 3 to 5 rounds at every risk and every level. */
     public const ROUNDS = [3.0, 5.0];
@@ -186,6 +192,37 @@ final class Targets
             PlayStyle::Patrol => self::LEVEL_PATROL_DAYS_LOST,
             PlayStyle::Hunter => self::LEVEL_HUNTER_DAYS_LOST,
         };
+    }
+
+    /**
+     * No level runs harder than level 1, for one play style: at every level above 1, days lost are
+     * at most level 1's plus LEVEL_ONE_MARGIN.
+     *
+     * @param array<int, DayResults> $byLevel One sitting, keyed by level, level 1 included.
+     */
+    public static function noHarderThanLevelOne(PlayStyle $style, array $byLevel): TargetCheck
+    {
+        $first = isset($byLevel[1]) ? $byLevel[1]->lossRate() : null;
+        $above = array_filter($byLevel, static fn (int $level): bool => $level > 1, ARRAY_FILTER_USE_KEY);
+        $rates = array_map(static fn (DayResults $result): float => $result->lossRate(), $above);
+        $over = $first === null ? [] : array_keys(array_filter($rates, static fn (float $rate): bool => $rate > $first + self::LEVEL_ONE_MARGIN));
+        $high = $rates === [] ? 0.0 : max($rates);
+
+        return new TargetCheck(
+            'No level harder than level 1, ' . $style->label(),
+            $first === null
+                ? 'Level 1 plus ' . self::number(100 * self::LEVEL_ONE_MARGIN, 0) . ' points'
+                : sprintf('At most %s (level 1 plus %s points)', self::percent($first + self::LEVEL_ONE_MARGIN), self::number(100 * self::LEVEL_ONE_MARGIN, 0)),
+            $rates === []
+                ? 'none'
+                : sprintf(
+                    'Highest %s (level %d)%s',
+                    self::percent($high),
+                    (int) array_search($high, $rates, true),
+                    $over === [] ? '' : ', over at level ' . implode(', ', $over),
+                ),
+            $first !== null && $rates !== [] && $over === [],
+        );
     }
 
     /**

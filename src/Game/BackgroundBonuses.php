@@ -18,7 +18,7 @@ final class BackgroundBonuses
         public readonly int $mechanicTradePercent,
         public readonly int $nurseHealPercent,
         public readonly int $hunterSuppliesPercent,
-        public readonly int $copSpotPercent,
+        public readonly int $copFirstMovePercent,
         public readonly int $veteranDamagePercent,
         public readonly int $farmerHealthPercent,
         public readonly int $firefighterDamageTakenPercent,
@@ -28,7 +28,7 @@ final class BackgroundBonuses
             'backgrounds.mechanic.trade_percent' => [$mechanicTradePercent, 99],
             'backgrounds.nurse.heal_percent' => [$nurseHealPercent, 1000],
             'backgrounds.hunter.supplies_percent' => [$hunterSuppliesPercent, 1000],
-            'backgrounds.cop.spot_percent' => [$copSpotPercent, 100],
+            'backgrounds.cop.first_move_percent' => [$copFirstMovePercent, 100],
             'backgrounds.veteran.damage_percent' => [$veteranDamagePercent, 1000],
             'backgrounds.farmer.health_percent' => [$farmerHealthPercent, 1000],
             'backgrounds.firefighter.damage_taken_percent' => [$firefighterDamageTakenPercent, 99],
@@ -49,7 +49,7 @@ final class BackgroundBonuses
             $balance->int('backgrounds.mechanic.trade_percent'),
             $balance->int('backgrounds.nurse.heal_percent'),
             $balance->int('backgrounds.hunter.supplies_percent'),
-            $balance->int('backgrounds.cop.spot_percent'),
+            $balance->int('backgrounds.cop.first_move_percent'),
             $balance->int('backgrounds.veteran.damage_percent'),
             $balance->int('backgrounds.farmer.health_percent'),
             $balance->int('backgrounds.firefighter.damage_taken_percent'),
@@ -81,11 +81,11 @@ final class BackgroundBonuses
     }
 
     /**
-     * Cop: how often an ambush is spotted, in percent.
+     * Cop: in how many fights, in percent, they move first. The enemy doesn't act in round one.
      */
-    public function spotPercent(?Background $background): int
+    public function firstMovePercent(?Background $background): int
     {
-        return $background === Background::Cop ? $this->copSpotPercent : 0;
+        return $background === Background::Cop ? $this->copFirstMovePercent : 0;
     }
 
     /**

@@ -153,7 +153,7 @@ final class Patrols
             }
 
             $choice = $this->catalog->event($patrol->eventId)->choice($choiceId) ?? throw new PatrolRefused(Refusal::NotAChoice);
-            $result = $this->rules->choose($choice, $this->dice, $this->states->rules()->bonuses()->spotPercent($state->background()));
+            $result = $this->rules->choose($choice, $this->dice);
 
             if ($result->outcome->fight !== null) {
                 $fight = $this->combat->start($this->catalog->enemy($result->outcome->fight), $this->fighter($state), $now->getTimestamp());
@@ -171,7 +171,7 @@ final class Patrols
 
             $this->states->save($state, $now);
             $this->store($next);
-            $this->logFinished($next, $state, $result->spotted);
+            $this->logFinished($next, $state);
 
             return $next;
         });
@@ -326,10 +326,8 @@ final class Patrols
 
     /**
      * One line in the log for every finished patrol, for balance checks. No names, no emails.
-     *
-     * @param bool $spotted True when a cop spotted an ambush in the event.
      */
-    private function logFinished(Patrol $patrol, PlayerState $state, bool $spotted = false): void
+    private function logFinished(Patrol $patrol, PlayerState $state): void
     {
         $this->logger->info('Patrol finished', [
             'player_id' => $patrol->playerId,
@@ -347,7 +345,7 @@ final class Patrols
             'health_left' => $state->health,
             'patrols_left' => $state->patrolsLeft,
             'level_up' => $patrol->levelUp?->to,
-            'spotted' => $spotted,
+            'first_move' => $patrol->fight?->firstMove,
         ]);
     }
 

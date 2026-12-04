@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Database\Game;
 
+use FreeCountry\Account\Background;
 use FreeCountry\App;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Config\ConfigLoader;
@@ -91,6 +92,27 @@ final class PatrolFlowTest extends AccountTestCase
 
         self::assertSame(self::withoutToken($fight->body), self::withoutToken($browser->get('/patrol')->body), 'A reload shows the same fight.');
         self::assertSame(0, $this->dice->left());
+    }
+
+    public function testACopWhoMovesFirstSeesTheirLineAndTheEnemyWaitsInRoundOne(): void
+    {
+        $browser = $this->loggedIn(background: Background::Cop);
+        // After the seed, the cop's roll to move first: 1 does.
+        $this->startFight($browser, 1);
+
+        $fight = $browser->get('/patrol')->body;
+        $contact = strpos($fight, 'Placeholder contact line');
+        $cop = strpos($fight, 'Placeholder cop first line.');
+        self::assertIsInt($contact);
+        self::assertIsInt($cop);
+        self::assertLessThan($cop, $contact, "The cop's line follows the contact line.");
+
+        // A hit for 10, and no answer from the rifleman.
+        $this->dice->then(1, 100);
+        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+        self::assertSame(100, $this->state()->health);
+        self::assertSame(0, $this->dice->left());
+        self::assertStringContainsString('Placeholder cop first line.', $browser->get('/patrol')->body, 'It stays in the log.');
     }
 
     public function testAMoveCountsOnceAndAResentFormIsRefused(): void
@@ -295,20 +317,23 @@ final class PatrolFlowTest extends AccountTestCase
 
     /**
      * Start a Patrol that runs into the motor rifleman: no event, a rifleman, Russia, the first
-     * of the pool, and the seed.
+     * of the pool, and the seed. For a cop, $firstMoveRoll is the roll to move first.
      */
-    private function startFight(Browser $browser): void
+    private function startFight(Browser $browser, ?int $firstMoveRoll = null): void
     {
         $this->dice->then(100, self::RIFLEMAN_ON_PATROL, 1, 0, self::SEED);
+        if ($firstMoveRoll !== null) {
+            $this->dice->then($firstMoveRoll);
+        }
         $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'patrol', 'patrol' => '0']));
     }
 
     /**
      * A browser logged in as a new player.
      */
-    private function loggedIn(bool $admin = false, ?Balance $balance = null): Browser
+    private function loggedIn(bool $admin = false, ?Balance $balance = null, Background $background = Background::Mechanic): Browser
     {
-        $this->makePlayer();
+        $this->makePlayer(background: $background);
         if ($admin) {
             self::assertTrue($this->players()->setAdmin('ash@example.com', true));
         }

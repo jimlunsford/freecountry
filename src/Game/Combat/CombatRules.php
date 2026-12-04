@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FreeCountry\Game\Combat;
 
 use FreeCountry\Balance\Balance;
-use FreeCountry\Game\Growth;
 use FreeCountry\Game\Role;
 use FreeCountry\Support\SettingsException;
 
@@ -23,21 +22,22 @@ use FreeCountry\Support\SettingsException;
  *   The player's bonus is an aimed shot's plus the veteran's. A hit on a firefighter has their
  *   bonus taken off.
  *
- * Enemies grow with the player's level: each role adds its enemy_growth step to its health, Attack
- * and Defense for every level the player has above 1. XP and supplies stay the same.
+ * Enemies grow with the player's level by one table, enemy_growth: against a player of each level
+ * from 2 up, every enemy has that level's percent of its level 1 health and Attack, rounded to the
+ * nearest whole number, halves up. Defense, XP and supplies stay the same.
  *
  * Every number is checked when the rules load, so a typo in the balance file stops the game
  * loudly instead of breaking a fight.
  */
 final class CombatRules
 {
-    /** The highest level enemies grow to: the limit of the level column. */
-    private const MAX_LEVEL = 255;
+    /** The most an enemy grows: ten times its level 1 numbers. */
+    private const MAX_GROWTH_PERCENT = 1000;
 
     /**
      * @param array<string, EnemyStats> $enemies Each role's numbers against a level 1 player, keyed by role.
-     * @param array<string, Growth> $enemyGrowth What each role adds for every level above 1, keyed
-     *     by role. A role left out doesn't grow.
+     * @param array<int, EnemyGrowth> $growth Enemy growth against a player of each level from 2
+     *     up, keyed by level, in order and with no gaps. Above the last level, the last one holds.
      */
     public function __construct(
         public readonly int $hitPercent,
@@ -54,7 +54,7 @@ final class CombatRules
         public readonly int $fallBackPercent,
         public readonly int $lowHealthPercent,
         private readonly array $enemies,
-        private readonly array $enemyGrowth = [],
+        private readonly array $growth = [],
     ) {
         $problems = [];
         self::check($problems, 'combat.hit_percent', $hitPercent, 0, 100);
@@ -83,12 +83,17 @@ final class CombatRules
             self::check($problems, $at . 'defense', $stats->defense, 0, 1000);
             self::check($problems, $at . 'xp', $stats->xp, 0, 100000);
             self::check($problems, $at . 'supplies', $stats->supplies, 0, 100000);
+        }
 
-            $growth = $enemyGrowth[$role->value] ?? new Growth();
-            $at = 'enemy_growth.' . $role->value . '.';
-            self::check($problems, $at . 'health', $growth->health, 0, 1000);
-            self::check($problems, $at . 'attack', $growth->attack, 0, 1000);
-            self::check($problems, $at . 'defense', $growth->defense, 0, 1000);
+        if ($growth !== [] && array_keys($growth) !== range(2, count($growth) + 1)) {
+            $problems[] = 'enemy_growth must give each level from 2 up, in order, with no gaps.';
+        }
+        $before = new EnemyGrowth();
+        foreach ($growth as $level => $percent) {
+            // Enemies never get weaker as the player climbs.
+            self::check($problems, 'enemy_growth.' . $level . '.health', $percent->healthPercent, $before->healthPercent, self::MAX_GROWTH_PERCENT);
+            self::check($problems, 'enemy_growth.' . $level . '.attack', $percent->attackPercent, $before->attackPercent, self::MAX_GROWTH_PERCENT);
+            $before = $percent;
         }
 
         if ($problems !== []) {
@@ -99,7 +104,6 @@ final class CombatRules
     public static function fromBalance(Balance $balance): self
     {
         $enemies = [];
-        $growth = [];
         foreach (Role::cases() as $role) {
             $at = 'enemies.' . $role->value . '.';
             $enemies[$role->value] = new EnemyStats(
@@ -109,8 +113,23 @@ final class CombatRules
                 $balance->int($at . 'xp'),
                 $balance->int($at . 'supplies'),
             );
-            $at = 'enemy_growth.' . $role->value . '.';
-            $growth[$role->value] = new Growth($balance->int($at . 'health'), $balance->int($at . 'attack'), $balance->int($at . 'defense'));
+        }
+
+        // The table runs from level 2 to the top level, so every level a player can reach has its row.
+        $maxLevel = $balance->int('player.max_level');
+        $levels = $maxLevel > 1 ? range(2, $maxLevel) : [];
+        if (array_keys($balance->array('enemy_growth')) !== $levels) {
+            throw new SettingsException(sprintf(
+                "The fight numbers in the balance file don't work:\nenemy_growth must give each level from 2 to player.max_level (%d), in order.",
+                $maxLevel,
+            ));
+        }
+        $growth = [];
+        foreach ($levels as $level) {
+            $growth[$level] = new EnemyGrowth(
+                $balance->int('enemy_growth.' . $level . '.health'),
+                $balance->int('enemy_growth.' . $level . '.attack'),
+            );
         }
 
         return new self(
@@ -133,29 +152,35 @@ final class CombatRules
     }
 
     /**
-     * A role's numbers against a player of this level: the level 1 numbers, plus the role's growth
-     * step for every level above 1.
+     * A role's numbers against a player of this level: its level 1 health and Attack times the
+     * level's growth, rounded to the nearest whole number, halves up. Defense, XP and supplies stay.
      */
     public function enemy(Role $role, int $level = 1): EnemyStats
     {
         $stats = $this->enemies[$role->value] ?? throw new \LogicException(sprintf('No numbers for role %s.', $role->value));
-        $growth = $this->enemyGrowth($role)->times(max(1, min($level, self::MAX_LEVEL)) - 1);
+        $growth = $this->growth($level);
 
         return new EnemyStats(
-            $stats->health + $growth->health,
-            $stats->attack + $growth->attack,
-            $stats->defense + $growth->defense,
+            self::percentOf($stats->health, $growth->healthPercent),
+            self::percentOf($stats->attack, $growth->attackPercent),
+            $stats->defense,
             $stats->xp,
             $stats->supplies,
         );
     }
 
     /**
-     * What a role adds for every level above 1.
+     * Enemy growth against a player of this level: none at level 1, and above the last level in
+     * the table, the last one's.
      */
-    public function enemyGrowth(Role $role): Growth
+    public function growth(int $level): EnemyGrowth
     {
-        return $this->enemyGrowth[$role->value] ?? new Growth();
+        $last = array_key_last($this->growth);
+        if ($level < 2 || $last === null) {
+            return new EnemyGrowth();
+        }
+
+        return $this->growth[min($level, $last)] ?? new EnemyGrowth();
     }
 
     /**
@@ -208,6 +233,14 @@ final class CombatRules
     public function lowHealth(int $maxHealth): int
     {
         return intdiv($maxHealth * $this->lowHealthPercent + 99, 100);
+    }
+
+    /**
+     * A percent of an amount, rounded to the nearest whole number, halves up.
+     */
+    private static function percentOf(int $amount, int $percent): int
+    {
+        return intdiv(2 * $amount * $percent + 100, 200);
     }
 
     /**
