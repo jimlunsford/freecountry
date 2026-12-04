@@ -32,7 +32,9 @@ Three prompts:
    with five moves: Attack, Aim, Take cover, Bandage and Fall back, plus Fight it out. The combat engine
    with a fight simulator, the eight Columbus enemies, and winning, losing and falling back. Done.
 3. The aid station, healing, the stash and the balance pass, which puts real numbers in the balance
-   file.
+   file. Done.
+
+Phase 2 was done Dec 4, 2026.
 
 ### Targets (decided Dec 3, 2026)
 

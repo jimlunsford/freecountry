@@ -888,3 +888,12 @@ Earned is from wins and events, before anything is spent. Lost is what events an
   fight or event, a double tap, a stale form, and the screens.
 - **A loss leaves the stash alone.** The simulator targets, Quiet's included, and supplies that add up
   from day to day.
+
+## Phase 2: close-out
+
+- **Phase 2 (Core loop) is done, Dec 4, 2026.** It shipped in three prompts: content and the town
+  (pull request #5), patrol and fights (#6), and the aid station, healing, the stash and the balance
+  pass (#7). Jim played a full day on dev with main at 189b413.
+- **Every simulator target holds.** The latest results are under Phase 2, prompt 3.
+- **Quiet met its 1 day in 10 target without softening its fights,** because the stash lets a careful
+  player afford to heal.
