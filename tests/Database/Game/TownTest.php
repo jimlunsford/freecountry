@@ -162,7 +162,8 @@ final class TownTest extends AccountTestCase
 
         foreach ([
             [['tool' => 'supplies', 'value' => '25'], 'Added 25 supplies. You carry 75.'],
-            [['tool' => 'level', 'value' => '4'], 'Level set to 4.'],
+            [['tool' => 'level', 'value' => '5'], 'Level set to 5, with XP at its mark, 1600. Health is 140/140, Attack 18, Defense 12.'],
+            [['tool' => 'xp', 'value' => '1599'], 'XP set to 1599. That is level 4. Health is 130/130, Attack 16, Defense 10.'],
             [['tool' => 'lock'], 'Out until 0400.'],
             [['tool' => 'unlock'], 'The lock is cleared.'],
             [['tool' => 'jump'], 'Jumped to 0400.'],
@@ -176,9 +177,10 @@ final class TownTest extends AccountTestCase
         $state = $this->states()->current($this->id('ash@example.com'), $this->now);
         self::assertSame(75, $state->supplies);
         self::assertSame(4, $state->level);
+        self::assertSame(1599, $state->xp, 'Just under the mark for level 5.');
         self::assertFalse($state->outUntilReset);
         self::assertSame('2026-12-03', $state->gameDay);
-        self::assertSame(7, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
+        self::assertSame(8, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
     }
 
     public function testTheStashAndTimeToolsWork(): void

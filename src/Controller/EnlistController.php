@@ -15,6 +15,8 @@ use FreeCountry\Account\Players;
 use FreeCountry\Account\Rules;
 use FreeCountry\Account\SignUp;
 use FreeCountry\Clock\GameClock;
+use FreeCountry\Content\ContentContract;
+use FreeCountry\Content\ContentLoader;
 use FreeCountry\Http\Cookie;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
@@ -47,6 +49,7 @@ final class EnlistController
         private readonly PlayerName $names,
         private readonly SessionStore $session,
         private readonly Flash $flash,
+        private readonly ContentLoader $content,
         private readonly bool $secureCookies,
     ) {
     }
@@ -240,11 +243,31 @@ final class EnlistController
             'errors' => $errors,
             'backStep' => $this->backStep($step),
             'years' => AgeGate::years($now),
-            'backgrounds' => Background::cases(),
+            'cards' => $step === SignUp::STEP_BACKGROUND ? $this->cards() : [],
             'passwordMin' => Rules::PASSWORD_MIN,
             'nameMin' => Rules::NAME_MIN,
             'nameMax' => Rules::NAME_MAX,
         ]), $status);
+    }
+
+    /**
+     * Each background's card from the content: who the player was, then the bonus in plain words.
+     * A list with more than one line shows its first.
+     *
+     * @return list<array{background: Background, card: string, bonus: string}>
+     */
+    private function cards(): array
+    {
+        $cards = [];
+        foreach (Background::cases() as $background) {
+            $cards[] = [
+                'background' => $background,
+                'card' => $this->content->dialogueLines(ContentContract::BACKGROUNDS, $background->value)[0],
+                'bonus' => $this->content->dialogueLines(ContentContract::BACKGROUNDS, $background->value . '_bonus')[0],
+            ];
+        }
+
+        return $cards;
     }
 
     /**

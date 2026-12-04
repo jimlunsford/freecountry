@@ -16,6 +16,7 @@ use FreeCountry\Controller\SafehouseController;
 use FreeCountry\Controller\StyleGuideController;
 use FreeCountry\Controller\TownController;
 use FreeCountry\Controller\VerifyController;
+use FreeCountry\Game\PlayerRules;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
@@ -53,6 +54,7 @@ return static function (Router $router, App $app): void {
         $app->playerNames(),
         $app->session(),
         $app->flash(),
+        $app->content(),
         $app->config()->secureCookies(),
     );
     $router->get('/enlist', static fn (Request $request): Response => $enlist()->show($request));
@@ -151,6 +153,7 @@ return static function (Router $router, App $app): void {
         $app->playerStates(),
         $app->patrols(),
         $app->stash(),
+        $app->content(),
         $app->flash(),
     );
     $router->get('/safehouse', static fn (Request $request): Response => $safehouse()->show($request));
@@ -165,6 +168,7 @@ return static function (Router $router, App $app): void {
             $app->view(),
             new ContentLoader($app->root() . '/content-sample'),
             $app->clock(),
+            PlayerRules::fromBalance($app->balance()),
             $app->root() . '/public/assets/css/app.css',
             $app->config()->testErrorButton(),
         );

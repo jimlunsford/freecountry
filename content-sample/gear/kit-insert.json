@@ -1,0 +1,16 @@
+{
+  "id": "kit-insert",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "items": [
+    {
+      "id": "steel-insert",
+      "name": "Sample gear (steel-insert)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "ceramic-insert",
+      "name": "Sample gear (ceramic-insert)",
+      "card": "Placeholder card line."
+    }
+  ]
+}

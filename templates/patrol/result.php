@@ -17,6 +17,7 @@ declare(strict_types=1);
  * @var string $lossLine The line under every loss. Empty unless the fight was lost.
  * @var list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}> $log Empty for an event.
  * @var \FreeCountry\Game\Patrol\Refusal|null $blocked Why the next patrol can't start now.
+ * @var array{level: int, line: string, growth: \FreeCountry\Game\Growth}|null $levelUp The banner, when the win crossed a mark.
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
  * @var string $resetZone
@@ -41,6 +42,9 @@ if ($changes->health !== 0) {
 }
 
 $bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
+if ($levelUp !== null) {
+    $bodyHtml .= $view->render('partials/level-up', $levelUp);
+}
 if ($patrol->status === PatrolStatus::FellBack) {
     $bodyHtml .= '<p>No XP. The patrol still counts.</p>';
 }
@@ -53,6 +57,11 @@ if ($stats !== []) {
     $bodyHtml .= '</dl>';
 } elseif (!$isFight) {
     $bodyHtml .= '<p>Nothing changed.</p>';
+}
+if ($patrol->status === PatrolStatus::Won) {
+    $bodyHtml .= '<p>' . e($state->isTopLevel()
+        ? 'Top level. Your XP keeps counting.'
+        : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
 }
 if ($lossLine !== '') {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]);

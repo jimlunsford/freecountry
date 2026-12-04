@@ -231,7 +231,9 @@ final class AidStationTest extends AccountTestCase
         $browser = $this->loggedIn();
 
         $page = $browser->get('/aid-station')->body;
-        self::assertStringContainsString('Your supplies reach 25 of the 60 health you are missing.', $page);
+        self::assertStringContainsString(e(self::line('partial_heal', ['heal' => 25, 'cost' => 25])), $page, "Reyes's partial heal line, with the heal on offer.");
+        self::assertStringNotContainsString(e(self::line('hurt')), $page);
+        self::assertStringNotContainsString('Your supplies reach', $page, "Reyes's line replaces Phase 2's plain sentence.");
         self::assertStringContainsString('<span>Heal</span><span class="btn__note">+25 health for 25 supplies</span>', $page);
         self::assertStringContainsString('10 from what you carry, then 15 from your stash.', $page);
 
@@ -240,6 +242,8 @@ final class AidStationTest extends AccountTestCase
 
         $after = $browser->get('/aid-station')->body;
         self::assertStringContainsString('<dt class="label">Health</dt><dd class="readout text-player">+25</dd>', $after);
+        self::assertStringContainsString(e(self::line('partial_heal', ['heal' => 25, 'cost' => 25])), $after, 'After a partial heal, the partial heal line.');
+        self::assertStringNotContainsString(e(self::line('healed', ['heal' => 25, 'cost' => 25])), $after);
         $next = $browser->get('/aid-station')->body;
         self::assertStringContainsString(e(self::line('not_enough_supplies')), $next);
         self::assertStringContainsString('<span>Heal</span><span class="btn__note">Not enough supplies</span>', $next);
@@ -332,8 +336,22 @@ final class AidStationTest extends AccountTestCase
 
         $page = $this->loggedIn()->get('/aid-station')->body;
 
-        self::assertStringContainsString('Finish your fight first.', $page);
+        self::assertStringContainsString(e(self::line('patrol_open')), $page, "Reyes's line for a fight still open.");
+        self::assertStringNotContainsString(e(self::line('hurt')), $page);
+        self::assertStringNotContainsString('<span class="notice__tag">Alert</span>', $page, "Reyes's line replaces Phase 2's plain notice.");
         self::assertStringContainsString('<span>Heal</span><span class="btn__note">Fight in progress</span>', $page);
+        self::assertStringNotContainsString('action="/aid-station/heal"', $page);
+    }
+
+    public function testAnOpenEventClosesTheStationWithTheSameLine(): void
+    {
+        $this->hurt(40, carried: 100, stashed: 0);
+        $this->patrolIs('event');
+
+        $page = $this->loggedIn()->get('/aid-station')->body;
+
+        self::assertStringContainsString(e(self::line('patrol_open')), $page);
+        self::assertStringNotContainsString('<span class="notice__tag">Alert</span>', $page);
         self::assertStringNotContainsString('action="/aid-station/heal"', $page);
     }
 

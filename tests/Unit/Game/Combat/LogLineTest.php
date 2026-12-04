@@ -12,6 +12,7 @@ use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
+use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\RandomDice;
 use PHPUnit\Framework\TestCase;
 
@@ -43,13 +44,14 @@ final class LogLineTest extends TestCase
     public function testEveryLineCarriesTheNumbersItsListMayUse(): void
     {
         $rules = CombatRules::fromBalance(Balance::load(self::ROOT . '/config/balance.php'));
+        $players = PlayerRules::fromBalance(Balance::load(self::ROOT . '/config/balance.php'));
         $enemies = array_values(Catalog::load(self::ROOT . '/config')->enemies());
         $dice = RandomDice::seeded(3);
         $combat = new Combat($rules, $dice);
 
         $seen = [];
         for ($i = 0; $i < 300; $i++) {
-            $player = $rules->fighter(100, 100, 40);
+            $player = $players->stats(1, null)->fighter(100, 40);
             $result = new MoveResult($combat->start($dice->one($enemies), $player, 0), $player);
             while ($result->fight->isOpen()) {
                 $moves = array_values(array_filter(Move::cases(), static fn (Move $move): bool => $combat->allows($result->fight, $move, $result->player)));

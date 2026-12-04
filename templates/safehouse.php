@@ -8,6 +8,7 @@ declare(strict_types=1);
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
+ * @var string $walkIn The safehouse's opening line, from the content.
  * @var \FreeCountry\Game\Town\TownRefusal|null $blocked Why nothing can move now: a fight or an event is open.
  * @var string $reset The next daily reset, like "0400 EST".
  * @var array{kind: string, text: string}|null $flash
@@ -75,6 +76,7 @@ $stashAll = match (true) {
     'artAlt' => 'A boarded-up basement with a cot, a radio set and crates stacked against the wall.',
     'hud' => ['Live', 'Feed 04', 'Safehouse', $feedTime . ' ' . $feedZone],
     'paragraphs' => [
+        $walkIn,
         'What you stash stays here. A loss takes only what you carry.',
         'The aid station takes what you carry first, then what you stashed.',
     ],

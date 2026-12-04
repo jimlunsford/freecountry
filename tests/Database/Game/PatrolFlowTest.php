@@ -7,6 +7,8 @@ namespace FreeCountry\Tests\Database\Game;
 use FreeCountry\App;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Config\ConfigLoader;
+use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Patrol\LevelUp;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\Response;
@@ -15,6 +17,7 @@ use FreeCountry\Tests\Support\ArraySessionStore;
 use FreeCountry\Tests\Support\Browser;
 use FreeCountry\Tests\Support\FakeHttpClient;
 use FreeCountry\Tests\Support\ScriptedDice;
+use FreeCountry\View\PatrolText;
 
 /**
  * The patrol screens, through whole requests, with the sample content and scripted dice. The
@@ -122,11 +125,73 @@ final class PatrolFlowTest extends AccountTestCase
 
         $result = $browser->get('/patrol/result');
         self::assertSame(200, $result->status);
-        foreach (['You won', 'Placeholder win headline.', '+15', '+45', 'Contact over', 'Combat log', 'href="/patrol"'] as $expected) {
+        foreach (['You won', 'Placeholder win headline.', '+15', '+45', 'Contact over', 'Combat log', 'href="/patrol"', '85 XP to level 2.'] as $expected) {
             self::assertStringContainsString($expected, $result->body);
         }
+        self::assertStringNotContainsString('class="level-up"', $result->body, 'No mark crossed, no banner.');
         self::assertSame(15, $this->state()->xp);
         self::assertSame(95, $this->state()->supplies);
+    }
+
+    public function testAWinThatCrossesAMarkShowsTheLevelUpBanner(): void
+    {
+        $browser = $this->loggedIn();
+        $this->states()->setXp($this->playerId(), 95, $this->now);
+        $this->startFight($browser);
+
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
+
+        $result = $browser->get('/patrol/result')->body;
+        foreach ([
+            '<p class="level-up__tag">Level up</p>',
+            '<h2 class="level-up__title" id="level-up-title">Level 2</h2>',
+            '<p class="level-up__line">' . e(self::levelUpLine($this->playerId(), new LevelUp(1, 2))) . '</p>',
+            '<dt class="label">Health</dt><dd class="readout text-player">+10</dd>',
+            '<dt class="label">Attack</dt><dd class="readout">+1</dd>',
+            '<dt class="label">Defense</dt><dd class="readout">+1</dd>',
+            '290 XP to level 3.',
+            'You won',
+            '+15',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $result);
+        }
+        self::assertSame(1, substr_count($result, 'class="level-up"'));
+
+        $town = $browser->get('/town')->body;
+        self::assertStringContainsString('aria-label="Level 2"', $town, "The town's status strip shows the new level.");
+        self::assertStringContainsString('010/300 XP', $town, 'And the XP toward level 3: 10 of the 300 between the marks.');
+        self::assertStringContainsString('110/110', $town, 'Health rose with full health: the 100 the fight left, and 10.');
+    }
+
+    public function testAWinThatCrossesTwoMarksShowsOneBannerWithTheHigherLevel(): void
+    {
+        // The real balance file, with level 2 at 5 XP and level 3 at 10, so the win's 15 XP crosses both.
+        $real = Balance::load(self::ROOT . '/config/balance.php');
+        $settings = [];
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing'] as $section) {
+            $settings[$section] = $real->array($section);
+        }
+        $settings['levels']['xp'] = array_replace($real->array('levels.xp'), [2 => 5, 3 => 10]);
+        $browser = $this->loggedIn(balance: new Balance($settings));
+        $this->startFight($browser);
+
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
+
+        $result = $browser->get('/patrol/result')->body;
+        self::assertSame(1, substr_count($result, 'class="level-up"'), 'One banner.');
+        self::assertSame(1, substr_count($result, 'class="level-up__line"'), 'With one line.');
+        foreach ([
+            '<h2 class="level-up__title" id="level-up-title">Level 3</h2>',
+            '<p class="level-up__line">' . e(self::levelUpLine($this->playerId(), new LevelUp(1, 3))) . '</p>',
+            '<dt class="label">Health</dt><dd class="readout text-player">+20</dd>',
+            '<dt class="label">Attack</dt><dd class="readout">+2</dd>',
+            '<dt class="label">Defense</dt><dd class="readout">+2</dd>',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $result);
+        }
+        self::assertStringNotContainsString('Level 2</h2>', $result);
     }
 
     public function testFallingBackPaysNothing(): void
@@ -241,7 +306,7 @@ final class PatrolFlowTest extends AccountTestCase
     /**
      * A browser logged in as a new player.
      */
-    private function loggedIn(bool $admin = false): Browser
+    private function loggedIn(bool $admin = false, ?Balance $balance = null): Browser
     {
         $this->makePlayer();
         if ($admin) {
@@ -267,10 +332,21 @@ final class PatrolFlowTest extends AccountTestCase
             FakeHttpClient::clean(),
             null,
             $this->dice,
+            $balance,
         ));
         $this->assertRedirect('/town', $browser->post('/login', ['email' => 'ash@example.com', 'password' => self::PASSWORD]));
 
         return $browser;
+    }
+
+    /**
+     * The sample content's level-up line for this level-up.
+     */
+    private static function levelUpLine(int $playerId, LevelUp $levelUp): string
+    {
+        $lines = (new ContentLoader(self::ROOT . '/content-sample'))->dialogueLines(PatrolText::LEVEL_UP, 'banner');
+
+        return $lines[PatrolText::levelUpPick($playerId, $levelUp, count($lines))];
     }
 
     private function states(): PlayerStates

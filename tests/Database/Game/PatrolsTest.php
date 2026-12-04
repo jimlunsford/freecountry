@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Database\Game;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Combat\Move;
+use FreeCountry\Game\Patrol\LevelUp;
 use FreeCountry\Game\Patrol\Patrol;
 use FreeCountry\Game\Patrol\PatrolRefused;
 use FreeCountry\Game\Patrol\PatrolRules;
@@ -169,7 +171,111 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame(30, $state->xp);
         self::assertSame(140, $state->supplies);
         self::assertSame(90, $state->health);
+        self::assertNull($won->levelUp, 'Level 2 is at 100 XP.');
+        self::assertSame(1, $state->level);
         self::assertStringContainsString('"result":"won"', $this->log());
+    }
+
+    public function testAWinThatCrossesAMarkLevelsUpAndHealthRisesByAsMuchAsFullHealth(): void
+    {
+        $this->states()->setXp($this->playerId, 99, $this->now);
+        $this->startFight(Risk::Hunt, 'motor-rifleman');
+
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertEquals(new LevelUp(1, 2), $won->levelUp);
+        $state = $this->state();
+        self::assertSame([2, 129], [$state->level, $state->xp]);
+        self::assertSame(110, $state->maxHealth, 'Level 2 adds 10 to full health.');
+        self::assertSame(100, $state->health, 'The 90 the fight left, and the same 10: a level-up is not a full heal.');
+        self::assertSame([13, 7], [$state->stats->attack, $state->stats->defense], 'And 1 Attack and 1 Defense.');
+        self::assertSame(-10, $won->changes->health, 'The result still shows what the fight did to health.');
+        self::assertEquals(new LevelUp(1, 2), $this->patrols()->latest($this->playerId)?->levelUp, 'Stored for the result screen.');
+        self::assertStringContainsString('"level_up":2', $this->log());
+    }
+
+    public function testAWinThatCrossesTwoMarksIsOneLevelUpToTheHigherLevel(): void
+    {
+        $balance = $this->closeMarks();
+        $this->startFight(Risk::Hunt, 'motor-rifleman', balance: $balance);
+
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $won = $this->patrols($balance)->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertEquals(new LevelUp(1, 3), $won->levelUp, 'One level-up, from 1 to 3.');
+        $state = $this->states($balance)->current($this->playerId, $this->now);
+        self::assertSame([3, 30], [$state->level, $state->xp]);
+        self::assertSame(120, $state->maxHealth);
+        self::assertSame(110, $state->health, 'The 90 the fight left, and 20 for two levels.');
+    }
+
+    public function testLevelsEarnedBeforeThisDeployComeQuietlyWithNoLevelUp(): void
+    {
+        // A win under the previous release: XP counted, the level stayed at 1, no level-up stored.
+        $this->startFight(Risk::Hunt, 'motor-rifleman');
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+        $this->db->execute('UPDATE player_state SET xp = 450, level = 1 WHERE player_id = ?', [$this->playerId]);
+        $this->db->execute('UPDATE patrols SET level_from = NULL, level_to = NULL WHERE player_id = ?', [$this->playerId]);
+
+        $state = $this->state();
+        self::assertSame(3, $state->level, 'The level the XP earns.');
+        self::assertSame(120, $state->maxHealth);
+        self::assertSame(110, $state->health, 'Health rises with full health, as at any level-up.');
+        self::assertNull($this->patrols()->latest($this->playerId)?->levelUp, 'No banner for it.');
+        self::assertSame(3, $this->state()->level, 'Once.');
+        self::assertSame(110, $this->state()->health, 'Health grows once too.');
+
+        // The next mark brings a level-up from the level they have now.
+        $this->states()->setXp($this->playerId, 999, $this->now);
+        $this->startFight(Risk::Hunt, 'motor-rifleman', serial: 1);
+        // At level 3 the rifleman has 38 health and hits 91 percent of the time. Hit 16, it
+        // misses; hit 16, it misses; hit 16 and it is down.
+        $this->dice->then(1, 125, 96, 1, 125, 96, 1, 125);
+        $won = $this->patrols()->move($this->playerId, 2, 0, Move::FightItOut, $this->now);
+
+        self::assertSame(PatrolStatus::Won, $won->status);
+        self::assertEquals(new LevelUp(3, 4), $won->levelUp);
+    }
+
+    public function testACopSpotsAnAmbushAndGetsTheUsualResultInstead(): void
+    {
+        $this->playerId = $this->makePlayer('cop@example.com', name: 'Rook', background: Background::Cop)->id;
+        $this->startEvent(Risk::Patrol, 'checkpoint');
+
+        // "Sometimes" comes up, a fight with the dog team, and the cop's roll at 75 percent spots it.
+        $this->dice->then(25, 75);
+        $done = $this->patrols()->choose($this->playerId, 1, 'go-around', $this->now);
+
+        self::assertSame(PatrolStatus::Done, $done->status);
+        self::assertNull($done->fight, 'No fight.');
+        self::assertFalse($done->sometimes, 'The usual result.');
+        self::assertStringContainsString('"spotted":true', $this->log());
+    }
+
+    public function testACopWhoMissesTheAmbushFightsItLikeAnyoneElse(): void
+    {
+        $this->playerId = $this->makePlayer('cop@example.com', name: 'Rook', background: Background::Cop)->id;
+        $this->startEvent(Risk::Patrol, 'checkpoint');
+
+        $this->dice->then(25, 76, self::SEED);
+        $fight = $this->patrols()->choose($this->playerId, 1, 'go-around', $this->now);
+
+        self::assertSame(PatrolStatus::Fight, $fight->status);
+        self::assertSame('dog-team', $fight->fight?->enemyId);
+        self::assertTrue($fight->sometimes);
+    }
+
+    public function testOnlyACopRollsToSpotAnAmbush(): void
+    {
+        $this->startEvent(Risk::Patrol, 'checkpoint');
+
+        $this->dice->then(25, self::SEED);
+        $fight = $this->patrols()->choose($this->playerId, 1, 'go-around', $this->now);
+
+        self::assertSame('dog-team', $fight->fight?->enemyId, 'The mechanic walks into it.');
+        self::assertSame(0, $this->dice->left());
     }
 
     public function testALossTakesCarriedSuppliesAndLocksThePlayerOutUntil0400(): void
@@ -363,7 +469,7 @@ final class PatrolsTest extends AccountTestCase
     /**
      * Start a fight with this enemy: no event, then its role, its side, and the seed.
      */
-    private function startFight(Risk $risk, string $enemyId, int $serial = 0): Patrol
+    private function startFight(Risk $risk, string $enemyId, int $serial = 0, ?Balance $balance = null): Patrol
     {
         $enemy = Catalog::load(self::ROOT . '/config')->enemy($enemyId);
         $roles = $this->rules()->roleWeights($risk);
@@ -376,7 +482,7 @@ final class PatrolsTest extends AccountTestCase
         }
 
         $this->dice->then(100, $before + 1, $enemy->faction->value === 'russia' ? 1 : 100, 0, self::SEED);
-        $patrol = $this->patrols()->start($this->playerId, $serial, $risk, $this->now);
+        $patrol = $this->patrols($balance)->start($this->playerId, $serial, $risk, $this->now);
         self::assertSame($enemyId, $patrol->fight?->enemyId);
 
         return $patrol;
@@ -410,13 +516,13 @@ final class PatrolsTest extends AccountTestCase
         }
     }
 
-    private function patrols(): Patrols
+    private function patrols(?Balance $balance = null): Patrols
     {
-        $balance = $this->balance();
+        $balance ??= $this->balance();
 
         return new Patrols(
             $this->db,
-            $this->states(),
+            $this->states($balance),
             Catalog::load(self::ROOT . '/config'),
             PatrolRules::fromBalance($balance),
             new Combat(CombatRules::fromBalance($balance), $this->dice),
@@ -430,9 +536,9 @@ final class PatrolsTest extends AccountTestCase
         return PatrolRules::fromBalance($this->balance());
     }
 
-    private function states(): PlayerStates
+    private function states(?Balance $balance = null): PlayerStates
     {
-        return new PlayerStates($this->db, $this->clock, $this->balance());
+        return new PlayerStates($this->db, $this->clock, $balance ?? $this->balance());
     }
 
     private function state(): PlayerState
@@ -443,6 +549,21 @@ final class PatrolsTest extends AccountTestCase
     private function balance(): Balance
     {
         return Balance::load(self::ROOT . '/config/balance.php');
+    }
+
+    /**
+     * The real balance file, with level 2 at 10 XP and level 3 at 20, so one win crosses both.
+     */
+    private function closeMarks(): Balance
+    {
+        $real = $this->balance();
+        $settings = [];
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing'] as $section) {
+            $settings[$section] = $real->array($section);
+        }
+        $settings['levels']['xp'] = array_replace($real->array('levels.xp'), [2 => 10, 3 => 20]);
+
+        return new Balance($settings);
     }
 
     /**

@@ -9,11 +9,13 @@ declare(strict_types=1);
  * the content folder, in dialogue/<id>.json. Its numbers (health, damage, rewards) go in
  * config/balance.php when fights are built.
  *
- * faction  "russia" or "el-corredor".
+ * faction  "russia", "el-corredor", "china", "north-korea", "iran-cells" or "la-llave".
  * role     "scout", "rifleman", "specialist" or "heavy". Scouts show up mostly on Quiet,
  *          heavies mostly on Hunt.
  *
- * These are the eight Columbus enemies. Phase 3 adds 16 more.
+ * The first eight are the Columbus enemies from Phase 2. The other 16 came with Writing Batch 2.
+ * Their sides have a weight of 0 in patrol.factions in config/balance.php, so they stay off patrol
+ * until Phase 3, prompt 2 sets the faction mix.
  */
 
 return [
@@ -25,4 +27,20 @@ return [
     'sicario' => ['faction' => 'el-corredor', 'role' => 'rifleman'],
     'enforcer' => ['faction' => 'el-corredor', 'role' => 'specialist'],
     'monstruo-crew' => ['faction' => 'el-corredor', 'role' => 'heavy'],
+    'pathfinder' => ['faction' => 'china', 'role' => 'scout'],
+    'pla-infantryman' => ['faction' => 'china', 'role' => 'rifleman'],
+    'drone-operator' => ['faction' => 'china', 'role' => 'specialist'],
+    'rocket-team' => ['faction' => 'china', 'role' => 'heavy'],
+    'infiltrator' => ['faction' => 'north-korea', 'role' => 'scout'],
+    'kpa-rifleman' => ['faction' => 'north-korea', 'role' => 'rifleman'],
+    'raider' => ['faction' => 'north-korea', 'role' => 'specialist'],
+    'shock-trooper' => ['faction' => 'north-korea', 'role' => 'heavy'],
+    'cell-lookout' => ['faction' => 'iran-cells', 'role' => 'scout'],
+    'insurgent-rifleman' => ['faction' => 'iran-cells', 'role' => 'rifleman'],
+    'saboteur' => ['faction' => 'iran-cells', 'role' => 'specialist'],
+    'sniper-team' => ['faction' => 'iran-cells', 'role' => 'heavy'],
+    'spotter' => ['faction' => 'la-llave', 'role' => 'scout'],
+    'gunrunner' => ['faction' => 'la-llave', 'role' => 'rifleman'],
+    'smuggler' => ['faction' => 'la-llave', 'role' => 'specialist'],
+    'breacher' => ['faction' => 'la-llave', 'role' => 'heavy'],
 ];

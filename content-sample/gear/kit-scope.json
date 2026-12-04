@@ -1,0 +1,21 @@
+{
+  "id": "kit-scope",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "items": [
+    {
+      "id": "red-dot-sight",
+      "name": "Sample gear (red-dot-sight)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "hunting-scope",
+      "name": "Sample gear (hunting-scope)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "combat-optic",
+      "name": "Sample gear (combat-optic)",
+      "card": "Placeholder card line."
+    }
+  ]
+}

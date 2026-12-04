@@ -103,6 +103,9 @@ contrast ratios.
 | `color-threat-fill` | `color-line` | Lit threat segment beside an unlit one | 3.15:1 |
 | `color-threat-fill` | `color-bg` | Lit threat segment against the page | 5.78:1 |
 | `color-loot` | `color-line` | Lit loot segment beside an unlit one | 5.26:1 |
+| `color-action-edge` | `color-surface` | Picked choice edge and radio on a choice card | 4.41:1 |
+| `color-threat-fill` | `color-surface` | Radio intercept edge and signal square | 5.36:1 |
+| `color-player` | `color-surface` | Level-up banner edge | 8.19:1 |
 | `color-text-muted` | `color-line` | Lit neutral segment beside an unlit one | 4.17:1 |
 | `color-action-edge` | `color-surface-raised` | Marker on the holding page chip | 3.93:1 |
 
@@ -129,9 +132,17 @@ All of them are on the style guide page.
 - **Stats.** Square readout boxes for level, day and the like. `stats--fit` fits as many to a row as
   the width allows, `stats--two` keeps two to a row, and `stat--wide` gives one box a whole row.
 - **Status strip** (templates/partials/status.php). The top of the town, the patrol screens, the aid
-  station and the safehouse: health and patrols left as meters, then supplies carried and supplies
-  stashed side by side, and the countdown to 0400. Health is always health as it stands now, natural
-  healing included.
+  station and the safehouse: health, the level and patrols left as meters, then supplies carried and
+  supplies stashed side by side, and the countdown to 0400. Health is always health as it stands now,
+  natural healing included.
+- **Level meter** (templates/partials/level.php). "Level 3" over a neutral bar of the XP won toward the
+  next level, with the numbers beside it: "150/600 XP". At the top level the bar is full and says "Top
+  level". Screen readers hear one meter: "150 of 600 XP toward level 4".
+- **Level-up banner** (templates/partials/level-up.php). On a win's result screen, under any notice,
+  when the win crossed a level mark. It opens with the words "Level up", then the new level as a big
+  heading, one line from the content, and what the level added as result stats with signs: Health +10,
+  Attack +1, Defense +1. An olive edge on the left, with the words up front, so color is never the only
+  signal. A win that crosses two marks shows one banner, with the higher level.
 - **Stash all** (templates/partials/stash-all.php). One tap on the town screen, right under the status
   strip, that moves everything carried into the stash and comes back to the town. It says how much:
   "85 supplies into the stash". With nothing carried, or a fight or an event open, it is off and says
@@ -159,6 +170,8 @@ All of them are on the style guide page.
 - **Panels and dialogue.** Boxes with a header strip. Dialogue puts the speaker's portrait beside the
   line.
 - **Forms.** Labels above fields, help text below, errors in words, never color alone.
+- **Choice cards** (templates/enlist/background.php). One radio card per background at sign-up: its
+  name, its card from the content, then its bonus in plain words, in heavier type.
 
 ## Tap feedback
 

@@ -16,7 +16,8 @@ use FreeCountry\Support\Logger;
 
 /**
  * The aid station: one heal, to full or as far as the player's supplies reach, at the price in
- * config/balance.php. It pays from carried supplies first, then from the stash.
+ * config/balance.php. A full heal costs the same at every level, and a nurse heals more for it.
+ * It pays from carried supplies first, then from the stash.
  *
  * A heal runs in one transaction that locks the player's game day, then their patrol, the same
  * order as patrols. Its form carries the supplies, carried and stashed, the page was shown with,
@@ -40,11 +41,17 @@ final class AidStation
     }
 
     /**
-     * What a heal would do now.
+     * What a heal would do now, with the nurse's bonus for a nurse.
      */
     public function quote(PlayerState $state): Heal
     {
-        return $this->healing()->aidStationHeal($state->missingHealth(), $state->supplies, $state->stashed);
+        return $this->healing()->aidStationHeal(
+            $state->missingHealth(),
+            $state->maxHealth,
+            $state->supplies,
+            $state->stashed,
+            $this->states->rules()->bonuses()->healPercent($state->background()),
+        );
     }
 
     /**

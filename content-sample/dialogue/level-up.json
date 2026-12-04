@@ -1,0 +1,12 @@
+{
+  "id": "level-up",
+  "note": "Placeholder. The real lines are in the private content repo. One shows under the level-up banner, which shows the new level.",
+  "speaker": "Level up",
+  "lines": {
+    "banner": [
+      "Placeholder level-up line 1.",
+      "Placeholder level-up line 2.",
+      "Placeholder level-up line 3."
+    ]
+  }
+}

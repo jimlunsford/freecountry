@@ -1,0 +1,21 @@
+{
+  "id": "kit-radio",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "items": [
+    {
+      "id": "walkie-talkie",
+      "name": "Sample gear (walkie-talkie)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "scanner-radio",
+      "name": "Sample gear (scanner-radio)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "prc-152",
+      "name": "Sample gear (prc-152)",
+      "card": "Placeholder card line."
+    }
+  ]
+}

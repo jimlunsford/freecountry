@@ -1,0 +1,10 @@
+{
+  "id": "safehouse",
+  "note": "Placeholder. The real line is in the private content repo. The safehouse opens with it.",
+  "speaker": "Sample safehouse",
+  "lines": {
+    "walk_in": [
+      "Placeholder safehouse walk in line."
+    ]
+  }
+}

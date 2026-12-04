@@ -1,0 +1,47 @@
+{
+  "id": "drops-iran-cells",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "card": "Placeholder drop card line.",
+  "items": [
+    {
+      "id": "tondar",
+      "name": "Sample gear (tondar)"
+    },
+    {
+      "id": "kl-762",
+      "name": "Sample gear (kl-762)"
+    },
+    {
+      "id": "masaf",
+      "name": "Sample gear (masaf)"
+    },
+    {
+      "id": "nakhjir",
+      "name": "Sample gear (nakhjir)"
+    },
+    {
+      "id": "am50-sayyad",
+      "name": "Sample gear (am50-sayyad)"
+    },
+    {
+      "id": "insurgent-jacket",
+      "name": "Sample gear (insurgent-jacket)"
+    },
+    {
+      "id": "insurgent-chest-rig",
+      "name": "Sample gear (insurgent-chest-rig)"
+    },
+    {
+      "id": "insurgent-soft-vest",
+      "name": "Sample gear (insurgent-soft-vest)"
+    },
+    {
+      "id": "insurgent-plate-carrier",
+      "name": "Sample gear (insurgent-plate-carrier)"
+    },
+    {
+      "id": "insurgent-heavy-plate-carrier",
+      "name": "Sample gear (insurgent-heavy-plate-carrier)"
+    }
+  ]
+}

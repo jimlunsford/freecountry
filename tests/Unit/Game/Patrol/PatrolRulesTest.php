@@ -11,6 +11,7 @@ use FreeCountry\Game\Combat\EnemyStats;
 use FreeCountry\Game\Outcome;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
+use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Size;
 use FreeCountry\Support\SettingsException;
 use FreeCountry\Tests\Support\ScriptedDice;
@@ -43,7 +44,11 @@ final class PatrolRulesTest extends TestCase
         arsort($hunt);
         self::assertSame('scout', array_key_first($quiet));
         self::assertSame('heavy', array_key_first($hunt));
-        self::assertSame(['russia' => 50, 'el-corredor' => 50], $rules->factionWeights());
+        self::assertSame(
+            ['russia' => 50, 'el-corredor' => 50, 'china' => 0, 'north-korea' => 0, 'iran-cells' => 0, 'la-llave' => 0],
+            $rules->factionWeights(),
+            'The other four sides stay off patrol until Phase 3, prompt 2.',
+        );
 
         $catalog = Catalog::load(self::CONFIG);
         foreach (Risk::cases() as $risk) {
@@ -123,6 +128,58 @@ final class PatrolRulesTest extends TestCase
         self::assertNull($usually->outcome->fight);
     }
 
+    public function testACopSpotsAnAmbushAndGetsTheUsualResultInstead(): void
+    {
+        $choice = new Choice('hide', new Outcome(), new Outcome(fight: 'sicario'));
+
+        // "Sometimes" comes up (25 of sometimes_percent 25), then the cop's roll at 75 percent.
+        $spotted = self::rules()->choose($choice, new ScriptedDice(25, 75), 75);
+        self::assertFalse($spotted->sometimes);
+        self::assertTrue($spotted->spotted);
+        self::assertNull($spotted->outcome->fight, 'The usual result: no fight.');
+
+        $missed = self::rules()->choose($choice, new ScriptedDice(25, 76), 75);
+        self::assertTrue($missed->sometimes);
+        self::assertFalse($missed->spotted);
+        self::assertSame('sicario', $missed->outcome->fight);
+    }
+
+    public function testOnlyACopFacingAnAmbushRollsToSpotIt(): void
+    {
+        $ambush = new Choice('hide', new Outcome(), new Outcome(fight: 'sicario'));
+        $loss = new Choice('wait', new Outcome(), new Outcome(loseSupplies: Size::Small));
+
+        $dice = new ScriptedDice(25);
+        self::assertSame('sicario', self::rules()->choose($ambush, $dice)->outcome->fight, 'Anyone else is ambushed.');
+        self::assertCount(1, $dice->asked);
+
+        $dice = new ScriptedDice(25);
+        self::assertTrue(self::rules()->choose($loss, $dice, 75)->sometimes, 'A cop still loses supplies.');
+        self::assertCount(1, $dice->asked, 'No ambush, no roll to spot one.');
+
+        $dice = new ScriptedDice(26);
+        self::assertFalse(self::rules()->choose($ambush, $dice, 75)->spotted, 'The usual result needs no spotting.');
+        self::assertCount(1, $dice->asked);
+    }
+
+    public function testACopSpotsAboutTheirShareOfAmbushesWithSeededDice(): void
+    {
+        $ambush = new Choice('hide', new Outcome(), new Outcome(fight: 'sicario'));
+        $rules = self::rules();
+        $dice = RandomDice::seeded(11);
+
+        $ambushes = 0;
+        $spotted = 0;
+        for ($i = 0; $i < 4000; $i++) {
+            $result = $rules->choose($ambush, $dice, 75);
+            $ambushes += $result->sometimes || $result->spotted ? 1 : 0;
+            $spotted += $result->spotted ? 1 : 0;
+        }
+
+        self::assertEqualsWithDelta(0.25, $ambushes / 4000, 0.03, 'Sometimes is 25 percent.');
+        self::assertEqualsWithDelta(0.75, $spotted / $ambushes, 0.05, 'A cop spots 75 percent of them.');
+    }
+
     public function testSuppliesFoundArePaidAtTheRisksPay(): void
     {
         $rules = self::rules();
@@ -175,17 +232,39 @@ final class PatrolRulesTest extends TestCase
         $quiet = $rules->reward($rifleman, Risk::Quiet);
         $hunt = $rules->reward($rifleman, Risk::Hunt);
 
-        self::assertSame([8, 23], [$quiet->xp, $quiet->supplies], 'Half, with halves rounded up.');
+        self::assertSame([9, 23], [$quiet->xp, $quiet->supplies], 'XP at 60 percent, supplies at half, with halves rounded up.');
         self::assertSame([15, 45], [$rules->reward($rifleman, Risk::Patrol)->xp, $rules->reward($rifleman, Risk::Patrol)->supplies]);
         self::assertSame([30, 90], [$hunt->xp, $hunt->supplies]);
         self::assertSame(0, $quiet->health);
+    }
+
+    public function testAHuntersWinPaysMoreSuppliesButNoMoreXp(): void
+    {
+        $rules = self::rules();
+        $rifleman = new EnemyStats(30, 13, 3, 15, 45);
+
+        // 10 percent more on the risk's pay: 45 + 4.5, rounded up to 50. Hunt: 90 + 9 = 99.
+        self::assertSame([15, 50], [$rules->reward($rifleman, Risk::Patrol, 10)->xp, $rules->reward($rifleman, Risk::Patrol, 10)->supplies]);
+        self::assertSame([30, 99], [$rules->reward($rifleman, Risk::Hunt, 10)->xp, $rules->reward($rifleman, Risk::Hunt, 10)->supplies]);
+    }
+
+    public function testQuietsXpPaySplitsFromItsSupplyPay(): void
+    {
+        $rules = self::rules();
+
+        self::assertSame(50, $rules->payPercent(Risk::Quiet));
+        self::assertSame(60, $rules->xpPercent(Risk::Quiet), 'A Quiet day earns about half a Patrol day\'s XP.');
+        self::assertSame(100, $rules->xpPercent(Risk::Patrol));
+        self::assertSame(200, $rules->xpPercent(Risk::Hunt));
+        self::assertSame(18, $rules->xp(Risk::Quiet, 30));
+        self::assertSame(15, $rules->pay(Risk::Quiet, 30));
     }
 
     public function testEveryBadNumberIsNamed(): void
     {
         try {
             new PatrolRules(
-                ['quiet' => ['event' => 120, 'pay' => 50, 'roles' => ['scout' => 0, 'rifleman' => 0, 'specialist' => 0, 'heavy' => 0]]],
+                ['quiet' => ['event' => 120, 'pay' => 50, 'xp' => 1001, 'roles' => ['scout' => 0, 'rifleman' => 0, 'specialist' => 0, 'heavy' => 0]]],
                 ['russia' => 50],
                 25,
                 ['small' => 5, 'medium' => 12],
@@ -199,10 +278,11 @@ final class PatrolRulesTest extends TestCase
         foreach ([
             "The patrol numbers in the balance file don't work:",
             'patrol.risks.quiet.event_percent is 120. It must be 0 to 100.',
+            'patrol.risks.quiet.xp_percent is 1001. It must be 0 to 1000.',
             'patrol.risks.patrol is missing.',
             'patrol.risks.hunt is missing.',
             'patrol.risks.quiet.roles: at least one weight must be above 0.',
-            'patrol.factions must give a weight to each of: el-corredor, russia.',
+            'patrol.factions must give a weight to each of: china, el-corredor, iran-cells, la-llave, north-korea, russia.',
             'events.health_percent.medium is 250. It must be 0 to 100.',
         ] as $expected) {
             self::assertStringContainsString($expected, $message);

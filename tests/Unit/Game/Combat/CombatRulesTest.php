@@ -7,6 +7,8 @@ namespace FreeCountry\Tests\Unit\Game\Combat;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Combat\EnemyStats;
+use FreeCountry\Game\Combat\Fighter;
+use FreeCountry\Game\Growth;
 use FreeCountry\Game\Role;
 use FreeCountry\Support\SettingsException;
 use PHPUnit\Framework\TestCase;
@@ -22,12 +24,60 @@ final class CombatRulesTest extends TestCase
     {
         $rules = self::balance();
 
-        self::assertSame(12, $rules->playerAttack);
-        self::assertSame(6, $rules->playerDefense);
         self::assertSame([75, 125], $rules->swingRange());
         foreach (Role::cases() as $role) {
             self::assertGreaterThan(0, $rules->enemy($role)->health, $role->value);
         }
+    }
+
+    public function testEnemiesGrowByTheirRolesStepForEveryLevelAboveOne(): void
+    {
+        $rules = self::balance();
+        $balance = Balance::load(self::BALANCE);
+
+        foreach (Role::cases() as $role) {
+            $first = $rules->enemy($role);
+            $step = $rules->enemyGrowth($role);
+            self::assertSame($balance->int('enemies.' . $role->value . '.health'), $first->health, 'Level 1 is the enemies section.');
+            self::assertSame($balance->int('enemy_growth.' . $role->value . '.attack'), $step->attack);
+            foreach ([2, 5, 10] as $level) {
+                $grown = $rules->enemy($role, $level);
+                self::assertSame($first->health + ($level - 1) * $step->health, $grown->health, $role->value . ' at level ' . $level);
+                self::assertSame($first->attack + ($level - 1) * $step->attack, $grown->attack, $role->value . ' at level ' . $level);
+                self::assertSame($first->defense + ($level - 1) * $step->defense, $grown->defense, $role->value . ' at level ' . $level);
+                self::assertSame($first->xp, $grown->xp, 'XP a win stays put.');
+                self::assertSame($first->supplies, $grown->supplies, 'Supplies a win stay put.');
+            }
+        }
+    }
+
+    public function testTheHeavyHitsAboutAsHardForItsShareOfHealthAtEveryLevel(): void
+    {
+        $rules = self::balance();
+
+        // The heavy's hit, through the player's Defense, as a share of their full health, wearing
+        // Dutch's tier: 20 x 20 / 26 = 15.4 of 100 at level 1, 56 x 20 / 39 = 28.7 of 190 at level 10.
+        self::assertSame(15, $rules->damage($rules->enemy(Role::Heavy)->attack, 6, 100));
+        self::assertSame(29, $rules->damage($rules->enemy(Role::Heavy, 10)->attack, 19, 100));
+    }
+
+    public function testEnemiesStopGrowingAtTheLevelColumnsLimit(): void
+    {
+        $rules = self::small(new Growth(1, 1, 1));
+
+        self::assertSame(20 + 254, $rules->enemy(Role::Scout, 255)->health);
+        self::assertSame(20 + 254, $rules->enemy(Role::Scout, 1000)->health);
+        self::assertSame(20, $rules->enemy(Role::Scout, 0)->health, 'Below 1 is level 1.');
+    }
+
+    public function testABandageHealsAShareOfFullHealthRoundedAndAtLeastOne(): void
+    {
+        $rules = self::small();
+
+        // bandage_heal_percent 15.
+        self::assertSame(15, $rules->bandageHeal(100));
+        self::assertSame(29, $rules->bandageHeal(190), '28.5 rounds up.');
+        self::assertSame(1, $rules->bandageHeal(2), '0.3 rounds down, and a bandage heals at least 1.');
     }
 
     public function testTheChanceToHitGrowsWithAttackOverDefense(): void
@@ -86,7 +136,7 @@ final class CombatRulesTest extends TestCase
         $stats = new EnemyStats(0, 5, 2, 10, 30);
 
         try {
-            new CombatRules(0, 5, 70, 2, 60, 50, 120, 20, 30, 50, 10, 15, 20, 60, 30, ['scout' => $stats]);
+            new CombatRules(70, 2, 60, 50, 120, 20, 30, 50, 10, 0, 20, 60, 30, ['scout' => $stats], ['scout' => new Growth(-1)]);
             self::fail('Bad numbers must be refused.');
         } catch (SettingsException $exception) {
             $message = $exception->getMessage();
@@ -94,7 +144,8 @@ final class CombatRulesTest extends TestCase
 
         foreach ([
             "The fight numbers in the balance file don't work:",
-            'player.attack is 0. It must be 1 to 1000.',
+            'combat.bandage_heal_percent is 0. It must be 1 to 100.',
+            'enemy_growth.scout.health is -1. It must be 0 to 1000.',
             'combat.max_hit_percent is 50. It must be 60 to 100.',
             'combat.damage_spread_percent is 120. It must be 0 to 99.',
             'enemies.scout.health is 0. It must be 1 to 100000.',
@@ -105,16 +156,33 @@ final class CombatRulesTest extends TestCase
         }
     }
 
-    public static function small(): CombatRules
+    /**
+     * Small made-up numbers: every role is 20 health, 8 Attack and 0 Defense, and grows by $growth.
+     */
+    public static function small(?Growth $growth = null): CombatRules
     {
         $stats = new EnemyStats(20, 8, 0, 10, 30);
+        $growth ??= new Growth();
 
-        return new CombatRules(10, 5, 70, 2, 40, 95, 20, 20, 30, 50, 10, 15, 20, 60, 30, [
+        return new CombatRules(70, 2, 40, 95, 20, 20, 30, 50, 10, 15, 20, 60, 30, [
             'scout' => $stats,
             'rifleman' => $stats,
             'specialist' => $stats,
             'heavy' => $stats,
+        ], [
+            'scout' => $growth,
+            'rifleman' => $growth,
+            'specialist' => $growth,
+            'heavy' => $growth,
         ]);
+    }
+
+    /**
+     * The player for small(): 10 Attack and 5 Defense at level 1.
+     */
+    public static function smallPlayer(int $health = 100, int $supplies = 0, int $maxHealth = 100): Fighter
+    {
+        return new Fighter($health, $maxHealth, $supplies, 10, 5);
     }
 
     private static function balance(): CombatRules

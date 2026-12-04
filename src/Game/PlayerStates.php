@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Game;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Database\Database;
@@ -14,6 +15,13 @@ use FreeCountry\Support\Time;
 /**
  * Each player's game day: patrols left, health, carried and stashed supplies, level, XP, and
  * whether they are out until 0400 after a loss. Stored in player_state, one row a player.
+ *
+ * The level comes from XP, through the XP table in config/balance.php. The level column holds the
+ * level the player's full health was last grown for. Whenever the two differ, the first read after
+ * brings the level in line, quietly: full health follows the level, and current health moves by the
+ * same amount, never dropping a player who has health below 1. That is how players who had XP
+ * before levels existed got their level, and how the dev tools' set XP works. A win that crosses a
+ * mark levels up on the spot, in Patrols, with the banner.
  *
  * The daily reset needs no scheduled job. The first time the game sees a player in a new game
  * day, current() rolls their day over: patrols refill, health goes to full and the
@@ -56,7 +64,15 @@ final class PlayerStates
     /** The furthest the dev tools can move a player ahead: the limit of the SMALLINT UNSIGNED column. */
     private const MAX_DAY_OFFSET = 65535;
 
+    /** The most XP a row can hold: the limit of the INT UNSIGNED column. */
+    public const MAX_XP = 4294967295;
+
     private ?HealingRules $healing = null;
+
+    private ?PlayerRules $rules = null;
+
+    /** @var array<int, Background|null> Each player's background, once read. It never changes. */
+    private array $backgrounds = [];
 
     public function __construct(
         private readonly Database $db,
@@ -91,15 +107,15 @@ final class PlayerStates
     }
 
     /**
-     * Store health, supplies carried and stashed, patrols left, the lock and XP. Only for a state
-     * from lock(), in the same transaction. Health from natural healing is stored too, and the
-     * healing clock moves on with it.
+     * Store health, supplies carried and stashed, patrols left, the lock, XP and level. Only for a
+     * state from lock(), in the same transaction. Health from natural healing is stored too, and
+     * the healing clock moves on with it.
      */
     public function save(PlayerState $state, \DateTimeInterface $now): void
     {
         $this->db->execute(
             'UPDATE player_state SET health = ?, health_at = ?, supplies = ?, stashed = ?, patrols_left = ?, out_until_reset = ?,'
-            . ' xp = ?, updated_at = ? WHERE player_id = ? AND game_day = ?',
+            . ' xp = ?, level = ?, updated_at = ? WHERE player_id = ? AND game_day = ?',
             [
                 $state->health,
                 Time::db($state->healingSince ?? $now),
@@ -108,6 +124,7 @@ final class PlayerStates
                 $state->patrolsLeft,
                 $state->outUntilReset ? 1 : 0,
                 $state->xp,
+                $state->level,
                 Time::db($now),
                 $state->playerId,
                 $state->gameDay,
@@ -133,6 +150,27 @@ final class PlayerStates
     public function healing(): HealingRules
     {
         return $this->healing ??= HealingRules::fromBalance($this->balance);
+    }
+
+    /**
+     * The player numbers from the balance file: levels, the gear stand-in and the backgrounds.
+     */
+    public function rules(): PlayerRules
+    {
+        return $this->rules ??= PlayerRules::fromBalance($this->balance);
+    }
+
+    /**
+     * The background the player picked at sign-up, or null if their account is gone.
+     */
+    public function background(int $playerId): ?Background
+    {
+        if (!array_key_exists($playerId, $this->backgrounds)) {
+            $value = $this->db->fetchValue('SELECT background FROM players WHERE id = ?', [$playerId]);
+            $this->backgrounds[$playerId] = is_string($value) ? Background::tryFrom($value) : null;
+        }
+
+        return $this->backgrounds[$playerId];
     }
 
     // The dev tools --------------------------------------------------------------------------
@@ -210,14 +248,26 @@ final class PlayerStates
     }
 
     /**
-     * Set the level. Stored now, used from Phase 3. Health stays as it is until the next reset.
+     * Set the level: XP goes to the level's mark, and the level's growth comes with it. Full
+     * health follows the level, and current health moves by the same amount. No banner.
      */
     public function setLevel(int $playerId, int $level, \DateTimeInterface $now): PlayerState
     {
-        $this->current($playerId, $now);
         self::check($level, 1, $this->maxLevel(), 'Level');
 
-        return $this->update($playerId, 'level = ?', [$level], $now);
+        return $this->setXp($playerId, $this->rules()->levels()->mark($level), $now);
+    }
+
+    /**
+     * Set XP, to land just under a mark. The level follows the XP, with its growth, as with
+     * setLevel(). No banner.
+     */
+    public function setXp(int $playerId, int $xp, \DateTimeInterface $now): PlayerState
+    {
+        $this->current($playerId, $now);
+        self::check($xp, 0, self::MAX_XP, 'XP');
+
+        return $this->update($playerId, 'xp = ?', [$xp], $now);
     }
 
     /**
@@ -247,15 +297,15 @@ final class PlayerStates
      */
     public function maxLevel(): int
     {
-        return $this->balance->int('player.max_level');
+        return $this->rules()->levels()->maxLevel;
     }
 
     /**
-     * Full health. Phase 3 adds health with each level.
+     * The player's numbers at a level.
      */
-    public function maxHealth(): int
+    public function stats(int $playerId, int $level): PlayerStats
     {
-        return $this->balance->int('player.max_health');
+        return $this->rules()->stats($level, $this->background($playerId));
     }
 
     private function patrolsPerDay(): int
@@ -299,8 +349,8 @@ final class PlayerStates
     }
 
     /**
-     * The player's row in their current game day: made on the first visit, and rolled over when
-     * a daily reset has passed since the game last saw them.
+     * The player's row in their current game day: made on the first visit, its level brought in
+     * line with its XP, and rolled over when a daily reset has passed since the game last saw them.
      *
      * @return array<string, mixed>
      */
@@ -314,7 +364,7 @@ final class PlayerStates
                 [
                     $playerId,
                     $this->clock->day($now),
-                    $this->maxHealth(),
+                    $this->stats($playerId, 1)->maxHealth,
                     Time::db($now),
                     $this->balance->int('economy.starting_supplies'),
                     $this->patrolsPerDay(),
@@ -325,17 +375,49 @@ final class PlayerStates
             $row = $this->mustRow($playerId, $forUpdate);
         }
 
+        $stored = $this->level($row);
+        $earned = $this->rules()->levels()->level(Row::int($row, 'xp'));
+        if ($stored !== $earned) {
+            // Only moves a level that is still the one read, so two pages opened at once grow it once.
+            $grown = $this->stats($playerId, $earned)->maxHealth - $this->stats($playerId, $stored)->maxHealth;
+            $this->db->execute(
+                'UPDATE player_state SET level = ?, health = LEAST(?, GREATEST(LEAST(health, 1), CAST(health AS SIGNED) + ?)),'
+                . ' updated_at = ? WHERE player_id = ? AND level = ?',
+                [$earned, $this->stats($playerId, $earned)->maxHealth, $grown, Time::db($now), $playerId, Row::int($row, 'level')],
+            );
+            $row = $this->mustRow($playerId, $forUpdate);
+        }
+
         $today = GameClock::addDays($this->clock->day($now), Row::int($row, 'day_offset'));
         if (GameClock::daysBetween(Row::string($row, 'game_day'), $today) > 0) {
             // Only rolls over a day that is still behind, so two pages opened at once reset it once.
             $this->db->execute(
                 'UPDATE player_state SET game_day = ?, ' . self::RESET . ', updated_at = ? WHERE player_id = ? AND game_day < ?',
-                [$today, $this->maxHealth(), Time::db($now), $today, $this->patrolsPerDay(), Time::db($now), $playerId, $today],
+                [
+                    $today,
+                    $this->stats($playerId, $this->level($row))->maxHealth,
+                    Time::db($now),
+                    $today,
+                    $this->patrolsPerDay(),
+                    Time::db($now),
+                    $playerId,
+                    $today,
+                ],
             );
             $row = $this->mustRow($playerId, $forUpdate);
         }
 
         return $row;
+    }
+
+    /**
+     * The row's level, kept to 1 to the top level, so lowering the cap never shows a player more.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function level(array $row): int
+    {
+        return max(1, min(Row::int($row, 'level'), $this->maxLevel()));
     }
 
     /**
@@ -379,7 +461,8 @@ final class PlayerStates
      */
     private function state(array $row, bool $fightOpen, \DateTimeInterface $now): PlayerState
     {
-        $maxHealth = $this->maxHealth();
+        $stats = $this->stats(Row::int($row, 'player_id'), $this->level($row));
+        $maxHealth = $stats->maxHealth;
         $health = min(Row::int($row, 'health'), $maxHealth);
         $outUntilReset = Row::int($row, 'out_until_reset') === 1;
 
@@ -398,9 +481,8 @@ final class PlayerStates
             Row::int($row, 'player_id'),
             Row::string($row, 'game_day'),
             Row::int($row, 'day_offset'),
-            min(Row::int($row, 'level'), $this->maxLevel()),
+            $stats,
             $health,
-            $maxHealth,
             Row::int($row, 'supplies'),
             min(Row::int($row, 'patrols_left'), $this->patrolsPerDay()),
             $this->patrolsPerDay(),

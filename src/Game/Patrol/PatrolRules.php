@@ -17,14 +17,14 @@ use FreeCountry\Game\Size;
 use FreeCountry\Support\SettingsException;
 
 /**
- * The patrol numbers from config/balance.php: each risk's event chance, pay and enemy roles,
+ * The patrol numbers from config/balance.php: each risk's event chance, pay, XP and enemy roles,
  * the factions, and what an event's sizes are worth. And the rules built on them: what a patrol
  * runs into, how an event choice ends, and what each result pays or costs.
  */
 final class PatrolRules
 {
     /**
-     * @param array<string, array{event: int, pay: int, roles: array<string, int>}> $risks Keyed by risk.
+     * @param array<string, array{event: int, pay: int, xp: int, roles: array<string, int>}> $risks Keyed by risk.
      * @param array<string, int> $factions Faction weights, keyed by faction.
      * @param array<string, int> $eventSupplies Supplies by size.
      * @param array<string, int> $eventHealthPercent Health by size, in percent of full health.
@@ -46,6 +46,7 @@ final class PatrolRules
             }
             self::check($problems, $at . '.event_percent', $numbers['event'], 0, 100);
             self::check($problems, $at . '.pay_percent', $numbers['pay'], 0, 1000);
+            self::check($problems, $at . '.xp_percent', $numbers['xp'], 0, 1000);
             self::checkWeights($problems, $at . '.roles', $numbers['roles'], array_map(static fn (Role $role): string => $role->value, Role::cases()));
         }
         self::checkWeights($problems, 'patrol.factions', $factions, array_map(static fn (Faction $faction): string => $faction->value, Faction::cases()));
@@ -68,6 +69,7 @@ final class PatrolRules
             $risks[$risk->value] = [
                 'event' => $balance->int($at . '.event_percent'),
                 'pay' => $balance->int($at . '.pay_percent'),
+                'xp' => $balance->int($at . '.xp_percent'),
                 'roles' => self::weights($balance->array($at . '.roles'), $at . '.roles'),
             ];
         }
@@ -97,11 +99,19 @@ final class PatrolRules
     }
 
     /**
-     * What this risk pays, in percent of a Patrol's pay.
+     * What this risk pays in supplies, in percent of a Patrol's pay.
      */
     public function payPercent(Risk $risk): int
     {
         return $this->risk($risk)['pay'];
+    }
+
+    /**
+     * What this risk pays in XP, in percent of a Patrol's.
+     */
+    public function xpPercent(Risk $risk): int
+    {
+        return $this->risk($risk)['xp'];
     }
 
     /**
@@ -123,19 +133,31 @@ final class PatrolRules
     }
 
     /**
-     * An amount at this risk's pay, rounded to the nearest whole number, halves up.
+     * Supplies at this risk's pay, rounded to the nearest whole number, halves up.
      */
     public function pay(Risk $risk, int $amount): int
     {
-        return intdiv(2 * $amount * $this->payPercent($risk) + 100, 200);
+        return self::percentOf($amount, $this->payPercent($risk));
+    }
+
+    /**
+     * XP at this risk's XP pay, rounded to the nearest whole number, halves up.
+     */
+    public function xp(Risk $risk, int $amount): int
+    {
+        return self::percentOf($amount, $this->xpPercent($risk));
     }
 
     /**
      * What a win against an enemy pays at this risk.
+     *
+     * @param int $suppliesPercent How many more supplies the win pays, in percent: the hunter's bonus.
      */
-    public function reward(EnemyStats $enemy, Risk $risk): Changes
+    public function reward(EnemyStats $enemy, Risk $risk, int $suppliesPercent = 0): Changes
     {
-        return new Changes($this->pay($risk, $enemy->xp), $this->pay($risk, $enemy->supplies));
+        $supplies = $this->pay($risk, $enemy->supplies);
+
+        return new Changes($this->xp($risk, $enemy->xp), self::percentOf($supplies, 100 + $suppliesPercent));
     }
 
     /**
@@ -186,10 +208,21 @@ final class PatrolRules
     /**
      * How an event choice ends: its usual result, or its "sometimes" result at
      * events.sometimes_percent.
+     *
+     * A "sometimes" result that is a fight is an ambush. A cop spots one $spotPercent of the time
+     * and gets the usual result instead. That roll comes only for a cop facing an ambush, after
+     * the roll for "sometimes".
+     *
+     * @param int $spotPercent The chance to spot an ambush, in percent: the cop's bonus. 0 for
+     *     everyone else.
      */
-    public function choose(Choice $choice, Dice $dice): ChoiceResult
+    public function choose(Choice $choice, Dice $dice, int $spotPercent = 0): ChoiceResult
     {
         if ($choice->sometimes !== null && $dice->percent($this->sometimesPercent)) {
+            if ($choice->sometimes->fight !== null && $spotPercent > 0 && $dice->percent($spotPercent)) {
+                return new ChoiceResult($choice->usually, false, true);
+            }
+
             return new ChoiceResult($choice->sometimes, true);
         }
 
@@ -249,7 +282,15 @@ final class PatrolRules
     }
 
     /**
-     * @return array{event: int, pay: int, roles: array<string, int>}
+     * An amount times a percent, rounded to the nearest whole number, halves up.
+     */
+    private static function percentOf(int $amount, int $percent): int
+    {
+        return intdiv(2 * $amount * $percent + 100, 200);
+    }
+
+    /**
+     * @return array{event: int, pay: int, xp: int, roles: array<string, int>}
      */
     private function risk(Risk $risk): array
     {

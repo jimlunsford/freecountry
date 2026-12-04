@@ -1,0 +1,47 @@
+{
+  "id": "drops-la-llave",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "card": "Placeholder drop card line.",
+  "items": [
+    {
+      "id": "m9",
+      "name": "Sample gear (m9)"
+    },
+    {
+      "id": "breaching-shotgun",
+      "name": "Sample gear (breaching-shotgun)"
+    },
+    {
+      "id": "m16a2",
+      "name": "Sample gear (m16a2)"
+    },
+    {
+      "id": "m14",
+      "name": "Sample gear (m14)"
+    },
+    {
+      "id": "m249",
+      "name": "Sample gear (m249)"
+    },
+    {
+      "id": "la-llave-jacket",
+      "name": "Sample gear (la-llave-jacket)"
+    },
+    {
+      "id": "la-llave-chest-rig",
+      "name": "Sample gear (la-llave-chest-rig)"
+    },
+    {
+      "id": "la-llave-soft-vest",
+      "name": "Sample gear (la-llave-soft-vest)"
+    },
+    {
+      "id": "la-llave-plate-carrier",
+      "name": "Sample gear (la-llave-plate-carrier)"
+    },
+    {
+      "id": "breachers-armor",
+      "name": "Sample gear (breachers-armor)"
+    }
+  ]
+}

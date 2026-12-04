@@ -14,6 +14,7 @@ use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
 use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Faction;
+use FreeCountry\Game\Growth;
 use FreeCountry\Game\Role;
 use FreeCountry\Tests\Support\ScriptedDice;
 use PHPUnit\Framework\TestCase;
@@ -59,6 +60,38 @@ final class CombatTest extends TestCase
         self::assertSame(1, $result->fight->round);
         self::assertSame([[LogLine::AttackHit, 1, 100, 10], [LogLine::EnemyAttack, 1, 94, 6]], self::lines($result->fight, 1));
         self::assertSame([[1, 100], [80, 120], [1, 100], [80, 120]], $dice->asked, 'To hit, swing, then the same for the enemy.');
+    }
+
+    public function testAVeteransHitsDoALittleMoreDamage(): void
+    {
+        // 10 percent more: 10 at a swing of 100 becomes 11, and 12 at 120 becomes 13.2, so 13.
+        $veteran = new Fighter(100, 100, 0, 10, 5, 1, 10);
+
+        self::assertSame(9, $this->play(new ScriptedDice(90, 100, 77), Move::Attack, $veteran)->fight->enemyHealth);
+        self::assertSame(7, $this->play(new ScriptedDice(90, 120, 77), Move::Attack, $veteran)->fight->enemyHealth);
+        self::assertSame(10, $this->play(new ScriptedDice(90, 100, 77), Move::Attack)->fight->enemyHealth, 'Anyone else hits for 10.');
+    }
+
+    public function testAFirefighterTakesALittleLessDamage(): void
+    {
+        // 25 percent less: the enemy's 6 at a swing of 100 (6.4) becomes 4.8, so 5.
+        $firefighter = new Fighter(100, 100, 0, 10, 5, 1, 0, 25);
+
+        self::assertSame(95, $this->play(new ScriptedDice(91, 76, 100), Move::Attack, $firefighter)->player->health);
+        self::assertSame(94, $this->play(new ScriptedDice(91, 76, 100), Move::Attack)->player->health, 'Anyone else takes 6.');
+    }
+
+    public function testTheEnemyGrowsToThePlayersLevelAndKeepsItsNumbersForTheFight(): void
+    {
+        $combat = new Combat(CombatRulesTest::small(new Growth(5, 2, 1)), new ScriptedDice(1234));
+        $player = new Fighter(100, 100, 0, 10, 5, 3);
+        $fight = $combat->start(self::grunt(), $player, self::AT);
+
+        self::assertSame(30, $fight->enemyHealth, '20, and 5 for each of the 2 levels above 1.');
+        self::assertSame([30, 12, 2], [$fight->enemy->health, $fight->enemy->attack, $fight->enemy->defense]);
+
+        $stored = Fight::fromJson($fight->toJson());
+        self::assertSame([30, 12, 2], [$stored->enemy->health, $stored->enemy->attack, $stored->enemy->defense], 'A level-up mid-fight changes nothing.');
     }
 
     public function testAttackCanMissAndSoCanTheEnemy(): void
@@ -293,7 +326,7 @@ final class CombatTest extends TestCase
 
     private static function player(int $health = 100, int $supplies = 0): Fighter
     {
-        return CombatRulesTest::small()->fighter($health, 100, $supplies);
+        return CombatRulesTest::smallPlayer($health, $supplies);
     }
 
     private static function grunt(): Enemy

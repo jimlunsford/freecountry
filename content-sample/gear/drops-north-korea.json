@@ -1,0 +1,47 @@
+{
+  "id": "drops-north-korea",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "card": "Placeholder drop card line.",
+  "items": [
+    {
+      "id": "baekdusan",
+      "name": "Sample gear (baekdusan)"
+    },
+    {
+      "id": "type-49",
+      "name": "Sample gear (type-49)"
+    },
+    {
+      "id": "type-58",
+      "name": "Sample gear (type-58)"
+    },
+    {
+      "id": "type-88",
+      "name": "Sample gear (type-88)"
+    },
+    {
+      "id": "type-73",
+      "name": "Sample gear (type-73)"
+    },
+    {
+      "id": "kpa-uniform",
+      "name": "Sample gear (kpa-uniform)"
+    },
+    {
+      "id": "kpa-chest-rig",
+      "name": "Sample gear (kpa-chest-rig)"
+    },
+    {
+      "id": "kpa-soft-vest",
+      "name": "Sample gear (kpa-soft-vest)"
+    },
+    {
+      "id": "kpa-plate-carrier",
+      "name": "Sample gear (kpa-plate-carrier)"
+    },
+    {
+      "id": "raider-plate-carrier",
+      "name": "Sample gear (raider-plate-carrier)"
+    }
+  ]
+}

@@ -16,14 +16,18 @@ final class CatalogTest extends TestCase
 {
     private const CONFIG = __DIR__ . '/../../../config';
 
-    public function testLoadsTheEightEnemies(): void
+    public function testLoadsTheTwentyFourEnemies(): void
     {
         $enemies = Catalog::load(self::CONFIG)->enemies();
 
-        self::assertSame(
-            ['recon-scout', 'motor-rifleman', 'dog-team', 'vdv-paratrooper', 'halcon', 'sicario', 'enforcer', 'monstruo-crew'],
-            array_keys($enemies),
-        );
+        self::assertSame([
+            'recon-scout', 'motor-rifleman', 'dog-team', 'vdv-paratrooper',
+            'halcon', 'sicario', 'enforcer', 'monstruo-crew',
+            'pathfinder', 'pla-infantryman', 'drone-operator', 'rocket-team',
+            'infiltrator', 'kpa-rifleman', 'raider', 'shock-trooper',
+            'cell-lookout', 'insurgent-rifleman', 'saboteur', 'sniper-team',
+            'spotter', 'gunrunner', 'smuggler', 'breacher',
+        ], array_keys($enemies));
 
         // Each side fields one enemy in each role.
         foreach (Faction::cases() as $faction) {
@@ -78,7 +82,11 @@ final class CatalogTest extends TestCase
         self::assertSame(['help' => 16, 'hurt' => 5, 'choice' => 16, 'fight' => 3], $kinds);
     }
 
-    public function testEveryEnemyCanBeMetThroughAnEvent(): void
+    /**
+     * Russia's and El Corredor's enemies. The other four factions stay off patrol until prompt 2
+     * of Phase 3 sets the faction mix, and no event names them yet.
+     */
+    public function testEveryEnemyOfRussiaAndElCorredorCanBeMetThroughAnEvent(): void
     {
         $catalog = Catalog::load(self::CONFIG);
 
@@ -93,7 +101,13 @@ final class CatalogTest extends TestCase
             }
         }
 
-        self::assertEqualsCanonicalizing(array_keys($catalog->enemies()), array_keys($fought));
+        $onPatrol = [];
+        foreach ($catalog->enemies() as $id => $enemy) {
+            if (in_array($enemy->faction, [Faction::Russia, Faction::ElCorredor], true)) {
+                $onPatrol[] = $id;
+            }
+        }
+        self::assertEqualsCanonicalizing($onPatrol, array_keys($fought));
     }
 
     public function testReadsAChoicesResults(): void
@@ -188,6 +202,44 @@ final class CatalogTest extends TestCase
         }
     }
 
+    public function testLoadsTheGearIdsByFile(): void
+    {
+        $gear = Catalog::load(self::CONFIG)->gear();
+
+        self::assertSame(['farm-shotgun', 'deer-rifle', 'patrol-carbine', 'captured-akm', 'm4-carbine'], $gear['dutch-weapons']);
+        self::assertContains('ak-74m', $gear['drops-russia']);
+        self::assertContains('6b23-vest', $gear['drops-russia']);
+        self::assertSame([], Catalog::fromArrays(['grunt' => ['faction' => 'russia', 'role' => 'scout']], self::oneEvent())->gear(), 'No gear file, no gear.');
+    }
+
+    public function testRefusesGearMistakesAllAtOnce(): void
+    {
+        try {
+            Catalog::fromArrays(['grunt' => ['faction' => 'russia', 'role' => 'scout']], self::oneEvent(), [
+                'Bad File' => ['rifle'],
+                'empty' => [],
+                'keyed' => ['a' => 'rifle'],
+                'odd' => ['Rifle', 7],
+                'first' => ['vest'],
+                'second' => ['vest'],
+            ]);
+            self::fail('The mistakes were not caught.');
+        } catch (CatalogException $exception) {
+            $message = $exception->getMessage();
+        }
+
+        foreach ([
+            'gear.php: "Bad File" is not an id.',
+            'gear.php: empty must be a list of item ids.',
+            'gear.php: keyed must be a list of item ids.',
+            'gear.php: odd holds "Rifle", which is not an id.',
+            'gear.php: odd holds "7", which is not an id.',
+            'gear.php: second holds "vest", which first holds too. Each item id is used once.',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $message);
+        }
+    }
+
     public function testAcceptsAWellFormedCatalog(): void
     {
         $catalog = Catalog::fromArrays(
@@ -204,5 +256,13 @@ final class CatalogTest extends TestCase
         self::assertSame(Size::Medium, $hide->sometimes?->loseHealth);
         self::assertTrue($hide->sometimes->costs());
         self::assertFalse($hide->sometimes->gives());
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private static function oneEvent(): array
+    {
+        return ['ambush' => ['fight' => ['always' => ['fight' => 'grunt']]]];
     }
 }

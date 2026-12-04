@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Unit\Content;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Content\ContentContract;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\Catalog;
@@ -42,6 +43,114 @@ final class ContentContractTest extends TestCase
 
         foreach (array_keys($catalog->enemies()) as $id) {
             self::assertContains($id, $content->ids('dialogue'), 'Every enemy has a dialogue file.');
+        }
+
+        $gear = array_keys($catalog->gear());
+        sort($gear);
+        self::assertSame($gear, $content->ids('gear'));
+        foreach ($catalog->gear() as $id => $items) {
+            self::assertSame($items, array_column($content->gear($id)['items'], 'id'), 'The items of ' . $id);
+        }
+
+        $backgrounds = $content->dialogue(ContentContract::BACKGROUNDS)['lines'];
+        foreach (Background::cases() as $background) {
+            self::assertArrayHasKey($background->value, $backgrounds, 'Every background has a card.');
+            self::assertArrayHasKey($background->value . '_bonus', $backgrounds, 'And its bonus in plain words.');
+        }
+    }
+
+    public function testTheLogicNamesThe24EnemiesAndTheBatchsGear(): void
+    {
+        $catalog = Catalog::load(self::CONFIG);
+
+        self::assertCount(24, $catalog->enemies());
+        self::assertSame([
+            'dutch-weapons', 'dutch-armor', 'kit-scope', 'kit-trauma-kit', 'kit-insert', 'kit-radio',
+            'drops-russia', 'drops-el-corredor', 'drops-china', 'drops-north-korea', 'drops-iran-cells', 'drops-la-llave',
+        ], array_keys($catalog->gear()));
+        foreach ($catalog->gear() as $id => $items) {
+            $count = match (true) {
+                str_starts_with($id, 'dutch-') => 5,
+                str_starts_with($id, 'drops-') => 10,
+                default => count($items),
+            };
+            self::assertCount($count, $items, $id . ': five tiers, and a weapon and an armor at each for a faction.');
+        }
+        self::assertCount(11, array_merge(...array_values(array_filter(
+            $catalog->gear(),
+            static fn (string $id): bool => str_starts_with($id, 'kit-'),
+            ARRAY_FILTER_USE_KEY,
+        ))), 'Four kinds of kit in two or three grades.');
+    }
+
+    public function testGearFilesMustMatchTheLogic(): void
+    {
+        $dir = $this->content([
+            'gear/dutch-weapons.json' => '{"id": "dutch-weapons", "card": "C", "items": [{"id": "deer-rifle", "name": "N"}, {"id": "farm-shotgun", "name": "N"}]}',
+            'gear/attic.json' => '{"id": "attic", "card": "C", "items": [{"id": "broom", "name": "N"}]}',
+            'gear/kit-radio.json' => '{"id": "kit-radio", "items": [{"id": "walkie-talkie", "name": "Talkie {cost}", "card": "Channel {supplies}."}]}',
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
+
+        foreach ([
+            'gear/drops-russia.json is missing. config/gear.php has it.',
+            'gear/attic.json: config/gear.php has no "attic", so the game would never show it.',
+            'gear/dutch-weapons.json: the items must be farm-shotgun, deer-rifle, in that order, as in config/gear.php. They are deer-rifle, farm-shotgun.',
+            'gear/kit-radio.json: {cost} would show as written. The game fills in no placeholders here.',
+            'gear/kit-radio.json: {supplies} would show as written. The game fills in no placeholders here.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        self::assertStringNotContainsString('gear/kit-radio.json is missing', implode("\n", $problems));
+    }
+
+    public function testTheNewListsGetOnlyTheirOwnPlaceholders(): void
+    {
+        $dir = $this->content([
+            'dialogue/dutch.json' => (string) json_encode([
+                'id' => 'dutch',
+                'speaker' => 'Dutch',
+                'lines' => [
+                    'walk_in' => ['In, {cost}.'],
+                    'buy' => ['Sold for {cost}.'],
+                    'sell' => ['{supplies}. Take it.', 'Worth {cost}.'],
+                    'cant_afford' => ['That is {cost}.', 'You have {supplies}.'],
+                ],
+            ]),
+            'dialogue/aid-station.json' => (string) json_encode([
+                'id' => 'aid-station',
+                'speaker' => 'Reyes',
+                'lines' => [
+                    'partial_heal' => ['{heal} health for {cost} supplies.', 'At {hp} now.'],
+                    'patrol_open' => ['Finish it, {heal}.'],
+                ],
+            ]),
+            'dialogue/level-up.json' => '{"id": "level-up", "speaker": "L", "lines": {"banner": ["Level {xp}."]}}',
+            'dialogue/safehouse.json' => '{"id": "safehouse", "speaker": "S", "lines": {"walk_in": ["A basement, {hp}."]}}',
+            'dialogue/backgrounds.json' => '{"id": "backgrounds", "speaker": "B", "lines": {"cop": ["Badge {xp}."], "cop_bonus": ["Spots {enemy}."]}}',
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
+
+        foreach ([
+            'dialogue/dutch.json "walk_in": {cost} would show as written. The game fills in no placeholders here.',
+            'dialogue/dutch.json "sell": {cost} would show as written. The game fills in only {supplies} here.',
+            'dialogue/dutch.json "cant_afford": {supplies} would show as written. The game fills in only {cost} here.',
+            'dialogue/aid-station.json "partial_heal": {hp} would show as written. The game fills in only {heal}, {cost} here.',
+            'dialogue/aid-station.json "patrol_open": {heal} would show as written. The game fills in no placeholders here.',
+            'dialogue/level-up.json "banner": {xp} would show as written. The game fills in no placeholders here.',
+            'dialogue/safehouse.json "walk_in": {hp} would show as written. The game fills in no placeholders here.',
+            'dialogue/backgrounds.json "cop": {xp} would show as written. The game fills in no placeholders here.',
+            'dialogue/backgrounds.json "cop_bonus": {enemy} would show as written. The game fills in no placeholders here.',
+            'dialogue/dutch.json: no "walk_in_mechanic" lines. The game reads them.',
+            'dialogue/backgrounds.json: no "nurse_bonus" lines. The game reads them.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        $placeholders = implode("\n", $problems);
+        foreach (['"buy"', '"sell": {supplies}', '"cant_afford": {cost}', '"partial_heal": {heal}', '"partial_heal": {cost}'] as $fine) {
+            self::assertStringNotContainsString($fine, $placeholders, $fine . ' uses only what the game fills in.');
         }
     }
 
@@ -174,7 +283,12 @@ final class ContentContractTest extends TestCase
         self::assertSame(['enemy', 'hp', 'dmg'], $fills['grunt']['attack']);
         self::assertSame(['enemy', 'xp', 'supplies'], $fills['after-the-fight']['win']);
         self::assertSame(['cost', 'heal'], $fills['aid-station']['healed']);
+        self::assertSame(['heal', 'cost'], $fills['aid-station']['partial_heal']);
         self::assertSame([], $fills['aid-station']['hurt']);
+        self::assertSame(ContentContract::DIALOGUE['dutch'], array_keys($fills['dutch']));
+        self::assertSame(['supplies'], $fills['dutch']['sell']);
+        self::assertSame(['cost'], $fills['dutch']['cant_afford']);
+        self::assertSame(ContentContract::dialogue(self::catalog())['backgrounds'], array_keys($fills['backgrounds']));
     }
 
     public function testTheGameReadsTheEnemiesDialogueToo(): void
@@ -183,6 +297,11 @@ final class ContentContractTest extends TestCase
 
         self::assertSame(ContentContract::ENEMY_LINES, $files['grunt']);
         self::assertSame(['loudspeaker'], $files['starikov']);
+        self::assertSame(
+            ['mechanic', 'mechanic_bonus', 'nurse', 'nurse_bonus', 'hunter', 'hunter_bonus', 'cop', 'cop_bonus',
+                'veteran', 'veteran_bonus', 'farmer', 'farmer_bonus', 'firefighter', 'firefighter_bonus'],
+            $files['backgrounds'],
+        );
     }
 
     private static function catalog(): Catalog
@@ -196,18 +315,23 @@ final class ContentContractTest extends TestCase
                 ],
                 'quiet' => ['move-on' => ['always' => ['gain_health' => 'small']]],
             ],
+            [
+                'dutch-weapons' => ['farm-shotgun', 'deer-rifle'],
+                'kit-radio' => ['walkie-talkie'],
+                'drops-russia' => ['makarov-pm'],
+            ],
         );
     }
 
     /**
-     * A content folder with a valid manifest, the four type folders and the given files.
+     * A content folder with a valid manifest, the five type folders and the given files.
      *
      * @param array<string, string> $files
      */
     private function content(array $files): string
     {
         $dir = $this->makeTempDirectory();
-        $files += ['content.json' => '{"format": 2}'];
+        $files += ['content.json' => '{"format": 3}'];
         foreach (ContentLoader::TYPES as $type) {
             mkdir($dir . '/' . $type);
         }

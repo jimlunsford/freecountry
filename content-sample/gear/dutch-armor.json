@@ -1,0 +1,31 @@
+{
+  "id": "dutch-armor",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "items": [
+    {
+      "id": "canvas-work-coat",
+      "name": "Sample gear (canvas-work-coat)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "leather-riding-jacket",
+      "name": "Sample gear (leather-riding-jacket)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "soft-vest",
+      "name": "Sample gear (soft-vest)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "steel-plate-carrier",
+      "name": "Sample gear (steel-plate-carrier)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "army-plate-carrier",
+      "name": "Sample gear (army-plate-carrier)",
+      "card": "Placeholder card line."
+    }
+  ]
+}

@@ -6,6 +6,8 @@ namespace FreeCountry\Controller;
 
 use FreeCountry\Account\Auth;
 use FreeCountry\Clock\GameClock;
+use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\DailyLine;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
@@ -34,6 +36,9 @@ final class SafehouseController
     /** Where Stash all can send the player back to, by the form's "back" value. */
     private const BACK = ['town' => '/town', 'safehouse' => '/safehouse'];
 
+    /** The safehouse's dialogue file. */
+    private const DIALOGUE = 'safehouse';
+
     public function __construct(
         private readonly View $view,
         private readonly GameClock $clock,
@@ -41,6 +46,7 @@ final class SafehouseController
         private readonly PlayerStates $states,
         private readonly Patrols $patrols,
         private readonly Stash $stash,
+        private readonly ContentLoader $content,
         private readonly Flash $flash,
     ) {
     }
@@ -59,6 +65,7 @@ final class SafehouseController
             'pageTitle' => 'Safehouse',
             'activeTab' => 'safehouse',
             'state' => $state,
+            'walkIn' => DailyLine::pick($this->content->dialogueLines(self::DIALOGUE, 'walk_in'), $state->gameDay, self::DIALOGUE . ':walk_in'),
             'blocked' => $this->stash->blocked($this->patrols->latest($player->id)),
             'reset' => ClockData::reset($this->clock, $now),
             'flash' => $this->flash->take(),

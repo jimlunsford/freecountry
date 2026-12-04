@@ -8,9 +8,10 @@ use FreeCountry\Content\ContentLoader;
 
 /**
  * The game logic for enemies and patrol events, by id, read from config/enemies.php and
- * config/events.php. The rules for both files are in their headers.
+ * config/events.php, and the gear ids, read from config/gear.php. The rules for each file are in
+ * its header.
  *
- * Both files are checked when they load, and every problem is reported at once. The words that
+ * The files are checked when they load, and every problem is reported at once. The words that
  * go with each id live in the content folder. bin/content-check checks that the two agree.
  */
 final class Catalog
@@ -18,6 +19,8 @@ final class Catalog
     public const ENEMIES_FILE = 'enemies.php';
 
     public const EVENTS_FILE = 'events.php';
+
+    public const GEAR_FILE = 'gear.php';
 
     /** Effects that take a size: "small" or "medium". */
     private const SIZED_EFFECTS = ['gain_supplies', 'lose_supplies', 'gain_health', 'lose_health'];
@@ -29,39 +32,44 @@ final class Catalog
     /**
      * @param non-empty-array<string, Enemy> $enemies
      * @param non-empty-array<string, PatrolEvent> $events
+     * @param array<string, non-empty-list<string>> $gear
      */
     private function __construct(
         private readonly array $enemies,
         private readonly array $events,
+        private readonly array $gear,
     ) {
     }
 
     /**
-     * Load both files from a folder, normally the project's config/.
+     * Load the three files from a folder, normally the project's config/.
      */
     public static function load(string $configDir): self
     {
         return self::fromArrays(
             self::read($configDir . '/' . self::ENEMIES_FILE),
             self::read($configDir . '/' . self::EVENTS_FILE),
+            self::read($configDir . '/' . self::GEAR_FILE),
         );
     }
 
     /**
      * @param array<array-key, mixed> $enemies The array config/enemies.php returns.
      * @param array<array-key, mixed> $events The array config/events.php returns.
+     * @param array<array-key, mixed> $gear The array config/gear.php returns.
      */
-    public static function fromArrays(array $enemies, array $events): self
+    public static function fromArrays(array $enemies, array $events, array $gear = []): self
     {
         $problems = [];
         $enemyList = self::enemiesFrom($enemies, $problems);
         $eventList = self::eventsFrom($events, $enemyList, $problems);
+        $gearList = self::gearFrom($gear, $problems);
 
         if ($problems !== [] || $enemyList === [] || $eventList === []) {
             throw new CatalogException(implode("\n", $problems));
         }
 
-        return new self($enemyList, $eventList);
+        return new self($enemyList, $eventList, $gearList);
     }
 
     /**
@@ -88,6 +96,17 @@ final class Catalog
     public function event(string $id): PatrolEvent
     {
         return $this->events[$id] ?? throw new CatalogException(sprintf('No event "%s".', $id));
+    }
+
+    /**
+     * The gear ids, by content file: the item ids in gear/<key>.json, lowest tier or grade first.
+     * A stand-in until Phase 3, prompt 2 gives each item its slot, tier and numbers.
+     *
+     * @return array<string, non-empty-list<string>>
+     */
+    public function gear(): array
+    {
+        return $this->gear;
     }
 
     /**
@@ -153,6 +172,50 @@ final class Catalog
         }
 
         return $enemies;
+    }
+
+    /**
+     * Gear files and their item ids. Every id is used once, across all the files.
+     *
+     * @param array<array-key, mixed> $data
+     * @param list<string> $problems
+     * @return array<string, non-empty-list<string>>
+     */
+    private static function gearFrom(array $data, array &$problems): array
+    {
+        $where = self::GEAR_FILE;
+        $gear = [];
+        $seen = [];
+        foreach ($data as $file => $items) {
+            $file = (string) $file;
+            if (!self::isId($file)) {
+                $problems[] = sprintf('%s: "%s" is not an id. %s', $where, $file, self::ID_RULE);
+                continue;
+            }
+            if (!is_array($items) || $items === [] || !array_is_list($items)) {
+                $problems[] = sprintf('%s: %s must be a list of item ids.', $where, $file);
+                continue;
+            }
+
+            $ids = [];
+            foreach ($items as $item) {
+                if (!is_string($item) || !self::isId($item)) {
+                    $problems[] = sprintf('%s: %s holds "%s", which is not an id. %s', $where, $file, is_scalar($item) ? (string) $item : gettype($item), self::ID_RULE);
+                    continue;
+                }
+                if (isset($seen[$item])) {
+                    $problems[] = sprintf('%s: %s holds "%s", which %s holds too. Each item id is used once.', $where, $file, $item, $seen[$item]);
+                    continue;
+                }
+                $seen[$item] = $file;
+                $ids[] = $item;
+            }
+            if ($ids !== []) {
+                $gear[$file] = $ids;
+            }
+        }
+
+        return $gear;
     }
 
     /**

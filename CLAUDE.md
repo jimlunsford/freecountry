@@ -123,12 +123,15 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
   Controller/           Thin page handlers.
   Database/             PDO wrapper and the migration runner.
   Design/               Color tokens and WCAG contrast math.
-  Game/                 The game's rules: the enemies and events by id (Catalog), the player's game day,
-                        natural healing and the 0400 reset (PlayerStates), the daily lines (DailyLine), the
-                        dice (Dice) and the healing numbers (HealingRules).
+  Game/                 The game's rules: the enemies, events and gear ids (Catalog), the player's game day,
+                        natural healing and the 0400 reset (PlayerStates), levels from XP (Levels), a
+                        player's numbers (PlayerRules), the background bonuses (BackgroundBonuses), the
+                        daily lines (DailyLine), the dice (Dice) and the healing numbers (HealingRules).
     Combat/             The fight engine: moves, hit and damage, the log. Never touches the database.
+    Gear/               The gear stand-in: until real gear, every player wears Dutch's tier for their level.
     Patrol/             Patrols: the risks, what a patrol runs into, events, and storing each fight.
-    Simulation/         The fight and day simulators behind bin/simulate, and the targets they check.
+    Simulation/         The fight, day and career simulators behind bin/simulate, and the targets they
+                        check.
     Town/               The aid station and the stash, and why each can refuse (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
@@ -139,6 +142,7 @@ templates/              Plain PHP templates. partials/ holds the scene card and 
                         the HTML email layout. dev/ holds the dev tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
+                        gear.php names the gear ids in each gear content file, a stand-in until real gear.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve, invite, admin, player, simulate.
 resources/              Data the code reads that isn't content: the hashed common password list.
@@ -166,11 +170,11 @@ docs/                   Build plan, decisions, design, content format, the build
 - Accounts: `$app->auth()->player($request, $now)` is the logged-in player or null. Logged-in pages
   redirect to /login without one. Account work (sign-up, login, reset) goes through `$app->accounts()`.
 - The game day: `$app->playerStates()->current($playerId, $now)` is the player's day: patrols left,
-  health, supplies carried and stashed, XP and the out-until-0400 lock. It rolls over at 0400 Eastern the
-  first time the game sees the player in a new game day, so no scheduled job runs the reset. A fight left
-  open keeps the player's health through the reset. Health also comes back on its own: `current()` works
-  it out from the healing clock (`health_at`), except while a fight is open or the player is out until
-  0400. Every other change to health restarts the clock.
+  health, supplies carried and stashed, XP, the level and the out-until-0400 lock. It rolls over at 0400
+  Eastern the first time the game sees the player in a new game day, so no scheduled job runs the reset.
+  A fight left open keeps the player's health through the reset. Health also comes back on its own:
+  `current()` works it out from the healing clock (`health_at`), except while a fight is open or the
+  player is out until 0400. Every other change to health restarts the clock.
 - Patrols and fights: `$app->patrols()` starts a patrol, makes an event's choice and plays a fight's
   moves. Each action is one transaction that locks the player's day, then their patrol. Every form
   carries the patrol's serial, and a move's form the round, so nothing plays twice. A form only names a
@@ -182,11 +186,17 @@ docs/                   Build plan, decisions, design, content format, the build
   first, then stashed ones. A loss takes only carried supplies.
 - Randomness: every roll comes from `$app->dice()`. Tests pass tests/Support/ScriptedDice to script each
   roll, and the simulators a seeded RandomDice. Never call rand() or random_int() in game code.
+- Levels and growth: the level comes from XP (`Levels`), and the stored level follows it the first time
+  the game sees a player, quietly. A win that crosses a mark stores a level-up on the patrol for the
+  result screen's banner. `PlayerRules::stats()` gives a player's full health, Attack and Defense from
+  the level, what they wear and their background. What they wear is decided in one place,
+  `GearStandIn::loadout()`, until real gear replaces it. Enemies grow to the player's level when a fight
+  starts.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulator tests hold
-  the Phase 2 targets, and docs/decisions.md keeps the latest results table.
+  the Phase 2 and Phase 3 targets, and docs/decisions.md keeps the latest results tables.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
-  checks that events/ matches config/events.php. When code starts reading a new id, add it there and add
-  a placeholder file to content-sample/.
+  checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
+  reading a new id, add it there and add a placeholder file to content-sample/.
 - Dev tools: /dev/tools, for admins, in development only. In production the route doesn't exist.
 - Email: code adds emails to `$app->outbox()`. They are sent after the page is out, so a page that
   sends an email takes no longer than one that doesn't. `mail.transport` "log" writes them to the log

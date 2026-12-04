@@ -1,0 +1,47 @@
+{
+  "id": "drops-china",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "card": "Placeholder drop card line.",
+  "items": [
+    {
+      "id": "qsz-92",
+      "name": "Sample gear (qsz-92)"
+    },
+    {
+      "id": "qcw-05",
+      "name": "Sample gear (qcw-05)"
+    },
+    {
+      "id": "type-95",
+      "name": "Sample gear (type-95)"
+    },
+    {
+      "id": "qbz-191",
+      "name": "Sample gear (qbz-191)"
+    },
+    {
+      "id": "qjy-88",
+      "name": "Sample gear (qjy-88)"
+    },
+    {
+      "id": "type-07-uniform",
+      "name": "Sample gear (type-07-uniform)"
+    },
+    {
+      "id": "pla-chest-rig",
+      "name": "Sample gear (pla-chest-rig)"
+    },
+    {
+      "id": "pla-soft-vest",
+      "name": "Sample gear (pla-soft-vest)"
+    },
+    {
+      "id": "pla-plate-carrier",
+      "name": "Sample gear (pla-plate-carrier)"
+    },
+    {
+      "id": "pla-heavy-plate-carrier",
+      "name": "Sample gear (pla-heavy-plate-carrier)"
+    }
+  ]
+}

@@ -10,7 +10,8 @@ declare(strict_types=1);
  * @var int $stepNumber
  * @var int $stepCount
  * @var array<string, string> $errors
- * @var list<\FreeCountry\Account\Background> $backgrounds
+ * @var list<array{background: \FreeCountry\Account\Background, card: string, bonus: string}> $cards Each background's card from
+ *     the content: who the player was, then the bonus in plain words.
  */
 
 $error = $errors['background'] ?? null;
@@ -31,12 +32,14 @@ $error = $errors['background'] ?? null;
       <p class="field__error" id="enlist-background-error"><span aria-hidden="true">&#9888;</span> <?= e($error) ?></p>
 <?php endif ?>
       <div class="choices">
-<?php foreach ($backgrounds as $background): ?>
+<?php foreach ($cards as $card): ?>
+<?php $background = $card['background'] ?>
         <div class="choice">
           <input class="choice__input" id="background-<?= e($background->value) ?>" name="background" type="radio" value="<?= e($background->value) ?>">
           <label class="choice__label" for="background-<?= e($background->value) ?>">
             <span class="choice__title"><?= e($background->label()) ?></span>
-            <span class="choice__line"><?= e($background->line()) ?></span>
+            <span class="choice__line"><?= e($card['card']) ?></span>
+            <span class="choice__bonus"><?= e($card['bonus']) ?></span>
           </label>
         </div>
 <?php endforeach ?>

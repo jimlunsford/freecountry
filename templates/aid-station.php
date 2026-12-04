@@ -6,6 +6,9 @@ declare(strict_types=1);
  * The aid station: Reyes's line for the moment, then the heal on offer with what it restores and
  * what it costs, carried supplies first, then stashed ones. Just after a heal, what it did.
  *
+ * Reyes's line says why no heal can happen while a fight or an event is open, and how far the
+ * supplies reach when they pay for only part of a heal. Out until 0400, a notice says so too.
+ *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
  * @var string $walkIn The station's opening line, from the content.
@@ -41,7 +44,7 @@ $bodyHtml .= $view->render('partials/status', [
     'resetZone' => $resetZone,
     'secondsLeft' => $secondsLeft,
 ]);
-if (in_array($blocked, [TownRefusal::OutUntilReset, TownRefusal::FightOpen, TownRefusal::EventOpen], true)) {
+if ($blocked === TownRefusal::OutUntilReset) {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($reset)]);
 }
 $bodyHtml .= $view->render('partials/voice', [
@@ -67,7 +70,6 @@ if ($healed !== null) {
             ['label' => 'Cost in supplies', 'value' => (string) $quote->cost, 'class' => 'readout text-loot'],
         ]])
         . '<p>' . e($paidFrom($quote)) . '</p>'
-        . ($quote->isPartial() ? '<p>' . e(sprintf('Your supplies reach %d of the %d health you are missing.', $quote->health, $quote->missing)) . '</p>' : '')
         . '</section>';
 }
 

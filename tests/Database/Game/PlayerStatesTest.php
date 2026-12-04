@@ -270,14 +270,24 @@ final class PlayerStatesTest extends AccountTestCase
     {
         $this->states()->setLevel($this->playerId, 10, $this->now);
 
-        $lower = new Balance(['player' => ['max_health' => 60, 'max_level' => 5], 'patrol' => ['per_day' => 12]]);
-        $state = (new PlayerStates($this->db, $this->clock, $lower))->current($this->playerId, $this->now);
+        // The real balance file, with a lower full health, a level cap of 5 and fewer patrols.
+        $settings = [];
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing'] as $section) {
+            $settings[$section] = $this->balance->array($section);
+        }
+        $settings['player']['max_health'] = 60;
+        $settings['player']['max_level'] = 5;
+        $settings['levels']['xp'] = array_slice($this->balance->array('levels.xp'), 0, 5, true);
+        $settings['patrol']['per_day'] = 12;
+        $state = (new PlayerStates($this->db, $this->clock, new Balance($settings)))->current($this->playerId, $this->now);
 
-        self::assertSame(60, $state->health);
-        self::assertSame(60, $state->maxHealth);
+        // Level 5 adds 40 health to the lower 60.
+        self::assertSame(100, $state->health);
+        self::assertSame(100, $state->maxHealth);
         self::assertSame(12, $state->patrolsLeft);
         self::assertSame(12, $state->patrolsPerDay);
         self::assertSame(5, $state->level);
+        self::assertSame($this->balance->int('levels.xp.10'), $state->xp, 'XP past the cap keeps counting.');
     }
 
     public function testHealthComesBackOnItsOwnAtTheBalanceFilesRate(): void
@@ -512,11 +522,11 @@ final class PlayerStatesTest extends AccountTestCase
     private function spendTheDay(): void
     {
         $states = $this->states();
+        $states->setLevel($this->playerId, 3, $this->now);
         $states->setHealth($this->playerId, 1, $this->now);
         $states->setPatrolsLeft($this->playerId, 0, $this->now);
         $states->setOutUntilReset($this->playerId, true, $this->now);
         $states->addSupplies($this->playerId, 20, $this->now);
-        $states->setLevel($this->playerId, 3, $this->now);
     }
 
     private static function assertSpent(PlayerState $state): void

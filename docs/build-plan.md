@@ -62,11 +62,47 @@ Each number goes in config/balance.php when the code that uses it is built.
 
 ## Phase 3: Gear and growth
 
-- XP and levels, up to level 10.
-- Weapon, armor and kit slots, with a pack that holds 10 items.
-- All 24 enemies.
-- The scavenger's shop.
-- The gear screen.
+Three prompts:
+
+1. Levels and growth: Writing Batch 2 saved as content, XP and levels to 10, the level-up banner, level
+   growth, enemy growth, a gear stand-in, background bonuses, the background cards at sign-up and the
+   three lines Phase 2 was missing. Done.
+2. Gear, drops and the other 16 enemies: the weapon, armor and kit slots, the 10-item pack, level
+   requirements, the gear screen, enemy drops and all six factions on patrol. Real gear replaces the
+   gear stand-in, and every player starts with tier 1.
+3. Dutch's shop and the balance pass: buy and sell, fixed basics plus rotating stock at 0400, the
+   mechanic's better trades, prices from the simulator and the Phase 3 close.
+
+### Decisions (Dec 4, 2026)
+
+Each number goes in config/balance.php when the code that uses it is built. docs/decisions.md has what
+prompt 1 built to them, and the simulator's results.
+
+- Level pace: a fast start, then a slower finish. A careful Patrol player reaches level 2 on day one,
+  level 4 by the end of the first week and level 10 around day 25, leaving the last days of Columbus for
+  the bosses. A hunter gets there in about half the time.
+- Quiet pays half per day: a careful player's full day on Quiet earns about half a Patrol day's XP, so
+  freeing Columbus on Quiet takes about 2 months. Quiet stays the safe road, about 1 day in 10.
+- A level adds health plus a small bump to Attack and Defense, automatically. Gear adds more on top. The
+  best gear matters about as much as level.
+- Enemies grow with the player's level, but slower than the player does. The Phase 2 targets hold for a
+  careful player wearing the gear Dutch sells at their level. Hunt keeps the real challenge.
+- Gear comes in five tiers across Columbus. Dutch gets a new weapon and armor every 2 levels: levels 1,
+  3, 5, 7 and 9. Drops come in the same tiers with faction names and are a little better than Dutch's.
+  Kit items (scope, trauma kit, plate carrier insert, radio) come in two or three grades.
+- Gear keeps pace: a careful player can afford each new tier, weapon and armor, around the day they
+  reach its level, on every risk. Quiet's supply pay is tuned so a Quiet player can afford gear on
+  Quiet's slower schedule. Exact prices come from the simulator.
+- Drops are rare: on Patrol about one per tier (one every five days or so), about three per tier on Hunt,
+  almost none on Quiet. Dutch stays the main way to gear up, and extra gear sells to him for supplies.
+- Faction mix in Columbus: about two-thirds of fights are Russia and El Corredor, and one-third are the
+  other four factions (China, North Korea, Iran's cells, La Llave). Each outsider faction turns up about
+  once a day on Patrol.
+- Gear names tell the story: early gear is what a Columbus local has, climbing to captured and military
+  gear. Drops carry their faction's real designations. No brand names anywhere.
+- Background bonuses are small tweaks, and no background should be the obvious pick. Mechanic: better
+  trades with Dutch. Nurse: heals more at the aid station. Hunter: more supplies. Cop: spots ambushes.
+  Veteran: hits harder. Farmer: more health. Firefighter: takes a little less damage.
 
 ## Phase 4: Story
 

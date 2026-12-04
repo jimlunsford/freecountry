@@ -190,10 +190,30 @@ final class PatrolController
             'art' => $art,
             'artAlt' => $artAlt,
             'lossLine' => $patrol->status === PatrolStatus::Lost ? $this->text->lossLine($patrol) : '',
+            'levelUp' => $this->levelUp($player->id, $patrol, $state),
             'log' => $fight === null ? [] : $this->text->log($fight),
             'blocked' => $blocked,
             'flash' => $this->flash->take(),
         ] + $this->clockData($now)));
+    }
+
+    /**
+     * The level-up banner, when the win crossed a mark: the new level, its line and what grew.
+     *
+     * @return array{level: int, line: string, growth: \FreeCountry\Game\Growth}|null
+     */
+    private function levelUp(int $playerId, Patrol $patrol, PlayerState $state): ?array
+    {
+        $levelUp = $patrol->levelUp;
+        if ($patrol->status !== PatrolStatus::Won || $levelUp === null) {
+            return null;
+        }
+
+        return [
+            'level' => $levelUp->to,
+            'line' => $this->text->levelUpLine($playerId, $levelUp),
+            'growth' => $this->states->rules()->gained($levelUp->from, $levelUp->to, $state->background()),
+        ];
     }
 
     private function pickPage(PlayerState $state, ?Patrol $latest, \DateTimeImmutable $now): Response
@@ -243,7 +263,7 @@ final class PatrolController
                     Move::Bandage => match (true) {
                         $state->health >= $state->maxHealth => 'Health is full',
                         $state->supplies < $rules->bandageCost => sprintf('Costs %d supplies. You carry %d.', $rules->bandageCost, $state->supplies),
-                        default => sprintf('+%d health for %d supplies', $rules->bandageHeal, $rules->bandageCost),
+                        default => sprintf('+%d health for %d supplies', $rules->bandageHeal($fighter->maxHealth), $rules->bandageCost),
                     },
                     Move::FallBack => 'Try to get away',
                     Move::FightItOut => 'Attack until it ends',

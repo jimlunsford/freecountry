@@ -1,0 +1,47 @@
+{
+  "id": "drops-russia",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "card": "Placeholder drop card line.",
+  "items": [
+    {
+      "id": "makarov-pm",
+      "name": "Sample gear (makarov-pm)"
+    },
+    {
+      "id": "aks-74u",
+      "name": "Sample gear (aks-74u)"
+    },
+    {
+      "id": "ak-74m",
+      "name": "Sample gear (ak-74m)"
+    },
+    {
+      "id": "ak-12",
+      "name": "Sample gear (ak-12)"
+    },
+    {
+      "id": "pkm",
+      "name": "Sample gear (pkm)"
+    },
+    {
+      "id": "gorka-suit",
+      "name": "Sample gear (gorka-suit)"
+    },
+    {
+      "id": "6b5-vest",
+      "name": "Sample gear (6b5-vest)"
+    },
+    {
+      "id": "6b23-vest",
+      "name": "Sample gear (6b23-vest)"
+    },
+    {
+      "id": "6b45-vest",
+      "name": "Sample gear (6b45-vest)"
+    },
+    {
+      "id": "6b43-vest",
+      "name": "Sample gear (6b43-vest)"
+    }
+  ]
+}

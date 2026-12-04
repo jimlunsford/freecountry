@@ -10,12 +10,13 @@ use FreeCountry\Content\Lines;
 use FreeCountry\Game\Combat\Fight;
 use FreeCountry\Game\Combat\LogEntry;
 use FreeCountry\Game\Combat\LogLine;
+use FreeCountry\Game\Patrol\LevelUp;
 use FreeCountry\Game\Patrol\Patrol;
 use FreeCountry\Game\Patrol\PatrolStatus;
 
 /**
  * The words on the patrol screens, from the content folder: the enemy's names and card line,
- * the fight's log, the result headlines and an event choice's lines.
+ * the fight's log, the result headlines, the level-up line and an event choice's lines.
  *
  * Which line of a list shows comes from the fight's seed, so a reload shows the same words.
  */
@@ -23,6 +24,9 @@ final class PatrolText
 {
     /** The result headlines. */
     public const AFTER_THE_FIGHT = 'after-the-fight';
+
+    /** The lines under the level-up banner. */
+    public const LEVEL_UP = 'level-up';
 
     public function __construct(
         private readonly ContentLoader $content,
@@ -108,6 +112,35 @@ final class PatrolText
             'xp' => $patrol->changes->xp,
             'supplies' => $patrol->changes->supplies,
         ]);
+    }
+
+    /**
+     * The line under the level-up banner. See levelUpPick() for which one.
+     */
+    public function levelUpLine(int $playerId, LevelUp $levelUp): string
+    {
+        $lines = $this->content->dialogueLines(self::LEVEL_UP, 'banner');
+
+        return $lines[self::levelUpPick($playerId, $levelUp, count($lines))];
+    }
+
+    /**
+     * Which of $count level-up lines goes with a level-up. The lines rotate: each level has the
+     * next line, starting from a place that depends on the player, so one level-up never shows
+     * the line of the one before. A win that jumps a whole round of lines would land on the line
+     * of the level it started from, so it takes the line before instead.
+     */
+    public static function levelUpPick(int $playerId, LevelUp $levelUp, int $count): int
+    {
+        if ($count < 1) {
+            throw new \InvalidArgumentException('No level-up lines.');
+        }
+        $place = $levelUp->to;
+        if ($count > 1 && ($levelUp->to - $levelUp->from) % $count === 0) {
+            $place--;
+        }
+
+        return (abs($playerId) + $place) % $count;
     }
 
     /**

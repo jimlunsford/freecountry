@@ -1,0 +1,47 @@
+{
+  "id": "drops-el-corredor",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "card": "Placeholder drop card line.",
+  "items": [
+    {
+      "id": "38-super",
+      "name": "Sample gear (38-super)"
+    },
+    {
+      "id": "sawed-off-shotgun",
+      "name": "Sample gear (sawed-off-shotgun)"
+    },
+    {
+      "id": "cuerno-de-chivo",
+      "name": "Sample gear (cuerno-de-chivo)"
+    },
+    {
+      "id": "erre-quince",
+      "name": "Sample gear (erre-quince)"
+    },
+    {
+      "id": "50-caliber",
+      "name": "Sample gear (50-caliber)"
+    },
+    {
+      "id": "corredor-jacket",
+      "name": "Sample gear (corredor-jacket)"
+    },
+    {
+      "id": "corredor-chest-rig",
+      "name": "Sample gear (corredor-chest-rig)"
+    },
+    {
+      "id": "corredor-soft-vest",
+      "name": "Sample gear (corredor-soft-vest)"
+    },
+    {
+      "id": "corredor-plate-carrier",
+      "name": "Sample gear (corredor-plate-carrier)"
+    },
+    {
+      "id": "corredor-heavy-plate-carrier",
+      "name": "Sample gear (corredor-heavy-plate-carrier)"
+    }
+  ]
+}

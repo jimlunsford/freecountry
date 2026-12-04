@@ -1,0 +1,31 @@
+{
+  "id": "dutch-weapons",
+  "note": "Placeholder. The real names and card lines are in the private content repo.",
+  "items": [
+    {
+      "id": "farm-shotgun",
+      "name": "Sample gear (farm-shotgun)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "deer-rifle",
+      "name": "Sample gear (deer-rifle)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "patrol-carbine",
+      "name": "Sample gear (patrol-carbine)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "captured-akm",
+      "name": "Sample gear (captured-akm)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "m4-carbine",
+      "name": "Sample gear (m4-carbine)",
+      "card": "Placeholder card line."
+    }
+  ]
+}

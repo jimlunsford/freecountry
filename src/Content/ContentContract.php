@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FreeCountry\Content;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\LogLine;
 
 /**
  * What the game needs from a content folder, beyond the format: the files and line lists it
- * reads, and events that match the game logic in config/events.php.
+ * reads, events that match the game logic in config/events.php, and gear files that match the
+ * ids in config/gear.php.
  *
  * bin/content-check runs this after the format check. The deploy runs bin/content-check on the
  * private content, so content that lacks something the game reads never goes live.
@@ -24,7 +26,8 @@ final class ContentContract
 
     /**
      * Dialogue files the game reads, with the line lists each must hold. Every enemy in
-     * config/enemies.php also needs a dialogue file, with ENEMY_LINES.
+     * config/enemies.php also needs a dialogue file, with ENEMY_LINES, and backgrounds.json holds
+     * two lists for each background: see BACKGROUNDS.
      */
     public const DIALOGUE = [
         'starikov' => ['loudspeaker'],
@@ -37,8 +40,21 @@ final class ContentContract
         'after-the-fight' => ['win', 'lose', 'out_until_reset', 'fell_back'],
         'aid-station' => [
             'walk_in', 'hurt', 'healed', 'not_enough_supplies', 'full_health', 'out_until_reset', 'after_reset',
+            'patrol_open', 'partial_heal',
+        ],
+        'safehouse' => ['walk_in'],
+        'level-up' => ['banner'],
+        'dutch' => [
+            'walk_in', 'walk_in_mechanic', 'buy', 'sell', 'cant_afford', 'level_locked', 'pack_full', 'new_stock',
         ],
     ];
+
+    /**
+     * The dialogue file with the background cards shown at sign-up. For each background it holds
+     * a list named by the background's id, the card, and one named with _bonus after it, the
+     * bonus in plain words: "mechanic" and "mechanic_bonus".
+     */
+    public const BACKGROUNDS = 'backgrounds';
 
     /**
      * The line lists in each enemy's dialogue file. The speaker is the enemy's shown name, and
@@ -72,6 +88,23 @@ final class ContentContract
         'full_health' => [],
         'out_until_reset' => [],
         'after_reset' => [],
+        'patrol_open' => [],
+        'partial_heal' => ['heal', 'cost'],
+    ];
+
+    /**
+     * What the game fills in Dutch's lines: {cost} is a price, {supplies} is what Dutch pays.
+     * Phase 3, prompt 3 shows them, with the shop.
+     */
+    public const DUTCH_FILLS = [
+        'walk_in' => [],
+        'walk_in_mechanic' => [],
+        'buy' => ['cost'],
+        'sell' => ['supplies'],
+        'cant_afford' => ['cost'],
+        'level_locked' => [],
+        'pack_full' => [],
+        'new_stock' => [],
     ];
 
     /**
@@ -88,6 +121,7 @@ final class ContentContract
                 ...self::missing($content, 'filters', self::FILTERS),
                 ...self::dialogueProblems($content, $catalog),
                 ...self::eventProblems($content, $catalog),
+                ...self::gearProblems($content, $catalog),
                 ...self::placeholderProblems($content, $catalog),
             ];
         } catch (ContentException $exception) {
@@ -103,11 +137,28 @@ final class ContentContract
     public static function dialogue(Catalog $catalog): array
     {
         $files = self::DIALOGUE;
+        $files[self::BACKGROUNDS] = array_keys(self::backgroundFills());
         foreach (array_keys($catalog->enemies()) as $enemy) {
             $files[$enemy] = self::ENEMY_LINES;
         }
 
         return $files;
+    }
+
+    /**
+     * The two lists for each background, the card and the bonus. Neither gets a placeholder.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function backgroundFills(): array
+    {
+        $lists = [];
+        foreach (Background::cases() as $background) {
+            $lists[$background->value] = [];
+            $lists[$background->value . '_bonus'] = [];
+        }
+
+        return $lists;
     }
 
     /**
@@ -135,6 +186,10 @@ final class ContentContract
             LogLine::COMBAT_LOG => $combatLog,
             'after-the-fight' => self::AFTER_THE_FIGHT_FILLS,
             'aid-station' => self::AID_STATION_FILLS,
+            'safehouse' => ['walk_in' => []],
+            'level-up' => ['banner' => []],
+            'dutch' => self::DUTCH_FILLS,
+            self::BACKGROUNDS => self::backgroundFills(),
         ];
         foreach (array_keys($catalog->enemies()) as $id) {
             $files[$id] = $enemy;
@@ -231,8 +286,45 @@ final class ContentContract
     }
 
     /**
+     * One gear file for each key in config/gear.php, holding the same item ids in the same order,
+     * and no gear file the game would never show.
+     *
+     * @return list<string>
+     */
+    private static function gearProblems(ContentLoader $content, Catalog $catalog): array
+    {
+        $logic = $catalog->gear();
+        $present = $content->ids('gear');
+        $problems = [];
+
+        foreach (array_diff(array_keys($logic), $present) as $id) {
+            $problems[] = sprintf('gear/%s.json is missing. config/gear.php has it.', $id);
+        }
+        foreach (array_diff($present, array_keys($logic)) as $id) {
+            $problems[] = sprintf('gear/%s.json: config/gear.php has no "%s", so the game would never show it.', $id, $id);
+        }
+
+        foreach ($logic as $id => $items) {
+            if (!in_array($id, $present, true)) {
+                continue;
+            }
+            $ids = array_column($content->gear($id)['items'], 'id');
+            if ($ids !== $items) {
+                $problems[] = sprintf(
+                    'gear/%s.json: the items must be %s, in that order, as in config/gear.php. They are %s.',
+                    $id,
+                    implode(', ', $items),
+                    implode(', ', $ids),
+                );
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * Placeholders the game doesn't know, and known ones in a list the game doesn't fill them in.
-     * Event text gets none.
+     * Event text and gear get none.
      *
      * @return list<string>
      */
@@ -255,6 +347,13 @@ final class ContentContract
             }
             foreach ($lines as $line) {
                 array_push($problems, ...self::lineProblems('events/' . $id . '.json', $line, []));
+            }
+        }
+        foreach ($content->ids('gear') as $id) {
+            foreach ($content->gear($id)['items'] as $item) {
+                foreach ([$item['name'], $item['card']] as $line) {
+                    array_push($problems, ...self::lineProblems('gear/' . $id . '.json', $line, []));
+                }
             }
         }
 

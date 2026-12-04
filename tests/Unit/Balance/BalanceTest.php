@@ -81,8 +81,40 @@ final class BalanceTest extends TestCase
             }
         }
         self::assertGreaterThan(0, $balance->int('combat.low_health_percent'));
-        self::assertGreaterThan(0, $balance->int('healing.aid_station_supplies_per_health'));
+        self::assertGreaterThan(0, $balance->int('healing.aid_station_full_heal'));
         self::assertSame(240, $balance->int('healing.natural_minutes_to_full'), 'Empty to full in about 4 hours.');
+    }
+
+    public function testLevelsGearBackgroundsAndEnemyGrowthHaveTheirNumbers(): void
+    {
+        $balance = Balance::load(self::FILE);
+
+        self::assertSame(10, $balance->int('player.max_level'));
+        self::assertSame(range(1, 10), array_keys($balance->array('levels.xp')), 'An XP mark for each level from 1 to 10.');
+        foreach (['health', 'attack', 'defense'] as $stat) {
+            self::assertGreaterThan(0, $balance->int('levels.' . $stat), $stat);
+        }
+        self::assertSame(range(1, 5), array_keys($balance->array('gear.tiers')), 'Five tiers.');
+        foreach ([1 => 1, 2 => 3, 3 => 5, 4 => 7, 5 => 9] as $tier => $level) {
+            self::assertSame($level, $balance->int('gear.tiers.' . $tier . '.level'), 'Dutch has a new tier every 2 levels.');
+        }
+        foreach ([
+            'mechanic' => 'trade_percent',
+            'nurse' => 'heal_percent',
+            'hunter' => 'supplies_percent',
+            'cop' => 'spot_percent',
+            'veteran' => 'damage_percent',
+            'farmer' => 'health_percent',
+            'firefighter' => 'damage_taken_percent',
+        ] as $background => $bonus) {
+            self::assertGreaterThan(0, $balance->int('backgrounds.' . $background . '.' . $bonus), $background);
+        }
+        foreach (['scout', 'rifleman', 'specialist', 'heavy'] as $role) {
+            foreach (['health', 'attack', 'defense'] as $stat) {
+                self::assertGreaterThanOrEqual(0, $balance->int('enemy_growth.' . $role . '.' . $stat), $role . ' ' . $stat);
+            }
+        }
+        self::assertSame(60, $balance->int('patrol.risks.quiet.xp_percent'), "Quiet's XP pay splits from its supply pay.");
     }
 
     public function testAskingForTheWrongTypeFailsLoudly(): void

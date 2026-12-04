@@ -22,6 +22,9 @@ declare(strict_types=1);
  * @var array{id: string, speaker: string, lines: array<string, list<string>>} $dialogue
  * @var array{id: string, speaker: string, lines: array<string, list<string>>} $harlan
  * @var \FreeCountry\Game\PlayerState $sampleState
+ * @var \FreeCountry\Game\PlayerState $topState A made-up player at the top level.
+ * @var string $levelUpLine A sample level-up line.
+ * @var \FreeCountry\Game\Growth $levelUpGrowth What level 4 adds.
  * @var string $resetTime
  * @var string $resetZone
  * @var int $secondsLeft
@@ -200,8 +203,14 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
     <div class="stat"><dt class="label">Day</dt><dd class="readout">001</dd></div>
     <div class="stat"><dt class="label">Patrols</dt><dd class="readout">18</dd></div>
   </dl>
-  <p>The town's status strip: health, patrols left, carried supplies and the time to the next 0400. The countdown is right without JavaScript; with it, it ticks.</p>
+  <p>The town's status strip: health, the level with its XP bar, patrols left, carried supplies and the time to the next 0400. The countdown is right without JavaScript; with it, it ticks.</p>
   <?= $view->render('partials/status', ['state' => $sampleState, 'resetTime' => $resetTime, 'resetZone' => $resetZone, 'secondsLeft' => $secondsLeft]) ?>
+  <p>The level bar fills with the XP won toward the next level. At the top level it stays full and says so. XP keeps counting there.</p>
+  <div class="sg-stack">
+    <?= $view->render('partials/level', ['state' => $topState]) ?>
+  </div>
+  <p>The level-up banner, on a win's result screen: the new level, one line from the content and what the level added, each with its sign.</p>
+  <?= $view->render('partials/level-up', ['level' => 4, 'line' => $levelUpLine, 'growth' => $levelUpGrowth]) ?>
 </section>
 
 <section class="sg-section" id="log" aria-labelledby="log-title">
