@@ -1,0 +1,27 @@
+{
+  "id": "generator",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (generator)",
+  "text": [
+    "Placeholder scene for the generator event."
+  ],
+  "choices": [
+    {
+      "id": "knock",
+      "label": "Placeholder choice (knock)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "leave-them",
+      "label": "Placeholder choice (leave-them)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

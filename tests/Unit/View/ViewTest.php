@@ -182,7 +182,7 @@ final class ViewTest extends TestCase
             $assets,
             new Art($assets),
             new Csrf(new ArraySessionStore()),
-            new GameClock('America/New_York'),
+            new GameClock('America/New_York', '0400'),
             $development,
         );
     }

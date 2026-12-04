@@ -1,0 +1,21 @@
+{
+  "id": "picnic-table",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (picnic-table)",
+  "text": [
+    "Placeholder scene for the picnic-table event."
+  ],
+  "choices": [
+    {
+      "id": "take-him",
+      "label": "Placeholder choice (take-him)"
+    },
+    {
+      "id": "back-off",
+      "label": "Placeholder choice (back-off)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

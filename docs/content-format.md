@@ -40,14 +40,17 @@ All four folders must exist, even when empty. Only `.json` files belong in them.
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "name": "Free Country content",
   "note": "Anything writers should know."
 }
 ```
 
-`"format"` is required and must be `1`. It changes only if the format changes, so the game can refuse
+`"format"` is required and must be `2`. It changes only if the format changes, so the game can refuse
 files it does not understand instead of misreading them. `"name"` and `"note"` are optional.
+
+Format 2 (Phase 2, prompt 1) made two changes. An event choice may leave out `"text"` and may add
+`"sometimes"`: see events/ below. A dialogue file may add `"name_in_line"`: see dialogue/.
 
 ## story/
 
@@ -87,7 +90,41 @@ The game reads these story files by id:
 }
 ```
 
-`"lines"` is an object of named lists, never a plain list. Each list needs at least one line.
+`"lines"` is an object of named lists, never a plain list. Each list needs at least one line. When a
+list has more than one line, the game picks one.
+
+`"name_in_line"` is optional: the speaker's name for use inside a line, like `"the recon scout"`. Write
+it in lowercase, except for a part that is always capitalized, like `"the VDV paratrooper"`. Every enemy
+needs one, because the game puts it in place of `{enemy}`.
+
+The game reads these dialogue files:
+
+| File | Line lists | Where they show |
+| --- | --- | --- |
+| `dialogue/starikov.json` | `loudspeaker` | The town. One line a game day, the same for everyone, changing at 0400. The order is shuffled, and no line repeats until all of them have played. |
+| `dialogue/harlan.json` | `standing_orders` | The town. One order a game day, picked the same way. |
+| `dialogue/<enemy>.json`, one for each enemy in config/enemies.php | `card`, `contact`, `attack`, `down`, plus `"name_in_line"` | Fights, from Phase 2, prompt 2. The speaker is the enemy's shown name, accents and all: Halcón. |
+| `dialogue/combat-log.json` | `attack_hit`, `attack_miss`, `aim`, `aimed_shot_hit`, `aimed_shot_miss`, `take_cover`, `cover_hit`, `bandage`, `bandage_empty`, `fall_back`, `fall_back_caught`, `enemy_miss`, `fight_it_out`, `low_health`, `win`, `lose` | The combat log, from prompt 2. |
+| `dialogue/after-the-fight.json` | `win`, `lose`, `out_until_reset`, `fell_back` | The headline on the result screen, from prompt 2. `out_until_reset` shows under every loss. |
+| `dialogue/aid-station.json` | `walk_in`, `hurt`, `healed`, `not_enough_supplies`, `full_health`, `out_until_reset`, `after_reset` | The aid station, from prompt 3. |
+
+`dialogue/sample-contact.json` is only in content-sample/, for the style guide.
+
+### Placeholders
+
+A line can hold a placeholder in braces, like `{dmg}`. The game fills it in when it shows the line:
+
+| Placeholder | Filled with |
+| --- | --- |
+| `{enemy}` | The enemy's `"name_in_line"`, like "the halcón". At the start of a line the game capitalizes it: "The halcón". |
+| `{dmg}` | Damage. |
+| `{heal}` | Health back. |
+| `{cost}` | Supplies used. |
+| `{hp}` | The player's health left. |
+| `{xp}` | XP won. |
+| `{supplies}` | Supplies won. |
+
+Any other name in braces is an error, in dialogue and in events.
 
 ## events/
 
@@ -100,20 +137,39 @@ The game reads these story files by id:
   ],
   "choices": [
     {
-      "id": "choice-one",
+      "id": "wait-it-out",
       "label": "What the button says",
       "text": [
-        "What the player reads after picking this choice."
+        "What the player reads after the usual result."
+      ],
+      "sometimes": [
+        "What the player reads after the less likely result."
       ]
+    },
+    {
+      "id": "move-on",
+      "label": "Move on"
     }
   ]
 }
 ```
 
 - `"choices"` holds one to four choices, because a scene shows at most four buttons.
-- Each choice needs an `"id"` (unique within the event), a `"label"` and `"text"`.
-- What a choice does to the player (damage, supplies, items) is game logic and numbers. It lives in code
-  and the balance file, keyed by the event and choice ids, never in the content file.
+- Each choice needs an `"id"` (unique within the event) and a `"label"`.
+- `"text"` is optional. It holds the lines the player reads after the choice's result, or after its
+  usual result when it can end two ways. Leave it out when the result is only a number, like supplies
+  gained, or a fight. The player then sees the number or the fight with no line first.
+- `"sometimes"` is optional. It holds the lines after the less likely result of a choice that can end
+  two ways. Only a choice that can end two ways may have them. Either result can be just a number, so a
+  choice can have `"sometimes"` without `"text"`.
+- An event with no real choice gets one choice. A straight fight gets `"fight"`, labeled "Fight". Any
+  other event gets `"move-on"`, labeled "Move on".
+- What a choice does to the player (supplies or health gained or lost, a fight, which result is the
+  usual one) is game logic. It lives in config/events.php, keyed by the event and choice ids, with every
+  size and chance in config/balance.php. It never goes in the content file.
+
+The game reads one event file for every event in config/events.php, with the same choice ids. An event
+file that config/events.php doesn't have is an error too, because the game would never show it.
 
 ## filters/
 
@@ -153,6 +209,13 @@ bin/content-check content-sample
 bin/content-check /full/path/to/freecountry-content
 ```
 
-It prints every problem it finds, with the file name, and exits with an error if there are any. CI runs
-it on content-sample/ on every push. The game also checks each file when it first loads it, and shows
-the error page rather than half a story.
+It checks two things and prints every problem it finds, with the file name:
+
+1. The format: every rule on this page.
+2. What the game reads: the story, dialogue and filter files in the tables above, with every line list
+   the game reads and each enemy's `"name_in_line"`; one event file for each event in
+   config/events.php, with the same choices; and only the placeholders above.
+
+It exits with an error if there are any. CI runs it on content-sample/ on every push, and each deploy runs
+it on the private content, so content the game can't read never goes live. The game also checks each file
+when it first loads it, and shows the error page rather than half a story.

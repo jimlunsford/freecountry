@@ -1,0 +1,14 @@
+{
+  "id": "pharmacy",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (pharmacy)",
+  "text": [
+    "Placeholder scene for the pharmacy event."
+  ],
+  "choices": [
+    {
+      "id": "move-on",
+      "label": "Move on"
+    }
+  ]
+}

@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace FreeCountry\Cli;
 
+use FreeCountry\Content\ContentContract;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Catalog;
+use FreeCountry\Game\CatalogException;
 
 /**
- * bin/content-check: check a content folder against the format before it goes live.
+ * bin/content-check: check a content folder before it goes live.
+ *
+ * First the format (docs/content-format.md), then what the game reads: every file and line list
+ * it needs, and events that match the game logic in config/events.php (ContentContract).
  */
 final class ContentCheckCommand
 {
@@ -44,6 +50,13 @@ final class ContentCheckCommand
 
         $this->write($this->out, sprintf("Checking %s\n", $root));
         $problems = $loader->validate();
+        if ($problems === []) {
+            try {
+                $problems = ContentContract::problems($loader, Catalog::load($this->projectRoot . '/config'));
+            } catch (CatalogException $exception) {
+                $problems = explode("\n", $exception->getMessage());
+            }
+        }
 
         if ($problems === []) {
             $files = 1;

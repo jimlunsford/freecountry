@@ -33,4 +33,30 @@
       });
     }
   });
+
+  // The countdown to 0400. The server prints the time left, so it is right without this.
+  // Here it ticks once a second, counted from when the page loaded, so the phone's own clock
+  // being wrong doesn't matter. A moment after it reaches zero, the page reloads to show the
+  // new day.
+  document.querySelectorAll('[data-countdown]').forEach(function (timer) {
+    var total = parseInt(timer.getAttribute('data-countdown'), 10);
+    if (isNaN(total)) {
+      return;
+    }
+
+    var loaded = Date.now();
+    var pad = function (number) {
+      return (number < 10 ? '0' : '') + number;
+    };
+    var tick = function () {
+      var left = total - Math.floor((Date.now() - loaded) / 1000);
+      var shown = Math.max(0, left);
+      timer.textContent = pad(Math.floor(shown / 3600)) + ':' + pad(Math.floor(shown % 3600 / 60)) + ':' + pad(shown % 60);
+      if (left <= -2) {
+        window.clearInterval(interval);
+        window.location.reload();
+      }
+    };
+    var interval = window.setInterval(tick, 1000);
+  });
 })();

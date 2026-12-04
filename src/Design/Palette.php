@@ -40,7 +40,7 @@ final class Palette
         ['color-player', 'color-bg', 'Player and health readouts on the page'],
         ['color-player', 'color-surface', 'Healing in the combat log'],
         ['color-loot', 'color-bg', 'Loot on the page'],
-        ['color-loot', 'color-surface', 'Loot in the combat log'],
+        ['color-loot', 'color-surface', 'Loot in the combat log and supplies in the status strip'],
         ['color-disabled-text', 'color-disabled-bg', 'Disabled button label'],
         ['color-disabled-text', 'color-surface', 'Unavailable tab label in the tab bar'],
     ];

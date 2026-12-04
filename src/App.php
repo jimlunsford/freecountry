@@ -25,6 +25,7 @@ use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Database\Database;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\CurlHttpClient;
 use FreeCountry\Http\HttpClient;
 use FreeCountry\Http\MatchStatus;
@@ -88,6 +89,7 @@ final class App
     private ?Flash $flash = null;
     private ?SignUp $signUp = null;
     private ?Palette $palette = null;
+    private ?PlayerStates $playerStates = null;
 
     /**
      * Tests pass their own session, clock, HTTP client and mailer. The real ones are built
@@ -331,6 +333,14 @@ final class App
             new PwnedPasswords($this->http()),
             $this->logger,
         );
+    }
+
+    /**
+     * Each player's game day: health, patrols, supplies and the 0400 reset.
+     */
+    public function playerStates(): PlayerStates
+    {
+        return $this->playerStates ??= new PlayerStates($this->db(), $this->clock(), $this->balance());
     }
 
     /**

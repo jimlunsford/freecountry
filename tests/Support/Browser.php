@@ -69,6 +69,12 @@ final class Browser
         $app = ($this->makeApp)($this->session);
         $response = $app->handle($request);
         $app->afterResponse();
+        unset($app);
+        // In production PHP ends the request here and the database connection closes. In a
+        // test the app and its routes point at each other, so PHP frees the app, and closes
+        // its connection, only when it collects reference cycles. Collect now, or open
+        // connections pile up past the database server's limit.
+        gc_collect_cycles();
 
         foreach ($response->cookies() as $cookie) {
             if ($cookie->isClear()) {

@@ -34,8 +34,86 @@ final class ContentLoaderTest extends TestCase
         $content = new ContentLoader(self::SAMPLE);
 
         self::assertArrayHasKey('greeting', $content->dialogue('sample-contact')['lines']);
-        self::assertCount(2, $content->event('sample-event')['choices']);
+        self::assertCount(2, $content->event('checkpoint')['choices']);
         self::assertContains('placeholderterm', $content->filter('slurs')['contains']);
+    }
+
+    public function testAnEnemyHasANameForUseInsideALine(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+
+        self::assertSame('the sample enemy (halcon)', $content->dialogue('halcon')['name_in_line']);
+        self::assertNull($content->dialogue('harlan')['name_in_line']);
+    }
+
+    public function testANameForUseInsideALineCannotBeEmpty(): void
+    {
+        $dir = $this->content(['dialogue/blank.json' => '{"id": "blank", "speaker": "S", "name_in_line": " ", "lines": {"a": ["L"]}}']);
+
+        self::assertContains(
+            'dialogue/blank.json: "name_in_line" must be text and not empty.',
+            (new ContentLoader($dir))->validate(),
+        );
+    }
+
+    public function testReadsOneListOfDialogueLines(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+
+        self::assertSame(['Placeholder farewell line.'], $content->dialogueLines('sample-contact', 'farewell'));
+    }
+
+    public function testAMissingListOfDialogueLinesIsAnError(): void
+    {
+        $this->expectException(ContentException::class);
+        $this->expectExceptionMessage('dialogue/sample-contact.json: no "battle_cry" lines.');
+
+        (new ContentLoader(self::SAMPLE))->dialogueLines('sample-contact', 'battle_cry');
+    }
+
+    public function testAChoiceCanEndTwoWaysOrWithNoLine(): void
+    {
+        $dir = $this->content(['events/fork.json' => (string) json_encode([
+            'id' => 'fork',
+            'title' => 'T',
+            'text' => ['P'],
+            'choices' => [
+                ['id' => 'both', 'label' => 'A', 'text' => ['Usually'], 'sometimes' => ['Sometimes']],
+                ['id' => 'numbers-only', 'label' => 'B'],
+                ['id' => 'sometimes-only', 'label' => 'C', 'sometimes' => ['Sometimes']],
+            ],
+        ])]);
+        $content = new ContentLoader($dir);
+
+        self::assertSame([], $content->validate());
+        self::assertSame(
+            [
+                ['id' => 'both', 'label' => 'A', 'text' => ['Usually'], 'sometimes' => ['Sometimes']],
+                ['id' => 'numbers-only', 'label' => 'B', 'text' => [], 'sometimes' => []],
+                ['id' => 'sometimes-only', 'label' => 'C', 'text' => [], 'sometimes' => ['Sometimes']],
+            ],
+            $content->event('fork')['choices'],
+        );
+    }
+
+    public function testAChoiceLineListCannotBeEmpty(): void
+    {
+        $dir = $this->content(['events/empty.json' => (string) json_encode([
+            'id' => 'empty',
+            'title' => 'T',
+            'text' => ['P'],
+            'choices' => [
+                ['id' => 'one', 'label' => 'A', 'text' => []],
+                ['id' => 'two', 'label' => 'B', 'sometimes' => 'not a list'],
+                ['id' => 'three', 'label' => 'C', 'usually' => ['wrong name']],
+            ],
+        ])]);
+
+        $problems = implode("\n", (new ContentLoader($dir))->validate());
+
+        self::assertStringContainsString('events/empty.json choice 1: "text" must be a list of text lines.', $problems);
+        self::assertStringContainsString('events/empty.json choice 2: "sometimes" must be a list of text lines.', $problems);
+        self::assertStringContainsString('events/empty.json choice 3: unknown field "usually".', $problems);
     }
 
     public function testListsTheIdsOfAType(): void
@@ -67,9 +145,9 @@ final class ContentLoaderTest extends TestCase
 
     public function testTheManifestMustNameThisFormat(): void
     {
-        $dir = $this->content(['content.json' => '{"format": 2}']);
+        $dir = $this->content(['content.json' => '{"format": 1}']);
 
-        self::assertStringContainsString('"format" must be 1', implode(' ', (new ContentLoader($dir))->validate()));
+        self::assertStringContainsString('"format" must be 2', implode(' ', (new ContentLoader($dir))->validate()));
     }
 
     public function testReportsEveryKindOfMistake(): void
@@ -131,7 +209,7 @@ final class ContentLoaderTest extends TestCase
     private function content(array $files): string
     {
         $dir = $this->makeTempDirectory();
-        $files += ['content.json' => '{"format": 1}'];
+        $files += ['content.json' => '{"format": 2}'];
         foreach (ContentLoader::TYPES as $type) {
             mkdir($dir . '/' . $type);
         }

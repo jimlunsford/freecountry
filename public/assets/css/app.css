@@ -19,8 +19,8 @@
  *   2. Tokens         8. Tab bar           14. Account pages
  *   3. Base           9. Bars and stats    15. Landing
  *   4. Layout        10. Combat log        16. Utilities
- *   5. Type          11. Notices, badges   17. Motion
- *   6. Buttons       12. Panels
+ *   5. Type          11. Notices, badges   17. Town and dev tools
+ *   6. Buttons       12. Panels            18. Motion
  */
 
 /* 1. Fonts ------------------------------------------------------------------
@@ -1442,9 +1442,57 @@ select.input {
   padding-block: var(--space-6);
 }
 
-/* 17. Motion -----------------------------------------------------------------
- * The feed flickers once as it "boots". Nothing loops. Players who ask for
- * reduced motion get no animation and no transitions.
+/* 17. Town and dev tools ------------------------------------------------------
+ * The status strip sits at the top of the town's story area. The supplies and the countdown
+ * share a row, and stack when the text is large or the screen is narrow.
+ */
+
+.status {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.stats--fit {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+/* Two columns at every width, for a set of stats that would leave a gap in three. */
+.stats--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A stat that needs the whole row, like a date. */
+.stat--wide {
+  grid-column: 1 / -1;
+}
+
+.voice {
+  margin-bottom: var(--space-4);
+}
+
+.voice__speaker {
+  color: var(--color-text);
+}
+
+.voice .story p:last-child {
+  margin-bottom: 0;
+}
+
+.dev-tools {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.dev-tools .field {
+  margin-bottom: var(--space-3);
+}
+
+/* 18. Motion -----------------------------------------------------------------
+ * Last, so the reduced-motion rule below wins. The feed flickers once as it
+ * "boots". Nothing loops. Players who ask for reduced motion get no animation
+ * and no transitions.
  */
 
 @keyframes feed-boot {

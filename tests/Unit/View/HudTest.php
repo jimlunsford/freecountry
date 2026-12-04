@@ -31,6 +31,24 @@ final class HudTest extends TestCase
         self::assertSame($lit, Hud::litSegments($value, $max));
     }
 
+    public function testShowsTimeLeftAsATimer(): void
+    {
+        self::assertSame('17:59:12', Hud::countdown(17 * 3600 + 59 * 60 + 12));
+        self::assertSame('00:00:59', Hud::countdown(59));
+        self::assertSame('24:30:00', Hud::countdown(24 * 3600 + 30 * 60), 'The day the clocks fall back lasts 25 hours.');
+        self::assertSame('00:00:00', Hud::countdown(-5));
+    }
+
+    public function testSaysTimeLeftInWords(): void
+    {
+        self::assertSame('17 hours 59 minutes', Hud::duration(17 * 3600 + 59 * 60 + 12));
+        self::assertSame('1 hour 1 minute', Hud::duration(3600 + 60));
+        self::assertSame('2 hours', Hud::duration(7200));
+        self::assertSame('5 minutes', Hud::duration(300));
+        self::assertSame('less than a minute', Hud::duration(59));
+        self::assertSame('less than a minute', Hud::duration(-1));
+    }
+
     public function testPadsReadouts(): void
     {
         self::assertSame('007', Hud::pad(7));

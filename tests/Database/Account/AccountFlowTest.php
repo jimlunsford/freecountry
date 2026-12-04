@@ -97,9 +97,10 @@ final class AccountFlowTest extends AccountTestCase
 
         $town = $browser->get('/town');
         self::assertSame(200, $town->status);
-        foreach (['Ash', 'Background: Hunter', 'Finds more supplies on patrol.', 'next phase', 'Log out', 'class="tabbar"'] as $expected) {
+        foreach (['Ash, Hunter', 'Health', 'Standing orders', 'Loudspeaker', 'New day at 0400 EST', 'Log out', 'class="tabbar"'] as $expected) {
             self::assertStringContainsString($expected, $town->body);
         }
+        self::assertStringNotContainsString('/dev/tools', $town->body, 'Only admins see the dev tools.');
         self::assertSame(302, $browser->get('/')->status, 'A logged-in player goes straight to town.');
 
         $this->assertRedirect('/login', $browser->post('/logout'));

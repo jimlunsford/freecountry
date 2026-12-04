@@ -1,0 +1,19 @@
+{
+  "id": "after-the-fight",
+  "note": "Placeholder. The real lines are in the private content repo. Headlines for the result screen.",
+  "speaker": "After the fight",
+  "lines": {
+    "win": [
+      "Placeholder win headline."
+    ],
+    "lose": [
+      "Placeholder loss headline."
+    ],
+    "out_until_reset": [
+      "Placeholder line under every loss."
+    ],
+    "fell_back": [
+      "Placeholder fell back headline."
+    ]
+  }
+}

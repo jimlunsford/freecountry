@@ -1,0 +1,27 @@
+{
+  "id": "overhead",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (overhead)",
+  "text": [
+    "Placeholder scene for the overhead event."
+  ],
+  "choices": [
+    {
+      "id": "freeze",
+      "label": "Placeholder choice (freeze)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "run",
+      "label": "Placeholder choice (run)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

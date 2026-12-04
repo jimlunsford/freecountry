@@ -1,0 +1,12 @@
+{
+  "id": "harlan",
+  "note": "Placeholder. The real lines are in the private content repo. The town shows one standing order a game day.",
+  "speaker": "Sample commander",
+  "lines": {
+    "standing_orders": [
+      "Placeholder standing order 1.",
+      "Placeholder standing order 2.",
+      "Placeholder standing order 3."
+    ]
+  }
+}

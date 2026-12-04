@@ -1,0 +1,24 @@
+{
+  "id": "fever",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (fever)",
+  "text": [
+    "Placeholder scene for the fever event."
+  ],
+  "choices": [
+    {
+      "id": "give",
+      "label": "Placeholder choice (give)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    },
+    {
+      "id": "keep-moving",
+      "label": "Placeholder choice (keep-moving)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

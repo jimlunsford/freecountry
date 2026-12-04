@@ -1,0 +1,14 @@
+{
+  "id": "starikov",
+  "note": "Placeholder. The real lines are in the private content repo. The town plays one loudspeaker line a game day.",
+  "speaker": "Sample occupier",
+  "lines": {
+    "loudspeaker": [
+      "Placeholder loudspeaker line 1.",
+      "Placeholder loudspeaker line 2.",
+      "Placeholder loudspeaker line 3.",
+      "Placeholder loudspeaker line 4.",
+      "Placeholder loudspeaker line 5."
+    ]
+  }
+}

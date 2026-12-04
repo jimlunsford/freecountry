@@ -130,7 +130,7 @@ final class AppTest extends TestCase
         $response = $this->app('development', $this->makeTempDirectory())->handle(new Request('GET', '/styleguide'));
 
         self::assertSame(200, $response->status);
-        self::assertStringContainsString('Sample event title', $response->body);
+        self::assertStringContainsString('Sample event (checkpoint)', $response->body);
     }
 
     public function testAPostWithoutATokenIsRefused(): void

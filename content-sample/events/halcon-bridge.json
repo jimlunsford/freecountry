@@ -1,0 +1,24 @@
+{
+  "id": "halcon-bridge",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (halcon-bridge)",
+  "text": [
+    "Placeholder scene for the halcon-bridge event."
+  ],
+  "choices": [
+    {
+      "id": "take-him",
+      "label": "Placeholder choice (take-him)"
+    },
+    {
+      "id": "cross",
+      "label": "Placeholder choice (cross)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    }
+  ]
+}

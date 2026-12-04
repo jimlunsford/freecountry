@@ -31,6 +31,17 @@ abstract class DatabaseTestCase extends TestCase
         $this->dropAllTables();
     }
 
+    protected function tearDown(): void
+    {
+        // A finished test often sits in a reference cycle (a test clock that reads $this->now
+        // points back at the test), so PHP frees it, and closes its database connection, only
+        // when it collects cycles. Collect after every test so connections never pile up past
+        // the database server's limit.
+        gc_collect_cycles();
+
+        parent::tearDown();
+    }
+
     /**
      * The test database settings, or a skip (or failure on CI) when they are missing.
      *

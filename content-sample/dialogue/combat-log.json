@@ -1,0 +1,55 @@
+{
+  "id": "combat-log",
+  "note": "Placeholder. The real lines are in the private content repo.",
+  "speaker": "Combat log",
+  "lines": {
+    "attack_hit": [
+      "Placeholder hit line ({dmg})."
+    ],
+    "attack_miss": [
+      "Placeholder miss line."
+    ],
+    "aim": [
+      "Placeholder aim line."
+    ],
+    "aimed_shot_hit": [
+      "Placeholder aimed hit line ({dmg})."
+    ],
+    "aimed_shot_miss": [
+      "Placeholder aimed miss line ({enemy})."
+    ],
+    "take_cover": [
+      "Placeholder cover line."
+    ],
+    "cover_hit": [
+      "Placeholder hit in cover line ({dmg})."
+    ],
+    "bandage": [
+      "Placeholder bandage line (+{heal}, {cost})."
+    ],
+    "bandage_empty": [
+      "Placeholder empty bandage line."
+    ],
+    "fall_back": [
+      "Placeholder fall back line."
+    ],
+    "fall_back_caught": [
+      "Placeholder caught falling back line ({enemy}, {dmg})."
+    ],
+    "enemy_miss": [
+      "Placeholder enemy miss line ({enemy})."
+    ],
+    "fight_it_out": [
+      "Placeholder fight it out line."
+    ],
+    "low_health": [
+      "Placeholder low health line ({hp})."
+    ],
+    "win": [
+      "Placeholder win line ({enemy})."
+    ],
+    "lose": [
+      "Placeholder loss line."
+    ]
+  }
+}

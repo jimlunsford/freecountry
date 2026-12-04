@@ -1,0 +1,27 @@
+{
+  "id": "poster",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (poster)",
+  "text": [
+    "Placeholder scene for the poster event."
+  ],
+  "choices": [
+    {
+      "id": "tear-it-down",
+      "label": "Placeholder choice (tear-it-down)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "leave-it",
+      "label": "Placeholder choice (leave-it)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

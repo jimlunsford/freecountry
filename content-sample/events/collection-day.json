@@ -1,0 +1,21 @@
+{
+  "id": "collection-day",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (collection-day)",
+  "text": [
+    "Placeholder scene for the collection-day event."
+  ],
+  "choices": [
+    {
+      "id": "step-in",
+      "label": "Placeholder choice (step-in)"
+    },
+    {
+      "id": "stay-out",
+      "label": "Placeholder choice (stay-out)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ]
+}

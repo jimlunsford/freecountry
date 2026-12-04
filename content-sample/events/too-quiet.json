@@ -1,0 +1,14 @@
+{
+  "id": "too-quiet",
+  "note": "Placeholder. The real event is in the private content repo. What each choice does is in config/events.php.",
+  "title": "Sample event (too-quiet)",
+  "text": [
+    "Placeholder scene for the too-quiet event."
+  ],
+  "choices": [
+    {
+      "id": "fight",
+      "label": "Fight"
+    }
+  ]
+}
