@@ -3,13 +3,17 @@
 declare(strict_types=1);
 
 /**
- * The town: the player's day at a glance, Harlan's standing order and Starikov's loudspeaker
- * line for the game day, and the way out to patrol.
+ * The town: the player's day at a glance with Stash all under it, Harlan's standing order and
+ * Starikov's loudspeaker line for the game day, and the ways out: patrol and the aid station.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
  * @var \FreeCountry\Game\PlayerState $state
  * @var \FreeCountry\Game\Patrol\Refusal|null $blocked Why no new patrol can start now, if so.
+ * @var \FreeCountry\Game\Heal $heal What a heal at the aid station would do now.
+ * @var \FreeCountry\Game\Town\TownRefusal|null $aidBlocked Why no heal can happen now, if so.
+ * @var \FreeCountry\Game\Town\TownRefusal|null $stashBlocked Why nothing can be stashed now, if so.
+ * @var array{kind: string, text: string}|null $flash
  * @var array{speaker: string, line: string} $order Harlan's standing order for the game day.
  * @var array{speaker: string, line: string} $broadcast Starikov's loudspeaker line for the game day.
  * @var string $resetTime
@@ -20,12 +24,14 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
-$bodyHtml = $view->render('partials/status', [
+$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
+$bodyHtml .= $view->render('partials/status', [
     'state' => $state,
     'resetTime' => $resetTime,
     'resetZone' => $resetZone,
     'secondsLeft' => $secondsLeft,
 ]);
+$bodyHtml .= $view->render('partials/stash-all', ['state' => $state, 'blocked' => $stashBlocked]);
 
 if ($state->outUntilReset) {
     $bodyHtml .= $view->render('partials/notice', [
@@ -73,7 +79,15 @@ if ($devTools) {
             'primary' => true,
             'note' => $blocked === null ? sprintf('%d left today', $state->patrolsLeft) : $blocked->note(),
         ],
-        ['label' => 'Aid station', 'disabled' => true, 'note' => 'Soon'],
+        [
+            'label' => 'Aid station',
+            'href' => '/aid-station',
+            'note' => match (true) {
+                $aidBlocked !== null => $aidBlocked->note(),
+                $heal->cost === 0 => sprintf('+%d health, no cost', $heal->health),
+                default => sprintf('+%d health for %d supplies', $heal->health, $heal->cost),
+            },
+        ],
         ['label' => 'Scavenger', 'disabled' => true, 'note' => 'Soon'],
         ['label' => 'Log out', 'post' => '/logout'],
     ],

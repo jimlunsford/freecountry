@@ -612,7 +612,8 @@ a target misses. The tests run both with seeds 1 and 2, 1,000 fights an enemy an
 - **Bandage never twice in a row** keeps the careful player from bandaging forever against a heavy that
   hits for more than a bandage heals.
 
-Results, from `bin/simulate` (seed 1, 5,000 fights an enemy, 10,000 days a player):
+Results, from `bin/simulate` (seed 1, 5,000 fights an enemy, 10,000 days a player). Prompt 3 changed the
+day simulator, so its day results replace the ones here. The fight results still stand.
 
 | Enemy | Role | Win rate | Rounds | Health lost | XP a win: Q, P, H | Supplies a win: Q, P, H |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -683,3 +684,207 @@ Patrols to Bandages are averages for one day.
 - **The flow tests play whole requests** with the sample content: the pick screen, a fight, a reload, a
   resent move, a win, a loss and its lock, falling back, an event, and the dev tools' jump with a fight
   open.
+
+## Phase 2, prompt 3: the aid station, healing, the stash and the balance pass
+
+### Decided Dec 4, 2026
+
+- **Quiet is safer per day, not just per fight.** A careful Quiet player ends about 1 day in 10 in the
+  aid station, half the Patrol rate. Get there by softening Quiet's fights. Quiet still pays half, and
+  the loss rule stays the same everywhere.
+- **Spending in town draws on the stash.** The aid station takes carried supplies first, then stashed
+  ones, automatically. The stash has Stash all, stash an amount, and take out an amount, so a player can
+  carry bandage money on patrol and risk it.
+
+The balance pass below met the first one without softening Quiet's fights. It says why.
+
+### Natural healing
+
+- **health_at is the healing clock.** It holds when health last changed. Every read adds the health that
+  has come back since, at healing.natural_minutes_to_full: 240 minutes from empty to full, a point every
+  144 seconds at 100 health. No scheduled job, the same as the 0400 reset.
+- **Reading stores nothing.** The next save stores the health that came back and moves the clock on by
+  the time those whole points took, so the part of a point still on its way is kept.
+- **Any change to health starts the clock again** from that save: a hit, a Bandage, an event, a heal or
+  a dev tool.
+- **None while a fight is open, and none while out until 0400.** The clock starts again at the next
+  save: the fight's last move, or the reset. A fight starts with the health that came back before it,
+  stored when it starts, and an event that turns into a fight stores it too.
+- **0400 is unchanged:** everyone to full, except a player with an open fight, whose health stays.
+- Every screen reads health through PlayerStates, so every screen shows it as it stands now.
+
+### The aid station
+
+- **One button heals to full, or as far as the supplies reach,** at healing.aid_station_supplies_per_health
+  (1 supply a point). It pays from carried supplies first, then from the stash. Before the tap the screen
+  shows the health back, the cost and where the supplies come from. A partial heal says how far the
+  supplies reach, and its button says Heal instead of Heal to full.
+- **No heal while a fight or an event is open, while out until 0400, at full health, or when the
+  supplies carried and stashed buy no health.** The button is off and says why. Out until 0400, the
+  screen shows Reyes's line for it, the reason and the countdown.
+- **One transaction, locked like a patrol:** the player's day, then their patrol. The form carries the
+  supplies the page showed, carried and stashed, and the cost. A form for other supplies is refused and
+  charges nothing, so a double tap heals and charges once. A heal never costs more than the page showed.
+  It can cost less: health may have come back on its own since the page loaded.
+- **A resent form is checked before what it asks.** The second tap of a double tap finds the supplies
+  already spent. It adds no notice, so the station shows the heal the first tap bought.
+- **Reyes's line is the first moment that fits:** just healed, out until 0400, back after a loss, full
+  health, short of supplies, hurt. The healed line and the heal's numbers show once, on the page after
+  the heal. A reload shows the station.
+- **Back after a loss:** the reset marks the game day a player out until 0400 comes back
+  (player_state.returned_on). Their first aid station visit that day spends the mark. Reyes's after_reset
+  line shows then if health is still full from 0400. A player already hurt again hears the line for
+  the heal on offer instead.
+- **The town's Aid station button and the loss screen's open it.** The town's button shows the heal on
+  offer, like "+60 health for 60 supplies", or why there is none.
+- Every heal writes one log line with its numbers, for balance checks. No names, no emails.
+
+### The stash
+
+- **player_state.stashed holds it,** beside supplies, which is what the player carries. Both are
+  INT UNSIGNED, and no move puts more in one place than the column holds.
+- **Stash all, stash an amount, take an amount out.** An amount is a whole number, 1 or more, up to 18
+  digits. Spaces around it are fine; signs, points and anything else are refused with a reason. Never
+  more than the player has, never below 0.
+- **Only in town:** refused while a fight or an event is open. It works while out until 0400, since the
+  safehouse is in town.
+- **A loss takes only carried supplies.** The stash is safe.
+- **The same rules as the aid station:** one transaction, the same locks, and a form that carries the
+  supplies the page showed. A resent form moves nothing. The second tap of a double tap adds no notice,
+  so the page shows what the first tap did.
+- **Stash all is on the town screen too,** under the status strip, as one tap that comes back to the
+  town. docs/design.md now says so. Stash all posts where to come back to, town or safehouse; anything
+  else comes back to the safehouse.
+- **The Safehouse tab is live.** For now it holds only the stash. The radio net and the rest come in
+  Phase 5. Its two lines of text are screen chrome about how the stash works: the content has no scene
+  line for it.
+- **The status strip shows supplies carried and supplies stashed** on every screen that has it.
+- Every move writes one log line.
+
+### The database
+
+- **Migration 0013** adds player_state.stashed (0), health_at (the time of the migration) and returned_on
+  (empty). The previous release's code never names them, so it keeps working after the migration.
+
+### Dev tools
+
+- **Set your stash** sets stashed supplies.
+- **Let time pass** moves the healing clock back 1 to 240 minutes, so natural healing shows without the
+  wait. It says when no health came back and why: health is full, a fight is open, or the player is out
+  until 0400.
+- The dev tools page shows natural healing as On, Paused or Full.
+
+### The balance pass
+
+The day simulator now plays the careful player of the Dec 4 decisions, day after day:
+
+- **Supplies carry over from day to day,** as in the game. The first day starts with the starting
+  supplies, 50, and an empty stash.
+- **Back in town before each patrol,** under half health, they heal at the aid station: to full, or as
+  far as their supplies reach, carried first, then the stash. Then they keep a bandage reserve on hand:
+  2 Bandages' worth, 40 supplies. They stash what they carry above it and take out what they are short,
+  and do the same at the end of the day.
+- In a fight they Bandage under the low-health line, never twice in a row, and never fall back. At an
+  event they take any choice. A lost fight ends the day and takes what they carry.
+- **Two patterns.** One sitting: all 15 patrols with no natural healing, the worst case, which the
+  targets use. Two sittings: patrols 1 to 8, then 9 to 15 after 240 minutes away, when natural healing
+  tops up.
+- **Each player's run rolls its own dice from the seed,** so `bin/simulate --seed=1` gives the numbers
+  the tests check with seed 1.
+
+**No balance number changed.** Every target holds with the numbers prompt 2 set:
+
+- **Quiet met its target without softening.** Prompt 2's simulator started every day with 50 carried
+  supplies and healed only when those covered a full heal, so a Quiet player, on half pay, often pushed
+  on hurt. Quiet lost 18% of days then. Now supplies carry over and the stash keeps them safe from a
+  loss, so a careful Quiet player can always pay the aid station, and loses about 8% of days: 1 in 13,
+  a little under half the Patrol rate. Softened fights would push Quiet further under 1 in 10, so
+  Quiet's fights stay as they are.
+- **Patrol and Hunt barely moved:** 18% and 47% of days lost, against 19% and 47% in prompt 2.
+- Over 80,000 days a player (seeds 11 to 14, 20,000 days each), one sitting: Quiet 7.9%, Patrol 19.2%,
+  hunter 47.9%. Two sittings: Quiet 7.3%, Patrol 17.9%, hunter 45.2%.
+- "Starter" in config/balance.php now marks only the numbers no target checks: Aim, Take cover, Fall
+  back and the starting supplies.
+
+Results, from `bin/simulate` (seed 1, 5,000 fights an enemy, 10,000 days a player). Each enemy's fight
+results are as in prompt 2: no fight number changed.
+
+| Risk | Win rate | Rounds | Health lost | XP a win | Supplies a win |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet | 99.9% | 3.32 | 18.4 | 7.0 | 19.9 |
+| Patrol | 99.8% | 3.70 | 27.0 | 17.4 | 48.0 |
+| Hunt | 99.4% | 4.24 | 40.8 | 47.4 | 119.4 |
+
+One sitting, all 15 patrols with no natural healing. Every number but Days lost is an average for one
+day.
+
+| Player | Picks | Days lost | Patrols | Wins | XP | Aid station heals | Bandages |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | Quiet every time | 7.8% | 14.5 | 11.4 | 80 | 2.8 | 1.1 |
+| Patrol player | Patrol every time | 18.2% | 13.8 | 11.3 | 194 | 3.9 | 2.2 |
+| Hunter | Hunt, with a Patrol every 5th | 47.4% | 11.3 | 9.4 | 385 | 4.3 | 3.6 |
+
+| Player | Earned | Aid station | Bandages | Lost | Carried at day's end | Stash growth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 235 | 175 | 22 | 1 | 37 | 37 |
+| Patrol player | 547 | 252 | 44 | 1 | 33 | 250 |
+| Hunter | 993 | 296 | 72 | 3 | 21 | 623 |
+
+Two sittings, patrols 1 to 8, then 9 to 15 after 240 minutes away:
+
+| Player | Picks | Days lost | Patrols | Wins | XP | Aid station heals | Bandages |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | Quiet every time | 7.2% | 14.5 | 11.5 | 81 | 2.3 | 1.0 |
+| Patrol player | Patrol every time | 17.4% | 13.8 | 11.4 | 196 | 3.4 | 2.0 |
+| Hunter | Hunt, with a Patrol every 5th | 46.3% | 11.4 | 9.5 | 389 | 3.9 | 3.5 |
+
+| Player | Earned | Aid station | Bandages | Lost | Carried at day's end | Stash growth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 236 | 145 | 20 | 1 | 37 | 70 |
+| Patrol player | 550 | 220 | 41 | 1 | 33 | 288 |
+| Hunter | 1,003 | 268 | 70 | 3 | 21 | 663 |
+
+Earned is from wins and events, before anything is spent. Lost is what events and lost fights took.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet | 3 to 5 | 3.32 | Yes |
+| Rounds a fight, Patrol | 3 to 5 | 3.70 | Yes |
+| Rounds a fight, Hunt | 3 to 5 | 4.24 | Yes |
+| Pay against Patrol | Quiet half, Hunt double | Quiet 51%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 7.8% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 18.2% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 47.4% | Yes |
+
+- **The margins:** days lost 7 to 13 percent for Quiet, new, beside Patrol's 15 to 25 and the hunter's
+  40 to 60, all with one sitting. The rest are as in prompt 2. src/Game/Simulation/Targets.php holds
+  them.
+- **The tests play 5,000 days a player now, up from 3,000,** with seeds 1 and 2. Quiet's margin is the
+  narrowest, and more days keep a seed's result close to the true rate.
+- **For Phase 3's prices, the stash grows about 37 supplies a day playing Quiet, 250 on Patrol and 620
+  hunting,** in one sitting, and about 70, 290 and 660 in two. Quiet's grows slowly: it pays half, but
+  its fights still cost nearly as much at the aid station as they earn. A careful player ends each day
+  carrying the 40-supply reserve, or nothing after a loss.
+
+### Screens
+
+- **The aid station** (templates/aid-station.php): the walk-in line, the status strip, Reyes in a voice
+  panel, then the heal on offer or the heal just done, as result stats with a line on where the supplies
+  came from. Actions: Heal to full, Patrol unless out until 0400, and Town.
+- **The safehouse** (templates/safehouse.php): two lines on how the stash works, the status strip, Stash
+  some and Take some out, then Stash all and Town.
+- **The town:** Stash all under the status strip, and the Aid station button opens the station.
+- **Placeholder art:** scene-aid-station, scene-safehouse and portrait-reyes. All three are upgrade
+  candidates in docs/design.md.
+
+### Tests
+
+- **Natural healing:** the rate, the cap at full, nothing stored by a read, the part of a point kept
+  through a save, none in a fight or while out, across 0400, and letting time pass.
+- **The aid station:** the price, carried then stash, a partial heal, every refusal, a double tap, a form
+  for other supplies, a heal that would cost more than shown, Reyes's lines, and the screens.
+- **The stash:** Stash all, an amount, take out, the limits, the column's limit, refusals during an open
+  fight or event, a double tap, a stale form, and the screens.
+- **A loss leaves the stash alone.** The simulator targets, Quiet's included, and supplies that add up
+  from day to day.

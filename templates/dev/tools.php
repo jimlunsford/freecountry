@@ -11,6 +11,8 @@ declare(strict_types=1);
  * @var string $clockDay The game day by the clock.
  * @var int $daysAhead How many days the player's game day runs ahead of the clock.
  * @var int $maxLevel
+ * @var int $minutesToFull Natural healing's minutes from empty to full.
+ * @var bool $fightOpen
  * @var string $resetTime The daily reset, like "0400".
  * @var array{kind: string, text: string}|null $flash
  */
@@ -23,6 +25,12 @@ $patrolNow = match (true) {
     $patrol->status === PatrolStatus::Fight && $patrol->fight !== null => sprintf('Fight open: %s, round %d', $patrol->fight->enemyId, $patrol->fight->round + 1),
     $patrol->status === PatrolStatus::Event => sprintf('Choice waiting: %s', $patrol->eventId ?? ''),
     default => sprintf('Last one: %s', $patrol->status->value),
+};
+
+$healingNow = match (true) {
+    $state->outUntilReset, $fightOpen => 'Paused',
+    $state->health >= $state->maxHealth => 'Full',
+    default => 'On',
 };
 
 $numberTools = [
@@ -39,6 +47,25 @@ $numberTools = [
         'label' => 'Supplies to add',
         'help' => sprintf('Added to what you carry. Now %d.', $state->supplies),
         'button' => 'Add supplies',
+    ],
+    [
+        'tool' => 'stashed',
+        'title' => 'Set your stash',
+        'label' => 'Stashed supplies',
+        'help' => sprintf('0 or more. Now %d. A loss leaves the stash alone.', $state->stashed),
+        'button' => 'Set stash',
+    ],
+    [
+        'tool' => 'time',
+        'title' => 'Let time pass',
+        'label' => 'Minutes',
+        'help' => sprintf(
+            '1 to %d. Moves your healing clock back, so natural healing shows without the wait: empty to full takes %d minutes. No health comes back while health is full, a fight is open or you are out until %s.',
+            $minutesToFull,
+            $minutesToFull,
+            $resetTime,
+        ),
+        'button' => 'Let time pass',
     ],
     [
         'tool' => 'patrols',
@@ -70,10 +97,12 @@ $numberTools = [
           <div class="stat stat--wide"><dt class="label">Game day</dt><dd class="readout"><?= e($state->gameDay) ?></dd></div>
           <div class="stat"><dt class="label">Health</dt><dd class="readout text-player"><?= e($state->health) ?>/<?= e($state->maxHealth) ?></dd></div>
           <div class="stat"><dt class="label">Patrols left</dt><dd class="readout"><?= e($state->patrolsLeft) ?>/<?= e($state->patrolsPerDay) ?></dd></div>
-          <div class="stat"><dt class="label">Supplies</dt><dd class="readout text-loot"><?= e(Hud::pad($state->supplies)) ?></dd></div>
+          <div class="stat"><dt class="label">Supplies carried</dt><dd class="readout text-loot"><?= e(Hud::pad($state->supplies)) ?></dd></div>
+          <div class="stat"><dt class="label">Supplies stashed</dt><dd class="readout text-loot"><?= e(Hud::pad($state->stashed)) ?></dd></div>
           <div class="stat"><dt class="label">Level</dt><dd class="readout"><?= e(Hud::pad($state->level, 2)) ?></dd></div>
           <div class="stat"><dt class="label">XP</dt><dd class="readout"><?= e($state->xp) ?></dd></div>
           <div class="stat"><dt class="label">Out until <?= e($resetTime) ?></dt><dd class="readout"><?= e($state->outUntilReset ? 'Yes' : 'No') ?></dd></div>
+          <div class="stat"><dt class="label">Natural healing</dt><dd class="readout"><?= e($healingNow) ?></dd></div>
           <div class="stat stat--wide"><dt class="label">Patrol</dt><dd class="readout"><?= e($patrolNow) ?></dd></div>
         </dl>
 <?php if ($daysAhead > 0): ?>

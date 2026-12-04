@@ -44,6 +44,8 @@ Each number goes in config/balance.php when the code that uses it is built.
 - Difficulty: a careful player who heals when hurt ends the day in the aid station about 1 day in 5 on
   Patrol, and about every other day if hunting a lot. Most losses come from pushing on with low health.
   A fight simulator in the tests proves the odds (prompt 2).
+- Quiet (decided Dec 4, 2026): a careful player who picks Quiet ends about 1 day in 10 in the aid
+  station, half the Patrol rate. docs/decisions.md has the details.
 - Healing: natural healing takes a player from empty to full in about 4 hours. A full heal at the aid
   station costs about what 2 Patrol wins bring in. Everyone is at full health at 0400.
 - Events: about 1 patrol in 5 is an event instead of a fight, a bit more on Quiet and a bit less on

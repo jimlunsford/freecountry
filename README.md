@@ -9,10 +9,10 @@ level up and work toward freeing the town. The game day resets once, at 0400 Eas
 It follows the tradition of Legend of the Green Dragon: short daily turns, a story told in text, and a
 town you come back to every day.
 
-**Status: in development.** The game itself isn't playable yet. The dev site has the landing page,
-invite-only sign-up, login, password reset and the town: the player's day, the daily lines and the
-countdown to the 0400 reset. The game will live at
-[freecountrygame.com](https://freecountrygame.com). The work in progress runs at
+**Status: in development.** The game isn't open to players yet. The dev site has the landing page,
+invite-only sign-up, login, password reset and the core loop: the town, patrols and fights, the aid
+station, natural healing and the stash. Levels, gear and the story come in later phases. The game will
+live at [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
 [dev.freecountrygame.com](https://dev.freecountrygame.com).
 
 ## How it's built
@@ -97,8 +97,9 @@ style guide run without a database.
 
    Enlist with it at http://127.0.0.1:8000/enlist. The link to confirm your email is in the log.
 
-6. For the dev tools at http://127.0.0.1:8000/dev/tools, which jump your game day to the next 0400 and
-   set health, supplies, patrols and level, make yourself an admin:
+6. For the dev tools at http://127.0.0.1:8000/dev/tools, which jump your game day to the next 0400, set
+   health, supplies, your stash, patrols and level, and let time pass for natural healing, make yourself
+   an admin:
 
    ```bash
    FREECOUNTRY_CONFIG="$HOME/freecountry-local/config.php" bin/admin grant you@example.com

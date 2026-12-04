@@ -122,15 +122,29 @@ All of them are on the style guide page.
   action, in rust.
 - **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
   Map. The current tab has a rust bar on top. A tab whose screen is not built yet is not a link: it
-  shows a "Soon" stamp, and screen readers hear "not yet available". Today Town and Patrol are built.
+  shows a "Soon" stamp, and screen readers hear "not yet available". Today Town, Patrol and Safehouse
+  are built.
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
 - **Stats.** Square readout boxes for level, day and the like. `stats--fit` fits as many to a row as
   the width allows, `stats--two` keeps two to a row, and `stat--wide` gives one box a whole row.
-- **Status strip** (templates/partials/status.php). The top of the town and the patrol screens: health
-  and patrols left as meters, then supplies carried and the countdown to 0400.
+- **Status strip** (templates/partials/status.php). The top of the town, the patrol screens, the aid
+  station and the safehouse: health and patrols left as meters, then supplies carried and supplies
+  stashed side by side, and the countdown to 0400. Health is always health as it stands now, natural
+  healing included.
+- **Stash all** (templates/partials/stash-all.php). One tap on the town screen, right under the status
+  strip, that moves everything carried into the stash and comes back to the town. It says how much:
+  "85 supplies into the stash". With nothing carried, or a fight or an event open, it is off and says
+  why. The safehouse has Stash all too, as its main action.
+- **Stash forms** (templates/partials/stash-form.php). A panel with one number field and one button:
+  the safehouse's Stash some and Take some out. The field brings up the number pad on a phone. The help
+  line says what the player has now.
+- **Result stats** (templates/partials/stats.php). One to three readout boxes in a row, each a label and
+  a value with a sign: the aid station's heal before the tap (Health back +60, Cost in supplies 60) and
+  after it (Health +60, Supplies -60). A plain line under them says where the supplies come from.
 - **Voice panel** (templates/partials/voice.php). A panel with a header strip, the speaker's portrait,
-  their name and one line. The town uses it for Harlan's standing order and Starikov's loudspeaker.
+  their name and one line. The town uses it for Harlan's standing order and Starikov's loudspeaker, and
+  the aid station for Reyes.
 - **Fight** (templates/patrol/fight.php). A scene card for one fight: the enemy's portrait on the feed,
   a card line under a role badge, both health bars with their numbers, the lines of the last round, then
   the moves. The whole log sits under the card once it holds more than the last round.
@@ -175,9 +189,10 @@ shows the time left when the page loaded.
   jpg, svg. Finished art wins over a placeholder SVG left behind.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
-- Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, portrait-placeholder,
-  portrait-harlan, portrait-starikov, the eight enemy- images, missing, the five tab icons, icon-app and
-  poster-landing (the landing page's full-screen poster, 9:16).
+- Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, scene-aid-station,
+  scene-safehouse, portrait-placeholder, portrait-harlan, portrait-starikov, portrait-reyes, the eight
+  enemy- images, missing, the five tab icons, icon-app and poster-landing (the landing page's
+  full-screen poster, 9:16).
 - Enemy art is 16:9, like a scene: it fills the feed at the top of the fight. It is named by enemy id,
   like enemy-halcon.
 
@@ -191,6 +206,8 @@ The placeholders that most need finished art, the most seen first:
 - **scene-event,** shown for every patrol event. One scene serves all 40 events for now. Events can get
   their own scenes later, by name.
 - **scene-patrol,** the patrol screen, and **scene-town,** the town.
+- **portrait-reyes** and **scene-aid-station,** where every loss ends and most days stop at least once.
+- **scene-safehouse,** the stash. Phase 5 adds the radio net to the same room.
 
 ## Screenshots
 
@@ -205,4 +222,8 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
   phone. Both show content-sample/, never the private content.
 - Phase 2, prompt 2: picking a risk (patrol-phone.png), a fight in round 3 (fight-phone.png), a win
   (fight-won-phone.png), a loss (fight-lost-phone.png) and an event (event-phone.png), on a phone, with
+  content-sample/.
+- Phase 2, prompt 3: the aid station before a heal paid partly from the stash (aid-station-phone.png)
+  and just after it (aid-station-healed-phone.png), the safehouse (safehouse-phone.png), and the town
+  with supplies stashed and Stash all (town-phone.png, replacing prompt 1's), on a phone, with
   content-sample/.

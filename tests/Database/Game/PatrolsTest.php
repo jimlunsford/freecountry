@@ -198,6 +198,56 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame(0, $fresh->supplies);
     }
 
+    public function testALossLeavesTheStashAlone(): void
+    {
+        $this->states()->setStashed($this->playerId, 30, $this->now);
+        $this->states()->setHealth($this->playerId, 8, $this->now);
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        $this->dice->then(94, 1, 100);
+        $lost = $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+
+        self::assertSame(PatrolStatus::Lost, $lost->status);
+        self::assertSame(-50, $lost->changes->supplies, 'Only what was carried.');
+        self::assertSame(0, $this->state()->supplies);
+        self::assertSame(30, $this->state()->stashed);
+
+        $this->now = new \DateTimeImmutable('2026-12-04 09:00:00', new \DateTimeZone('UTC')); // 0400 EST
+        self::assertSame(30, $this->state()->stashed);
+    }
+
+    public function testAFightStartsWithTheHealthThatCameBackOnItsOwnAndHealsNoMoreWhileOpen(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+        $this->advance(60 * 60);
+
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+        self::assertSame(65, $this->state()->health);
+
+        $this->advance(60 * 60);
+        self::assertSame(65, $this->state()->health, 'None comes back while the fight is open.');
+
+        // Hit 13, then the rifleman hits for 10.
+        $this->dice->then(1, 125, 1, 100);
+        $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+        self::assertSame(55, $this->state()->health);
+    }
+
+    public function testAnEventThatTurnsIntoAFightStartsItWithTheHealthThatCameBack(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+        $this->startEvent(Risk::Patrol, 'halcon-bridge');
+        $this->advance(60 * 60);
+        $this->dice->then(self::SEED);
+
+        $fight = $this->patrols()->choose($this->playerId, 1, 'take-him', $this->now);
+
+        self::assertSame(PatrolStatus::Fight, $fight->status);
+        self::assertSame(65, $this->state()->health, 'Stored when the fight starts.');
+        $this->advance(60 * 60);
+        self::assertSame(65, $this->state()->health);
+    }
+
     public function testFallingBackPaysNothingAndThePatrolStillCounts(): void
     {
         $this->startFight(Risk::Patrol, 'motor-rifleman');

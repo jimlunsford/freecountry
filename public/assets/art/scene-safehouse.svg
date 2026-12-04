@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a boarded-up basement with a cot, a radio set and crates stacked against the wall</title>
+  <defs>
+    <linearGradient id="window" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a2c1b"/>
+      <stop offset="1" stop-color="#1f2519"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="#0e110c"/>
+  <rect width="640" height="244" fill="#141a10"/>
+  <path d="M0 60 H640 M0 120 H640 M0 180 H640" stroke="#1a2016" stroke-width="3"/>
+  <path d="M80 0 V244 M200 60 V120 M320 0 V60 M440 120 V180 M560 60 V244" stroke="#1a2016" stroke-width="3"/>
+  <rect x="268" y="22" width="104" height="44" fill="url(#window)"/>
+  <g fill="#3a4331">
+    <rect x="258" y="30" width="124" height="8" transform="rotate(-6 320 34)"/>
+    <rect x="258" y="50" width="124" height="8" transform="rotate(5 320 54)"/>
+  </g>
+  <rect y="244" width="640" height="116" fill="#0b0e09"/>
+  <path d="M0 244 H640" stroke="#3a4331" stroke-width="2"/>
+  <g fill="#3a4331" stroke="#5d6a4c" stroke-width="2">
+    <rect x="430" y="178" width="76" height="66"/>
+    <rect x="512" y="192" width="68" height="52"/>
+    <rect x="452" y="124" width="72" height="54"/>
+  </g>
+  <path d="M430 210 H506 M512 218 H580 M452 150 H524" stroke="#5d6a4c" stroke-width="2"/>
+  <rect x="60" y="226" width="220" height="16" fill="#3a4331"/>
+  <rect x="66" y="242" width="8" height="40" fill="#3a4331"/>
+  <rect x="266" y="242" width="8" height="40" fill="#3a4331"/>
+  <rect x="66" y="214" width="60" height="14" fill="#5d6a4c"/>
+  <rect x="310" y="196" width="92" height="48" fill="#1f2519" stroke="#5d6a4c" stroke-width="2"/>
+  <circle cx="334" cy="220" r="10" fill="none" stroke="#a4a694" stroke-width="2"/>
+  <rect x="356" y="210" width="34" height="6" fill="#3a4331"/>
+  <rect x="356" y="224" width="34" height="6" fill="#3a4331"/>
+  <circle cx="392" cy="204" r="3" fill="#9fbb63"/>
+  <path d="M396 196 L420 150" stroke="#5d6a4c" stroke-width="3"/>
+</svg>

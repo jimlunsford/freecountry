@@ -11,10 +11,14 @@ use FreeCountry\Game\Patrol\Risk;
  * The Phase 2 targets in docs/decisions.md, and the margins the tests hold them to.
  *
  * These are design goals, not game numbers: the game never reads them. bin/simulate checks each
- * run against them, and the tests check fixed-seed runs.
+ * run against them, and the tests check fixed-seed runs. The days-lost targets use one sitting with
+ * no natural healing, the worst case.
  */
 final class Targets
 {
+    /** Playing Quiet, about 1 day in 10 ends in a loss. Held between these, as fractions. */
+    public const QUIET_DAYS_LOST = [0.07, 0.13];
+
     /** On Patrol, about 1 day in 5 ends in a loss. Held between these, as fractions. */
     public const PATROL_DAYS_LOST = [0.15, 0.25];
 
@@ -94,18 +98,19 @@ final class Targets
     }
 
     /**
-     * The days-lost target for a play style, or null for one without a target.
+     * The days-lost target for a play style, or null for two sittings: the targets use one.
      */
     public static function daysLost(DayResults $days): ?TargetCheck
     {
-        [$range, $goal] = match ($days->style) {
-            PlayStyle::Patrol => [self::PATROL_DAYS_LOST, 'About 1 in 5'],
-            PlayStyle::Hunter => [self::HUNTER_DAYS_LOST, 'About 1 in 2'],
-            PlayStyle::Quiet => [null, ''],
-        };
-        if ($range === null) {
+        if ($days->sittings !== Sittings::One) {
             return null;
         }
+
+        [$range, $goal] = match ($days->style) {
+            PlayStyle::Quiet => [self::QUIET_DAYS_LOST, 'About 1 in 10'],
+            PlayStyle::Patrol => [self::PATROL_DAYS_LOST, 'About 1 in 5'],
+            PlayStyle::Hunter => [self::HUNTER_DAYS_LOST, 'About 1 in 2'],
+        };
 
         return new TargetCheck(
             'Days lost, ' . $days->style->label(),

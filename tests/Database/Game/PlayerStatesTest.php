@@ -60,14 +60,16 @@ final class PlayerStatesTest extends AccountTestCase
         self::assertSame(3, $state->level, 'The level stays.');
     }
 
-    public function testCarriedSuppliesStayCarriedThroughTheReset(): void
+    public function testSuppliesStayCarriedAndStashedThroughTheReset(): void
     {
         $this->spendTheDay();
+        $this->states()->setStashed($this->playerId, 30, $this->now);
         $carried = $this->current()->supplies;
 
         $this->at('2026-12-04 09:00:00');
 
         self::assertSame($carried, $this->current()->supplies);
+        self::assertSame(30, $this->current()->stashed);
     }
 
     public function testASecondVisitTheSameDayChangesNothing(): void
@@ -222,6 +224,9 @@ final class PlayerStatesTest extends AccountTestCase
         self::assertSame(0, $states->setHealth($this->playerId, 0, $this->now)->health);
         self::assertSame(100, $states->setHealth($this->playerId, 100, $this->now)->health);
         self::assertSame(75, $states->addSupplies($this->playerId, 25, $this->now)->supplies);
+        self::assertSame(30, $states->setStashed($this->playerId, 30, $this->now)->stashed);
+        self::assertSame(0, $states->setStashed($this->playerId, 0, $this->now)->stashed);
+        self::assertSame(75, $this->current()->supplies, 'Setting the stash leaves carried supplies alone.');
         self::assertSame(0, $states->setPatrolsLeft($this->playerId, 0, $this->now)->patrolsLeft);
         self::assertSame(10, $states->setLevel($this->playerId, 10, $this->now)->level);
         self::assertTrue($states->setOutUntilReset($this->playerId, true, $this->now)->outUntilReset);
@@ -240,6 +245,9 @@ final class PlayerStatesTest extends AccountTestCase
         yield 'patrols above the day' => ['setPatrolsLeft', 16, 'Patrols left must be 0 to 15.'];
         yield 'level 0' => ['setLevel', 0, 'Level must be 1 to 10.'];
         yield 'level above the cap' => ['setLevel', 11, 'Level must be 1 to 10.'];
+        yield 'a stash below 0' => ['setStashed', -1, 'Stashed supplies must be 0 to 4294967295.'];
+        yield 'no time' => ['letTimePass', 0, 'Minutes must be 1 to 240.'];
+        yield 'more time than empty to full' => ['letTimePass', 241, 'Minutes must be 1 to 240.'];
     }
 
     #[DataProvider('outOfRange')]
@@ -252,6 +260,8 @@ final class PlayerStatesTest extends AccountTestCase
             'setHealth' => $this->states()->setHealth($this->playerId, $value, $this->now),
             'addSupplies' => $this->states()->addSupplies($this->playerId, $value, $this->now),
             'setPatrolsLeft' => $this->states()->setPatrolsLeft($this->playerId, $value, $this->now),
+            'setStashed' => $this->states()->setStashed($this->playerId, $value, $this->now),
+            'letTimePass' => $this->states()->letTimePass($this->playerId, $value, $this->now),
             default => $this->states()->setLevel($this->playerId, $value, $this->now),
         };
     }
@@ -268,6 +278,163 @@ final class PlayerStatesTest extends AccountTestCase
         self::assertSame(12, $state->patrolsLeft);
         self::assertSame(12, $state->patrolsPerDay);
         self::assertSame(5, $state->level);
+    }
+
+    public function testHealthComesBackOnItsOwnAtTheBalanceFilesRate(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+
+        $this->advance(60 * 60);
+        self::assertSame(65, $this->current()->health, 'A quarter of full health an hour: empty to full in 240 minutes.');
+        $this->advance(60 * 60);
+        self::assertSame(90, $this->current()->health);
+        $this->advance(60 * 60);
+        self::assertSame(100, $this->current()->health, 'Never more than full.');
+        self::assertSame(40, $this->storedHealth(), 'Reading stores nothing.');
+    }
+
+    public function testASaveStoresTheHealthThatCameBackAndKeepsThePartOfAPointOnItsWay(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+
+        $this->advance(200);
+        self::assertSame(41, $this->current()->health, 'A point every 144 seconds.');
+        $this->saveWithoutChangingHealth();
+        self::assertSame(41, $this->storedHealth());
+
+        $this->advance(88);
+        self::assertSame(42, $this->current()->health, 'The 56 seconds toward the next point still count after the save.');
+    }
+
+    public function testAChangeToHealthStartsTheHealingClockAgain(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+        $this->advance(60 * 60);
+        $this->changeHealth(-10);
+
+        self::assertSame(55, $this->current()->health, '65 came back, less 10.');
+        $this->advance(60 * 60);
+        self::assertSame(80, $this->current()->health);
+    }
+
+    public function testNoHealthComesBackWhileAFightIsOpen(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+        $this->patrolIs('fight');
+
+        $this->advance(2 * 60 * 60);
+        self::assertSame(40, $this->current()->health);
+
+        // The fight's last move saves the day, which starts the clock again.
+        $this->saveWithoutChangingHealth();
+        $this->patrolIs('won');
+        self::assertSame(40, $this->current()->health, 'The time in the fight never counts.');
+        $this->advance(60 * 60);
+        self::assertSame(65, $this->current()->health);
+    }
+
+    public function testNoHealthComesBackWhileOutUntil0400AndTheResetBringsFull(): void
+    {
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+        $this->advance(60 * 60);
+        $this->states()->setOutUntilReset($this->playerId, true, $this->now);
+        self::assertSame(65, $this->current()->health, 'What came back before the lock is kept.');
+
+        $this->at('2026-12-04 08:59:00'); // 0359 EST
+        self::assertSame(65, $this->current()->health);
+
+        $this->at('2026-12-04 09:00:00'); // 0400 EST
+        self::assertSame(100, $this->current()->health);
+    }
+
+    public function testHealthComesBackUpTo0400AndTheResetBringsFull(): void
+    {
+        $this->at('2026-12-04 08:00:00'); // 0300 EST, still the game day of Dec 3
+        $this->states()->setHealth($this->playerId, 10, $this->now);
+
+        $this->at('2026-12-04 08:59:00'); // 0359 EST, 59 minutes later
+        self::assertSame(34, $this->current()->health);
+
+        $this->at('2026-12-04 09:00:00'); // 0400 EST
+        self::assertSame('2026-12-04', $this->current()->gameDay);
+        self::assertSame(100, $this->current()->health);
+
+        $this->states()->setHealth($this->playerId, 40, $this->now);
+        $this->advance(60 * 60);
+        self::assertSame(65, $this->current()->health, 'The new day heals at the same rate.');
+    }
+
+    public function testAFightOpenAcross0400GetsNoHealthBack(): void
+    {
+        $this->states()->setHealth($this->playerId, 30, $this->now);
+        $this->patrolIs('fight');
+
+        $this->at('2026-12-04 09:00:00'); // 0400 EST
+        self::assertSame(30, $this->current()->health);
+        $this->advance(60 * 60);
+        self::assertSame(30, $this->current()->health);
+    }
+
+    public function testLettingTimePassShowsNaturalHealingWithoutTheWait(): void
+    {
+        $states = $this->states();
+        $states->setHealth($this->playerId, 40, $this->now);
+
+        self::assertSame(65, $states->letTimePass($this->playerId, 60, $this->now)->health);
+        self::assertSame(100, $states->letTimePass($this->playerId, 240, $this->now)->health);
+        self::assertSame(100, $states->letTimePass($this->playerId, 1, $this->now)->health, 'Full stays full.');
+    }
+
+    public function testLettingTimePassHealsNothingWhileOutOrInAFight(): void
+    {
+        $states = $this->states();
+        $states->setHealth($this->playerId, 40, $this->now);
+
+        $states->setOutUntilReset($this->playerId, true, $this->now);
+        self::assertSame(40, $states->letTimePass($this->playerId, 120, $this->now)->health);
+        $states->setOutUntilReset($this->playerId, false, $this->now);
+        self::assertSame(40, $this->current()->health, 'Lifting the lock starts the clock again.');
+
+        $this->patrolIs('fight');
+        self::assertSame(40, $states->letTimePass($this->playerId, 120, $this->now)->health);
+    }
+
+    public function testAPlayerBackFromALossIsGreetedOnceOnTheirFirstDayBack(): void
+    {
+        $states = $this->states();
+        $states->setOutUntilReset($this->playerId, true, $this->now);
+        self::assertFalse($states->takeReturn($this->playerId, '2026-12-03'), 'Not back yet.');
+
+        $this->at('2026-12-04 09:00:00'); // 0400 EST
+        $day = $this->current()->gameDay;
+        self::assertTrue($states->takeReturn($this->playerId, $day));
+        self::assertFalse($states->takeReturn($this->playerId, $day), 'Once.');
+
+        $this->at('2026-12-05 09:00:00');
+        self::assertFalse($states->takeReturn($this->playerId, $this->current()->gameDay), 'Only the day after a loss.');
+    }
+
+    public function testTheGreetingIsOnlyForTheFirstDayBack(): void
+    {
+        $states = $this->states();
+        $states->setOutUntilReset($this->playerId, true, $this->now);
+
+        $this->at('2026-12-04 09:00:00');
+        $this->current();
+        $this->at('2026-12-05 09:00:00');
+
+        self::assertFalse($states->takeReturn($this->playerId, $this->current()->gameDay));
+    }
+
+    public function testAJumpBringsAPlayerBackFromALossToo(): void
+    {
+        $states = $this->states();
+        $states->setOutUntilReset($this->playerId, true, $this->now);
+
+        $state = $states->jumpToNextDay($this->playerId, $this->now);
+
+        self::assertFalse($state->outUntilReset);
+        self::assertTrue($states->takeReturn($this->playerId, $state->gameDay));
     }
 
     public function testEachPlayerHasTheirOwnDay(): void
@@ -304,6 +471,39 @@ final class PlayerStatesTest extends AccountTestCase
             . ' ON DUPLICATE KEY UPDATE status = VALUES(status)',
             [$this->playerId, 'patrol', $status, Time::db($this->now), Time::db($this->now)],
         );
+    }
+
+    /**
+     * Save the day with only the XP changed, as a patrol's move does: health that came back on its
+     * own is stored.
+     */
+    private function saveWithoutChangingHealth(): void
+    {
+        $states = $this->states();
+        $this->db->transaction(function () use ($states): void {
+            $state = $states->lock($this->playerId, $this->now);
+            $states->save($state->with(xp: $state->xp + 5), $this->now);
+        });
+    }
+
+    private function changeHealth(int $by): void
+    {
+        $states = $this->states();
+        $this->db->transaction(function () use ($states, $by): void {
+            $state = $states->lock($this->playerId, $this->now);
+            $states->save($state->with(health: $state->health + $by), $this->now);
+        });
+    }
+
+    /**
+     * Health as stored, before natural healing is added.
+     */
+    private function storedHealth(): int
+    {
+        $health = $this->db->fetchValue('SELECT health FROM player_state WHERE player_id = ?', [$this->playerId]);
+        self::assertIsInt($health);
+
+        return $health;
     }
 
     /**

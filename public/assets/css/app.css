@@ -19,7 +19,7 @@
  *   2. Tokens         8. Tab bar           14. Account pages
  *   3. Base           9. Bars and stats    15. Landing
  *   4. Layout        10. Combat log        16. Utilities
- *   5. Type          11. Notices, badges   17. Town and dev tools
+ *   5. Type          11. Notices, badges   17. Town and its places
  *   6. Buttons       12. Panels            18. Patrol and fights
  *                                          19. Motion
  */
@@ -1443,9 +1443,10 @@ select.input {
   padding-block: var(--space-6);
 }
 
-/* 17. Town and dev tools ------------------------------------------------------
- * The status strip sits at the top of the town's story area. The supplies and the countdown
- * share a row, and stack when the text is large or the screen is narrow.
+/* 17. Town and its places -----------------------------------------------------
+ * The town, the aid station, the safehouse and the dev tools.
+ * The status strip sits at the top of the story area: supplies carried and stashed share a
+ * row, and the countdown takes the row under them. On the town, Stash all sits right under it.
  */
 
 .status {
@@ -1478,6 +1479,34 @@ select.input {
 
 .voice .story p:last-child {
   margin-bottom: 0;
+}
+
+.stash-all {
+  margin-bottom: var(--space-4);
+}
+
+/* The aid station's heal: what it restores and costs, or what it just did. */
+.aid {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.aid > .label,
+.aid > p,
+.aid > .stats {
+  margin: 0;
+}
+
+/* The safehouse's two forms: stash some, take some out. */
+.stash {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.stash .field {
+  margin-bottom: var(--space-3);
 }
 
 .dev-tools {

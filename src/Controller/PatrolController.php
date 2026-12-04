@@ -273,9 +273,8 @@ final class PatrolController
      */
     private function refused(Player $player, Refusal $refusal, \DateTimeImmutable $now): Response
     {
-        $nextReset = $this->clock->nextReset($now);
         $stale = in_array($refusal, [Refusal::PatrolStale, Refusal::ChoiceStale, Refusal::MoveStale], true);
-        $this->flash->set($stale ? Flash::INFO : Flash::ALERT, $refusal->message($this->clock->dailyReset() . ' ' . $this->clock->zoneLabel($nextReset)));
+        $this->flash->set($stale ? Flash::INFO : Flash::ALERT, $refusal->message(ClockData::reset($this->clock, $now)));
 
         $latest = $this->patrols->latest($player->id);
         $where = match (true) {
@@ -295,15 +294,7 @@ final class PatrolController
      */
     private function clockData(\DateTimeImmutable $now): array
     {
-        $nextReset = $this->clock->nextReset($now);
-
-        return [
-            'resetTime' => $this->clock->dailyReset(),
-            'resetZone' => $this->clock->zoneLabel($nextReset),
-            'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
-            'feedTime' => $this->clock->time($now),
-            'feedZone' => $this->clock->zoneLabel($now),
-        ];
+        return ClockData::for($this->clock, $now);
     }
 
     /**

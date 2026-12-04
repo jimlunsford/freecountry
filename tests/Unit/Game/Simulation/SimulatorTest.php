@@ -12,6 +12,7 @@ use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Simulation\DaySimulator;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
+use FreeCountry\Game\Simulation\Sittings;
 use FreeCountry\Game\Simulation\Targets;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +28,7 @@ final class SimulatorTest extends TestCase
 
     private const FIGHTS = 1000;
 
-    private const DAYS = 3000;
+    private const DAYS = 5000;
 
     /**
      * @return array<string, array{int}>
@@ -66,6 +67,15 @@ final class SimulatorTest extends TestCase
         $fullHeal = HealingRules::fromBalance(self::balance())->aidStationPrice(self::balance()->int('player.max_health'));
 
         $check = Targets::fullHeal($fullHeal, $patrol);
+        self::assertTrue($check->holds, $check->result);
+    }
+
+    #[DataProvider('seeds')]
+    public function testPlayingQuietAboutOneDayInTenEndsInALoss(int $seed): void
+    {
+        $check = Targets::daysLost(self::days($seed)->run(PlayStyle::Quiet, self::DAYS));
+
+        self::assertNotNull($check);
         self::assertTrue($check->holds, $check->result);
     }
 
@@ -126,9 +136,68 @@ final class SimulatorTest extends TestCase
         self::assertSame(Risk::Quiet, PlayStyle::Quiet->risk(3));
     }
 
-    public function testTheQuietPlayerHasNoTarget(): void
+    public function testTheTargetsUseOneSitting(): void
     {
-        self::assertNull(Targets::daysLost(self::days(1)->run(PlayStyle::Quiet, 10)));
+        foreach (PlayStyle::cases() as $style) {
+            self::assertNotNull(Targets::daysLost(self::days(1)->run($style, 10)), $style->label());
+            self::assertNull(Targets::daysLost(self::days(1)->run($style, 10, Sittings::Two)), $style->label());
+        }
+    }
+
+    public function testTwoSittingsStartTheSecondHalfwayThrough(): void
+    {
+        self::assertNull(Sittings::One->secondStartsAt(15));
+        self::assertSame(9, Sittings::Two->secondStartsAt(15), 'Patrols 1 to 8, then 9 to 15.');
+        self::assertSame(7, Sittings::Two->secondStartsAt(12), 'Patrols 1 to 6, then 7 to 12.');
+    }
+
+    public function testNaturalHealingBetweenTwoSittingsSavesSuppliesAtTheAidStation(): void
+    {
+        $one = self::days(1)->run(PlayStyle::Patrol, 1000);
+        $two = self::days(1)->run(PlayStyle::Patrol, 1000, Sittings::Two);
+
+        self::assertLessThan($one->healCost, $two->healCost);
+        self::assertGreaterThan($one->stashGrowth, $two->stashGrowth);
+        self::assertSame(Sittings::Two, $two->sittings);
+    }
+
+    /**
+     * No supply appears or vanishes: what a player has at the end of any day is the starting
+     * supplies, plus everything earned, less everything spent and lost. Days carry over, so this
+     * checks every day of a run, not only the first.
+     */
+    public function testSuppliesAddUpFromDayToDay(): void
+    {
+        $starting = self::balance()->int('economy.starting_supplies');
+        foreach (Sittings::cases() as $sittings) {
+            foreach (PlayStyle::cases() as $style) {
+                $carriedBefore = 0;
+                for ($days = 1; $days <= 12; $days++) {
+                    $run = self::days(3)->run($style, $days, $sittings);
+                    $carried = $run->carriedAtEnd - $carriedBefore;
+                    $carriedBefore = $run->carriedAtEnd;
+
+                    self::assertSame(
+                        $starting + $run->suppliesEarned - $run->healCost - $run->bandageCost - $run->suppliesLost,
+                        $carried + $run->stashGrowth,
+                        sprintf('%s, %s, after day %d.', $style->label(), $sittings->label(), $days),
+                    );
+                    self::assertGreaterThanOrEqual(0, $carried);
+                    self::assertGreaterThanOrEqual(0, $run->stashGrowth, 'The stash started empty and never goes below 0.');
+                }
+            }
+        }
+    }
+
+    public function testACarefulPlayerEndsEachDayCarryingTheBandageReserveAndALossTakesIt(): void
+    {
+        $simulator = self::days(1);
+        $days = $simulator->run(PlayStyle::Patrol, 500);
+
+        self::assertSame(DaySimulator::BANDAGE_RESERVE * self::balance()->int('combat.bandage_cost'), $simulator->reserve());
+        self::assertSame($simulator->reserve() * ($days->days - $days->daysLost), $days->carriedAtEnd, 'The reserve on a day won, nothing on a day lost.');
+        self::assertGreaterThan(0, $days->stashGrowth);
+        self::assertGreaterThan(0, $days->suppliesLost);
     }
 
     private static function fights(int $seed): FightSimulator

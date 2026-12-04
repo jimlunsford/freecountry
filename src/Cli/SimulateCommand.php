@@ -15,6 +15,7 @@ use FreeCountry\Game\Simulation\EnemyFights;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
 use FreeCountry\Game\Simulation\RiskFights;
+use FreeCountry\Game\Simulation\Sittings;
 use FreeCountry\Game\Simulation\TargetCheck;
 use FreeCountry\Game\Simulation\Targets;
 
@@ -42,10 +43,10 @@ final class SimulateCommand
         config/balance.php. Prints the results as Markdown tables, then the targets.
 
           fights      Only the fight simulator: each enemy, from full health.
-          days        Only the day simulator: a careful player's whole day.
+          days        Only the day simulator: a careful player's days, in one sitting and in two.
           --seed=N    The seed for every die. The same seed gives the same results. Default 1.
           --fights=N  Fights per enemy. Default 5000.
-          --days=N    Days per player. Default 10000.
+          --days=N    Days per player, in each sitting pattern. Default 10000.
 
         Exits 1 when a target misses.
 
@@ -176,41 +177,91 @@ final class SimulateCommand
     }
 
     /**
+     * Every player in both sitting patterns. Each run rolls its own dice from the seed, so a
+     * player's results are the same whatever else runs, and the same as the tests'.
+     *
      * @return list<TargetCheck>
      */
     private function days(Balance $balance, Catalog $catalog, int $seed, int $days): array
     {
-        $simulator = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed));
-        $results = array_map(static fn (PlayStyle $style): DayResults => $simulator->run($style, $days), PlayStyle::cases());
-
-        $rows = array_map(static fn (DayResults $result): array => [
-            $result->style->label(),
-            $result->style->picks(),
-            Targets::percent($result->lossRate()),
-            Targets::number($result->perDay($result->patrols), 1),
-            Targets::number($result->perDay($result->wins), 1),
-            Targets::number($result->perDay($result->xp), 0),
-            Targets::number($result->perDay($result->suppliesEarned), 0),
-            Targets::number($result->perDay($result->heals), 1),
-            Targets::number($result->perDay($result->bandages), 1),
-        ], $results);
+        $healing = HealingRules::fromBalance($balance);
+        $perDay = $balance->int('patrol.per_day');
+        $maxHealth = $balance->int('player.max_health');
+        $reserve = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))->reserve();
 
         $this->write($this->out, sprintf(
-            "\n## Days\n\n%s days per player. A careful player plays %d patrols in one sitting with no natural healing, starting at full health with %d supplies.\n"
-            . "Under half health they heal to full at the aid station when their supplies cover it, at %s. In a fight they Bandage when under the low-health line, never twice in a row, and never fall back.\n"
-            . "The day ends at a lost fight. Patrols to Bandages are averages for one day.\n\n",
+            "\n## Days\n\n%s days per player, one after another. A careful player plays %d patrols a day and starts each day at full health.\n"
+            . "Supplies carry over from day to day: the first day starts with %d carried and an empty stash.\n"
+            . "Back in town before each patrol, under half health, they heal at the aid station at %s: to full, or as far as their supplies reach,\n"
+            . "paying from what they carry first, then the stash. Then they carry %d supplies, enough for %d Bandages, and stash the rest,\n"
+            . "or take out what they are short. They do that at the end of the day too.\n"
+            . "In a fight they Bandage when under the low-health line, never twice in a row, and never fall back.\n"
+            . "The day ends at a lost fight, which takes what they carry. The stash is safe.\n"
+            . "Every number but Days lost is an average for one day.\n",
             Targets::number($days, 0),
-            $balance->int('patrol.per_day'),
+            $perDay,
             $balance->int('economy.starting_supplies'),
-            self::price(HealingRules::fromBalance($balance)->aidStationSuppliesPerHealth),
-        ));
-        $this->write($this->out, self::table(
-            ['Player', 'Picks', 'Days lost', 'Patrols', 'Wins', 'XP', 'Supplies earned', 'Aid station heals', 'Bandages'],
-            $rows,
-            ['left', 'left', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
+            self::price($healing->aidStationSuppliesPerHealth),
+            $reserve,
+            DaySimulator::BANDAGE_RESERVE,
         ));
 
-        return array_values(array_filter(array_map(static fn (DayResults $result): ?TargetCheck => Targets::daysLost($result), $results)));
+        $checks = [];
+        foreach (Sittings::cases() as $sittings) {
+            $results = array_map(
+                static fn (PlayStyle $style): DayResults => DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))->run($style, $days, $sittings),
+                PlayStyle::cases(),
+            );
+
+            $second = $sittings->secondStartsAt($perDay);
+            $this->write($this->out, "\n### " . $sittings->label() . "\n\n" . ($second === null
+                ? sprintf("All %d patrols in one sitting, with no natural healing: the worst case. The targets use it.\n\n", $perDay)
+                : sprintf(
+                    "Patrols 1 to %d, then %d to %d, %d minutes later. In between, natural healing brings back up to %d health.\n\n",
+                    $second - 1,
+                    $second,
+                    $perDay,
+                    Sittings::GAP_MINUTES,
+                    min($maxHealth, $healing->naturalHealing(Sittings::GAP_MINUTES * 60, $maxHealth)),
+                )));
+            $this->write($this->out, self::table(
+                ['Player', 'Picks', 'Days lost', 'Patrols', 'Wins', 'XP', 'Aid station heals', 'Bandages'],
+                array_map(static fn (DayResults $result): array => [
+                    $result->style->label(),
+                    $result->style->picks(),
+                    Targets::percent($result->lossRate()),
+                    Targets::number($result->perDay($result->patrols), 1),
+                    Targets::number($result->perDay($result->wins), 1),
+                    Targets::number($result->perDay($result->xp), 0),
+                    Targets::number($result->perDay($result->heals), 1),
+                    Targets::number($result->perDay($result->bandages), 1),
+                ], $results),
+                ['left', 'left', 'right', 'right', 'right', 'right', 'right', 'right'],
+            ));
+            $this->write($this->out, "\nSupplies. Earned is from wins and events. Lost is what events and lost fights took.\n\n");
+            $this->write($this->out, self::table(
+                ['Player', 'Earned', 'Aid station', 'Bandages', 'Lost', "Carried at day's end", 'Stash growth'],
+                array_map(static fn (DayResults $result): array => [
+                    $result->style->label(),
+                    Targets::number($result->perDay($result->suppliesEarned), 0),
+                    Targets::number($result->perDay($result->healCost), 0),
+                    Targets::number($result->perDay($result->bandageCost), 0),
+                    Targets::number($result->perDay($result->suppliesLost), 0),
+                    Targets::number($result->perDay($result->carriedAtEnd), 0),
+                    Targets::number($result->perDay($result->stashGrowth), 0),
+                ], $results),
+                ['left', 'right', 'right', 'right', 'right', 'right', 'right'],
+            ));
+
+            foreach ($results as $result) {
+                $check = Targets::daysLost($result);
+                if ($check !== null) {
+                    $checks[] = $check;
+                }
+            }
+        }
+
+        return $checks;
     }
 
     /**

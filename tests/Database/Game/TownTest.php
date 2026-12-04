@@ -36,8 +36,10 @@ final class TownTest extends AccountTestCase
             '100/100',
             'aria-label="Patrols left"',
             '15/15',
-            'Supplies',
+            'Supplies carried',
             '050',
+            'Supplies stashed',
+            '000',
             'New day at 0400 EST',
             'data-countdown="64800"',
             '18:00:00',
@@ -55,8 +57,12 @@ final class TownTest extends AccountTestCase
         ] as $expected) {
             self::assertStringContainsString($expected, $town->body);
         }
-        self::assertSame(2, substr_count($town->body, '<span class="btn__note">Soon</span>'), 'Aid station and Scavenger are not built yet.');
+        self::assertSame(1, substr_count($town->body, '<span class="btn__note">Soon</span>'), 'The Scavenger is not built yet.');
         self::assertStringContainsString('href="/patrol"', $town->body);
+        self::assertStringContainsString('href="/aid-station"', $town->body);
+        self::assertStringContainsString('<span class="btn__note">Health is full</span>', $town->body);
+        self::assertStringContainsString('action="/safehouse/stash-all"', $town->body);
+        self::assertStringContainsString('<span class="btn__note">50 supplies into the stash</span>', $town->body);
         self::assertStringContainsString('<span class="btn__note">15 left today</span>', $town->body);
         self::assertStringContainsString(self::order('2026-12-03'), $town->body);
         self::assertStringContainsString(self::loudspeaker('2026-12-03'), $town->body);
@@ -117,7 +123,7 @@ final class TownTest extends AccountTestCase
 
         $tools = $browser->get('/dev/tools');
         self::assertSame(200, $tools->status);
-        foreach (['Dev tools', 'Development only', 'Jump to 0400', 'Set health', 'Add supplies', 'Set patrols', 'Set level', 'Lock until 0400', '2026-12-03'] as $expected) {
+        foreach (['Dev tools', 'Development only', 'Jump to 0400', 'Set health', 'Add supplies', 'Set stash', 'Let time pass', 'Set patrols', 'Set level', 'Lock until 0400', '2026-12-03'] as $expected) {
             self::assertStringContainsString($expected, $tools->body);
         }
         self::assertStringNotContainsString('Back to the clock', $tools->body, 'Nothing to undo yet.');
@@ -173,6 +179,29 @@ final class TownTest extends AccountTestCase
         self::assertFalse($state->outUntilReset);
         self::assertSame('2026-12-03', $state->gameDay);
         self::assertSame(7, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
+    }
+
+    public function testTheStashAndTimeToolsWork(): void
+    {
+        $browser = $this->loggedIn(admin: true);
+
+        foreach ([
+            [['tool' => 'stashed', 'value' => '30'], 'Stash set to 30.'],
+            [['tool' => 'time', 'value' => '60'], 'Moved your healing clock back 60 minutes. Your health is full.'],
+            [['tool' => 'health', 'value' => '40'], 'Health set to 40.'],
+            [['tool' => 'time', 'value' => '60'], 'Moved your healing clock back 60 minutes. Health is now 65.'],
+            [['tool' => 'lock'], 'Out until 0400.'],
+            [['tool' => 'time', 'value' => '60'], 'You are out until 0400, so no health comes back.'],
+            [['tool' => 'time', 'value' => '241'], 'Minutes must be 1 to 240.'],
+            [['tool' => 'stashed', 'value' => '-1'], 'Stashed supplies must be 0 to 4294967295.'],
+        ] as [$fields, $message]) {
+            $this->assertRedirect('/dev/tools', $browser->post('/dev/tools', $fields));
+            self::assertStringContainsString($message, $browser->get('/dev/tools')->body, $fields['tool']);
+        }
+
+        $state = $this->states()->current($this->id('ash@example.com'), $this->now);
+        self::assertSame([65, 50, 30], [$state->health, $state->supplies, $state->stashed]);
+        self::assertStringContainsString('<dt class="label">Natural healing</dt><dd class="readout">Paused</dd>', $browser->get('/dev/tools')->body);
     }
 
     public function testBadValuesAreRefusedAndLogged(): void

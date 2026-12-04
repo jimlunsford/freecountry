@@ -157,6 +157,8 @@ final class Patrols
             if ($result->outcome->fight !== null) {
                 $fight = $this->combat->start($this->catalog->enemy($result->outcome->fight), $this->fighter($state), $now->getTimestamp());
                 $next = $this->with($patrol, PatrolStatus::Fight, $now, choiceId: $choiceId, sometimes: $result->sometimes, fight: $fight);
+                // Stores the health that came back on its own, which the fight starts with.
+                $this->states->save($state, $now);
                 $this->store($next);
 
                 return $next;
@@ -268,7 +270,11 @@ final class Patrols
         );
     }
 
-    private function lockLatest(int $playerId): ?Patrol
+    /**
+     * The player's latest patrol, locked until the transaction ends. Lock the player's game day
+     * first (PlayerStates::lock()), the order every action locks them in.
+     */
+    public function lockLatest(int $playerId): ?Patrol
     {
         $row = $this->db->fetchOne('SELECT ' . self::COLUMNS . ' FROM patrols WHERE player_id = ? FOR UPDATE', [$playerId]);
 

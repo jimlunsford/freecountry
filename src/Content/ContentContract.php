@@ -61,6 +61,20 @@ final class ContentContract
     public const CARD_FILLS = ['enemy'];
 
     /**
+     * What the game fills in the aid station's lines. Only the heal has numbers to show: the
+     * supplies it cost and the health it restored.
+     */
+    public const AID_STATION_FILLS = [
+        'walk_in' => [],
+        'hurt' => [],
+        'healed' => ['cost', 'heal'],
+        'not_enough_supplies' => [],
+        'full_health' => [],
+        'out_until_reset' => [],
+        'after_reset' => [],
+    ];
+
+    /**
      * Every way the folder falls short of what the game reads. Run it on a folder that passed
      * the format check.
      *
@@ -99,8 +113,7 @@ final class ContentContract
     /**
      * The placeholders the game fills in each line list it shows, by dialogue file. A placeholder
      * a list doesn't get would show to players as written, braces and all, so the check refuses
-     * it. The town's lines get none. A list not named here is checked only against PLACEHOLDERS:
-     * the aid station's lists get theirs when prompt 3 shows them.
+     * it. The town's lines get none. A list not named here is checked only against PLACEHOLDERS.
      *
      * @return array<string, array<string, list<string>>> File id, then list, then placeholders.
      */
@@ -121,6 +134,7 @@ final class ContentContract
             'harlan' => ['standing_orders' => []],
             LogLine::COMBAT_LOG => $combatLog,
             'after-the-fight' => self::AFTER_THE_FIGHT_FILLS,
+            'aid-station' => self::AID_STATION_FILLS,
         ];
         foreach (array_keys($catalog->enemies()) as $id) {
             $files[$id] = $enemy;

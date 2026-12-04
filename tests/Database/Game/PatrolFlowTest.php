@@ -144,7 +144,7 @@ final class PatrolFlowTest extends AccountTestCase
         self::assertSame(0, $this->state()->xp);
     }
 
-    public function testALossLocksThePlayerOutUntil0400AndTheAidStationButtonGoesToTown(): void
+    public function testALossLocksThePlayerOutUntil0400AndOffersTheAidStation(): void
     {
         $browser = $this->loggedIn();
         $this->states()->setHealth($this->playerId(), 8, $this->now);
@@ -161,12 +161,12 @@ final class PatrolFlowTest extends AccountTestCase
             'Placeholder line under every loss.',
             '-50',
             '-8',
-            '<a class="btn btn--primary" href="/town">',
+            '<a class="btn btn--primary" href="/aid-station">',
             'Aid station',
-            'Goes to town for now',
         ] as $expected) {
             self::assertStringContainsString($expected, $result);
         }
+        self::assertStringNotContainsString('Goes to town for now', $result);
 
         self::assertStringContainsString('Out until 0400 EST. No patrols until the new day.', $browser->get('/town')->body);
         $pick = $browser->get('/patrol')->body;

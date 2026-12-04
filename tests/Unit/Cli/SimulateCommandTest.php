@@ -24,15 +24,26 @@ final class SimulateCommandTest extends TestCase
             '| 5, 10, 20 | 15, 30, 60 |',
             '| Risk | Win rate | Rounds | Health lost | XP a win | Supplies a win |',
             '## Days',
-            '1,500 days per player.',
+            '1,500 days per player, one after another.',
+            'Then they carry 40 supplies, enough for 2 Bandages, and stash the rest,',
+            '### One sitting',
+            'All 15 patrols in one sitting, with no natural healing: the worst case. The targets use it.',
+            '### Two sittings',
+            'Patrols 1 to 8, then 9 to 15, 240 minutes later. In between, natural healing brings back up to 100 health.',
+            '| Player | Picks | Days lost | Patrols | Wins | XP | Aid station heals | Bandages |',
+            '| Quiet player | Quiet every time | ',
             '| Patrol player | Patrol every time | ',
             '| Hunter | Hunt, with a Patrol every 5th | ',
+            "| Player | Earned | Aid station | Bandages | Lost | Carried at day's end | Stash growth |",
             '## Targets',
+            '| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | ',
             '| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | ',
             '| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | ',
         ] as $expected) {
             self::assertStringContainsString($expected, $out);
         }
+        self::assertSame(2, substr_count($out, '| Quiet player | Quiet every time | '), 'One row in each sitting pattern.');
+        self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Days lost, '), 'The targets use one sitting only.');
         self::assertSame(str_contains($out, '| No |') ? 1 : 0, $code, $err);
     }
 

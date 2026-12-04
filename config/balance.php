@@ -8,8 +8,10 @@ declare(strict_types=1);
  * Code reads these by name, for example $balance->int('patrol.per_day').
  * Change a number here and the whole game follows. Never hard-code a game number in code.
  *
- * Numbers marked "Starter" are first guesses. The balance pass in Phase 2, prompt 3, sets the
- * real values once patrols, fights and healing all work.
+ * The balance pass in Phase 2, prompt 3, checked every number the simulators play against the
+ * Phase 2 targets and kept them. docs/decisions.md has the targets and the results. After changing
+ * a number, run bin/simulate. "Starter" still marks the first guesses no target checks: Aim, Take
+ * cover, Fall back and the starting supplies.
  * Use the 24-hour clock for times, written as four digits: "0400", not "4 a.m.".
  */
 
@@ -26,10 +28,10 @@ return [
         // Patrols a player can run each game day. Fifteen keeps a day of play to 10 to 15 minutes.
         'per_day' => 15,
         // The three risks a player picks from. For each one:
-        //   event_percent  Starter. The chance, in percent, that a patrol is an event instead of a fight.
+        //   event_percent  The chance, in percent, that a patrol is an event instead of a fight.
         //   pay_percent    What a win pays, in percent of the enemy's XP and supplies below. Supplies
         //                  found in events are paid the same way. Losses are never scaled.
-        //   roles          Starter. How often each enemy role shows up, by weight. A weight of 0
+        //   roles          How often each enemy role shows up, by weight. A weight of 0
         //                  means never. The weights don't need to add up to 100.
         'risks' => [
             // Safer and pays half: mostly scouts.
@@ -56,13 +58,13 @@ return [
     ],
 
     'player' => [
-        // Starter. Full health. Everyone is back to full at the daily reset.
+        // Full health. Everyone is back to full at the daily reset.
         // Phase 3 adds health with each level; this is the number at every level until then.
         'max_health' => 100,
         // The highest level a player can reach. This is the cap for chapter one.
         // It rises with each chapter.
         'max_level' => 10,
-        // Starter. The player's base Attack and Defense in a fight. Phase 3 adds level, gear and
+        // The player's base Attack and Defense in a fight. Phase 3 adds level, gear and
         // background bonuses on top.
         'attack' => 12,
         'defense' => 6,
@@ -70,17 +72,17 @@ return [
 
     'combat' => [
         // docs/decisions.md has these formulas in plain words.
-        // Starter. The chance to hit, in percent, when Attack equals Defense.
+        // The chance to hit, in percent, when Attack equals Defense.
         'hit_percent' => 75,
-        // Starter. Each point of Attack above the target's Defense adds this much to the chance to
+        // Each point of Attack above the target's Defense adds this much to the chance to
         // hit, and each point below takes it off.
         'hit_per_point' => 2,
         // The chance to hit never goes below or above these, so every shot can hit or miss.
         'min_hit_percent' => 40,
         'max_hit_percent' => 95,
-        // Starter. A hit's damage swings up to this many percent either way, at random.
+        // A hit's damage swings up to this many percent either way, at random.
         'damage_spread_percent' => 25,
-        // Starter. How Defense soaks up a hit: the share that gets through is armor / (armor + Defense).
+        // How Defense soaks up a hit: the share that gets through is armor / (armor + Defense).
         'armor' => 20,
         // Starter. Aim: the next Attack gets this much added to its chance to hit and does this many
         // percent more damage. The bonus is lost if the next move isn't Attack.
@@ -88,7 +90,7 @@ return [
         'aim_damage_percent' => 50,
         // Starter. Take cover: Defense added against the enemy's answer that round.
         'cover_defense' => 10,
-        // Starter. Bandage: health back, and its cost in carried supplies. With fewer supplies
+        // Bandage: health back, and its cost in carried supplies. With fewer supplies
         // carried, it heals nothing and the enemy still gets its turn.
         'bandage_heal' => 15,
         'bandage_cost' => 20,
@@ -100,7 +102,7 @@ return [
     ],
 
     'enemies' => [
-        // Starter. Each role's numbers. Every enemy of a role uses them: in this phase roles differ
+        // Each role's numbers. Every enemy of a role uses them: in this phase roles differ
         // only in their numbers. XP and supplies are what a win pays on Patrol. Quiet and Hunt
         // scale them by their pay_percent.
         'scout' => ['health' => 24, 'attack' => 8, 'defense' => 2, 'xp' => 10, 'supplies' => 30],
@@ -116,15 +118,15 @@ return [
     ],
 
     'events' => [
-        // Starter. The chance, in percent, that a two-way event choice ends the less likely way:
+        // The chance, in percent, that a two-way event choice ends the less likely way:
         // its "sometimes" result instead of its "usually" result. config/events.php has the choices.
         'sometimes_percent' => 25,
-        // Starter. Supplies an event gives or takes, by size.
+        // Supplies an event gives or takes, by size.
         'supplies' => [
             'small' => 5,
             'medium' => 12,
         ],
-        // Starter. Health an event gives or takes, by size, in percent of full health.
+        // Health an event gives or takes, by size, in percent of full health.
         // An event never drops a player below 1 health.
         'health_percent' => [
             'small' => 10,
@@ -133,10 +135,11 @@ return [
     ],
 
     'healing' => [
-        // Starter. The aid station's price: supplies for each point of health it heals. A full heal
-        // costs about what 2 Patrol wins bring in. Prompt 3 builds the aid station.
+        // The aid station's price: supplies for each point of health it heals. A full heal costs
+        // about what 2 Patrol wins bring in. It takes carried supplies first, then stashed ones.
         'aid_station_supplies_per_health' => 1,
-        // Starter. Natural healing: minutes from empty to full health. Prompt 3 builds it.
+        // Natural healing: minutes from empty to full health. Health comes back at this rate
+        // except while a fight is open or the player is out until the daily reset.
         'natural_minutes_to_full' => 240,
     ],
 ];
