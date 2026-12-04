@@ -1,0 +1,415 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Tests\Database\Game;
+
+use FreeCountry\Balance\Balance;
+use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Combat\Combat;
+use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\LogLine;
+use FreeCountry\Game\Combat\Move;
+use FreeCountry\Game\Patrol\Patrol;
+use FreeCountry\Game\Patrol\PatrolRefused;
+use FreeCountry\Game\Patrol\PatrolRules;
+use FreeCountry\Game\Patrol\Patrols;
+use FreeCountry\Game\Patrol\PatrolStatus;
+use FreeCountry\Game\Patrol\Refusal;
+use FreeCountry\Game\Patrol\Risk;
+use FreeCountry\Game\PlayerState;
+use FreeCountry\Game\PlayerStates;
+use FreeCountry\Tests\Support\AccountTestCase;
+use FreeCountry\Tests\Support\ScriptedDice;
+
+/**
+ * Patrols on the server: the patrol count, the lock, one fight at a time, a move that counts
+ * once, and a fight left open across 0400. The dice are scripted, with the numbers in
+ * config/balance.php. The test clock starts at 1000 EST on Dec 3, 2026.
+ *
+ * The fights used here:
+ *   The motor rifleman: health 30. The player hits 93 percent of the time, for 13 at a swing of
+ *   125. It hits back 89 percent of the time, for 10 at a swing of 100.
+ *   The halcón: health 24. The player hits 95 percent of the time, for 14 at a swing of 125.
+ *   It hits back 79 percent of the time.
+ */
+final class PatrolsTest extends AccountTestCase
+{
+    private const SEED = 4242;
+
+    private ScriptedDice $dice;
+
+    private int $playerId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->dice = new ScriptedDice();
+        $this->playerId = $this->makePlayer()->id;
+    }
+
+    public function testAPatrolUsesOneOfTheDaysPatrolsWhateverItRunsInto(): void
+    {
+        $fight = $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        self::assertSame(PatrolStatus::Fight, $fight->status);
+        self::assertSame(1, $fight->serial);
+        self::assertSame('motor-rifleman', $fight->fight?->enemyId);
+        self::assertSame(self::SEED, $fight->fight->seed);
+        self::assertSame(14, $this->state()->patrolsLeft);
+
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        $event = $this->startEvent(Risk::Patrol, 'neighbor', serial: 1);
+        self::assertSame(PatrolStatus::Event, $event->status);
+        self::assertSame(2, $event->serial);
+        self::assertSame(13, $this->state()->patrolsLeft, 'An event uses a patrol too.');
+    }
+
+    public function testNoPatrolWithoutPatrolsLeftWhileLockedOrWithNoHealth(): void
+    {
+        $states = $this->states();
+
+        $states->setPatrolsLeft($this->playerId, 0, $this->now);
+        $this->assertRefused(Refusal::NoPatrolsLeft, fn () => $this->patrols()->start($this->playerId, 0, Risk::Quiet, $this->now));
+
+        $states->setPatrolsLeft($this->playerId, 15, $this->now);
+        $states->setOutUntilReset($this->playerId, true, $this->now);
+        $this->assertRefused(Refusal::OutUntilReset, fn () => $this->patrols()->start($this->playerId, 0, Risk::Quiet, $this->now));
+
+        $states->setOutUntilReset($this->playerId, false, $this->now);
+        $states->setHealth($this->playerId, 0, $this->now);
+        $this->assertRefused(Refusal::NoHealth, fn () => $this->patrols()->start($this->playerId, 0, Risk::Quiet, $this->now));
+
+        self::assertSame([], $this->dice->asked, 'Nothing was rolled.');
+        self::assertNull($this->patrols()->latest($this->playerId));
+        self::assertSame(15, $this->state()->patrolsLeft);
+    }
+
+    public function testNoPatrolWhileAFightOrAChoiceIsOpen(): void
+    {
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        $this->assertRefused(Refusal::FightOpen, fn () => $this->patrols()->start($this->playerId, 1, Risk::Quiet, $this->now));
+        self::assertSame(14, $this->state()->patrolsLeft);
+
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+        $this->startEvent(Risk::Patrol, 'neighbor', serial: 1);
+
+        $this->assertRefused(Refusal::EventOpen, fn () => $this->patrols()->start($this->playerId, 2, Risk::Quiet, $this->now));
+        self::assertSame(13, $this->state()->patrolsLeft);
+    }
+
+    public function testADoubleTappedStartUsesOnePatrol(): void
+    {
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        // The same form again: it still says serial 0.
+        $this->assertRefused(Refusal::PatrolStale, fn () => $this->patrols()->start($this->playerId, 0, Risk::Patrol, $this->now));
+        self::assertSame(14, $this->state()->patrolsLeft);
+        self::assertSame(0, $this->dice->left());
+    }
+
+    public function testAReloadShowsTheSameFight(): void
+    {
+        $started = $this->startFight(Risk::Patrol, 'motor-rifleman');
+        $this->dice->then(1, 100, 1, 100);
+        $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+        $rolls = count($this->dice->asked);
+
+        $first = $this->patrols()->latest($this->playerId);
+        $again = $this->patrols()->latest($this->playerId);
+
+        self::assertNotNull($first);
+        self::assertEquals($first, $again);
+        self::assertSame(1, $first->fight?->round);
+        self::assertSame($started->fight?->seed, $first->fight->seed);
+        self::assertCount($rolls, $this->dice->asked, 'Reading a fight rolls nothing.');
+    }
+
+    public function testAMoveCountsOnceEvenFromTwoTabs(): void
+    {
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+        $this->dice->then(1, 100, 1, 100);
+        $played = $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+        $health = $this->state()->health;
+
+        // The resent form, and another tab's form for the same round, are both for round 0.
+        $this->assertRefused(Refusal::MoveStale, fn () => $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now));
+        $this->assertRefused(Refusal::MoveStale, fn () => $this->patrols()->move($this->playerId, 1, 0, Move::FallBack, $this->now));
+        $this->assertRefused(Refusal::MoveStale, fn () => $this->patrols()->move($this->playerId, 0, 1, Move::Attack, $this->now));
+
+        self::assertEquals($played, $this->patrols()->latest($this->playerId));
+        self::assertSame($health, $this->state()->health);
+        self::assertSame(0, $this->dice->left());
+    }
+
+    public function testAMoveTheFightDoesNotAllowIsRefused(): void
+    {
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        $this->assertRefused(Refusal::MoveNotAllowed, fn () => $this->patrols()->move($this->playerId, 1, 0, Move::Bandage, $this->now));
+        self::assertSame(0, $this->patrols()->latest($this->playerId)?->fight?->round);
+    }
+
+    public function testAWinPaysXpAndSuppliesAtTheRisksPay(): void
+    {
+        $this->startFight(Risk::Hunt, 'motor-rifleman');
+
+        // Hit 13, the rifleman misses; hit 13, it hits for 10; hit 13 and it is down.
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertSame(PatrolStatus::Won, $won->status);
+        self::assertSame([30, 90, -10], [$won->changes->xp, $won->changes->supplies, $won->changes->health], 'A rifleman pays 15 XP and 45 supplies, doubled on a Hunt.');
+        $state = $this->state();
+        self::assertSame(30, $state->xp);
+        self::assertSame(140, $state->supplies);
+        self::assertSame(90, $state->health);
+        self::assertStringContainsString('"result":"won"', $this->log());
+    }
+
+    public function testALossTakesCarriedSuppliesAndLocksThePlayerOutUntil0400(): void
+    {
+        $this->states()->setHealth($this->playerId, 8, $this->now);
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        // A miss, then the rifleman hits for 10.
+        $this->dice->then(94, 1, 100);
+        $lost = $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+
+        self::assertSame(PatrolStatus::Lost, $lost->status);
+        self::assertSame([0, -50, -8], [$lost->changes->xp, $lost->changes->supplies, $lost->changes->health]);
+        $state = $this->state();
+        self::assertSame(0, $state->health);
+        self::assertSame(0, $state->supplies, 'All carried supplies are gone.');
+        self::assertTrue($state->outUntilReset);
+        self::assertSame(14, $state->patrolsLeft);
+        $this->assertRefused(Refusal::OutUntilReset, fn () => $this->patrols()->start($this->playerId, 1, Risk::Quiet, $this->now));
+
+        $this->now = new \DateTimeImmutable('2026-12-04 09:00:00', new \DateTimeZone('UTC')); // 0400 EST
+        $fresh = $this->state();
+        self::assertFalse($fresh->outUntilReset);
+        self::assertSame(100, $fresh->health);
+        self::assertSame(15, $fresh->patrolsLeft);
+        self::assertSame(0, $fresh->supplies);
+    }
+
+    public function testFallingBackPaysNothingAndThePatrolStillCounts(): void
+    {
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        // A failed try: the rifleman's sure hit, 10. Then away.
+        $this->dice->then(61, 100);
+        $caught = $this->patrols()->move($this->playerId, 1, 0, Move::FallBack, $this->now);
+        self::assertSame(PatrolStatus::Fight, $caught->status);
+        self::assertSame(LogLine::FallBackCaught, $caught->fight?->log[1]->line);
+
+        $this->dice->then(60);
+        $away = $this->patrols()->move($this->playerId, 1, 1, Move::FallBack, $this->now);
+
+        self::assertSame(PatrolStatus::FellBack, $away->status);
+        self::assertSame([0, 0, -10], [$away->changes->xp, $away->changes->supplies, $away->changes->health]);
+        self::assertSame(0, $this->state()->xp);
+        self::assertSame(14, $this->state()->patrolsLeft);
+        self::assertNull($this->patrols()->blocked($this->state(), $away), 'The next patrol can start.');
+    }
+
+    public function testAnEventPaysSuppliesAtTheRisksPay(): void
+    {
+        $this->startEvent(Risk::Hunt, 'neighbor');
+
+        $done = $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now);
+
+        self::assertSame(PatrolStatus::Done, $done->status);
+        self::assertSame(24, $done->changes->supplies, 'Medium is 12, doubled on a Hunt.');
+        self::assertSame(74, $this->state()->supplies);
+    }
+
+    public function testAnEventNeverDropsAPlayerBelowOneHealth(): void
+    {
+        $this->states()->setHealth($this->playerId, 5, $this->now);
+        $this->startEvent(Risk::Patrol, 'trip-line');
+
+        $done = $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now);
+
+        self::assertSame(-4, $done->changes->health);
+        self::assertSame(1, $this->state()->health);
+    }
+
+    public function testLostSuppliesNeverGoBelowZero(): void
+    {
+        $this->carry(3);
+        $this->startEvent(Risk::Patrol, 'fever');
+
+        $done = $this->patrols()->choose($this->playerId, 1, 'give', $this->now);
+
+        self::assertSame(-3, $done->changes->supplies);
+        self::assertSame(0, $this->state()->supplies);
+    }
+
+    public function testAnEventThatTurnsIntoAFightStartsItAtThePatrolsRiskAndPaysAtIt(): void
+    {
+        $this->startEvent(Risk::Hunt, 'halcon-bridge');
+        $this->dice->then(self::SEED);
+
+        $fight = $this->patrols()->choose($this->playerId, 1, 'take-him', $this->now);
+
+        self::assertSame(PatrolStatus::Fight, $fight->status);
+        self::assertSame('halcon', $fight->fight?->enemyId);
+        self::assertSame('take-him', $fight->choiceId);
+        self::assertSame(14, $this->state()->patrolsLeft, 'Still one patrol.');
+
+        // Hit 14, the halcón misses; hit 14, down.
+        $this->dice->then(1, 125, 80, 1, 125);
+        $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertSame(PatrolStatus::Won, $won->status);
+        self::assertSame([20, 60], [$won->changes->xp, $won->changes->supplies], 'A scout pays 10 XP and 30 supplies, doubled on a Hunt.');
+    }
+
+    public function testAChoiceCountsOnceAndMustBeOneOfTheEvents(): void
+    {
+        $this->startEvent(Risk::Patrol, 'neighbor');
+
+        $this->assertRefused(Refusal::NotAChoice, fn () => $this->patrols()->choose($this->playerId, 1, 'take-it-all', $this->now));
+        $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now);
+        $this->assertRefused(Refusal::ChoiceStale, fn () => $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now));
+
+        self::assertSame(62, $this->state()->supplies, 'Paid once.');
+    }
+
+    public function testAFightLeftOpenAcross0400StaysOpenAndKeepsItsHealth(): void
+    {
+        $this->startFight(Risk::Patrol, 'motor-rifleman');
+        $this->dice->then(94, 1, 100);
+        $this->patrols()->move($this->playerId, 1, 0, Move::Attack, $this->now);
+        self::assertSame(90, $this->state()->health);
+
+        $this->now = new \DateTimeImmutable('2026-12-04 09:00:00', new \DateTimeZone('UTC')); // 0400 EST
+        $state = $this->state();
+
+        self::assertSame('2026-12-04', $state->gameDay);
+        self::assertSame(15, $state->patrolsLeft, 'A new day of patrols.');
+        self::assertSame(90, $state->health, 'Waiting for the reset never heals a fight.');
+        $latest = $this->patrols()->latest($this->playerId);
+        self::assertSame(PatrolStatus::Fight, $latest?->status);
+        self::assertSame(1, $latest->fight?->round);
+        self::assertSame(Refusal::FightOpen, $this->patrols()->blocked($state, $latest));
+
+        // It ends where it left off: a loss still locks until the next 0400.
+        $this->states()->setHealth($this->playerId, 8, $this->now);
+        $this->dice->then(94, 1, 100);
+        $lost = $this->patrols()->move($this->playerId, 1, 1, Move::Attack, $this->now);
+
+        self::assertSame(PatrolStatus::Lost, $lost->status);
+        self::assertTrue($this->state()->outUntilReset);
+        self::assertSame(15, $this->state()->patrolsLeft, "The fight was yesterday's patrol.");
+    }
+
+    /**
+     * Start a fight with this enemy: no event, then its role, its side, and the seed.
+     */
+    private function startFight(Risk $risk, string $enemyId, int $serial = 0): Patrol
+    {
+        $enemy = Catalog::load(self::ROOT . '/config')->enemy($enemyId);
+        $roles = $this->rules()->roleWeights($risk);
+        $before = 0;
+        foreach ($roles as $role => $weight) {
+            if ($role === $enemy->role->value) {
+                break;
+            }
+            $before += $weight;
+        }
+
+        $this->dice->then(100, $before + 1, $enemy->faction->value === 'russia' ? 1 : 100, 0, self::SEED);
+        $patrol = $this->patrols()->start($this->playerId, $serial, $risk, $this->now);
+        self::assertSame($enemyId, $patrol->fight?->enemyId);
+
+        return $patrol;
+    }
+
+    /**
+     * Start this event: the event roll, then its place in config/events.php.
+     */
+    private function startEvent(Risk $risk, string $eventId, int $serial = 0): Patrol
+    {
+        $index = array_search($eventId, array_keys(Catalog::load(self::ROOT . '/config')->events()), true);
+        self::assertIsInt($index);
+
+        $this->dice->then(1, $index);
+        $patrol = $this->patrols()->start($this->playerId, $serial, $risk, $this->now);
+        self::assertSame($eventId, $patrol->eventId);
+
+        return $patrol;
+    }
+
+    /**
+     * @param \Closure(): mixed $action
+     */
+    private function assertRefused(Refusal $refusal, \Closure $action): void
+    {
+        try {
+            $action();
+            self::fail('Expected the refusal ' . $refusal->name);
+        } catch (PatrolRefused $exception) {
+            self::assertSame($refusal, $exception->refusal);
+        }
+    }
+
+    private function patrols(): Patrols
+    {
+        $balance = $this->balance();
+
+        return new Patrols(
+            $this->db,
+            $this->states(),
+            Catalog::load(self::ROOT . '/config'),
+            PatrolRules::fromBalance($balance),
+            new Combat(CombatRules::fromBalance($balance), $this->dice),
+            $this->dice,
+            $this->logger,
+        );
+    }
+
+    private function rules(): PatrolRules
+    {
+        return PatrolRules::fromBalance($this->balance());
+    }
+
+    private function states(): PlayerStates
+    {
+        return new PlayerStates($this->db, $this->clock, $this->balance());
+    }
+
+    private function state(): PlayerState
+    {
+        return $this->states()->current($this->playerId, $this->now);
+    }
+
+    private function balance(): Balance
+    {
+        return Balance::load(self::ROOT . '/config/balance.php');
+    }
+
+    /**
+     * Set the supplies the player carries, as a patrol would.
+     */
+    private function carry(int $supplies): void
+    {
+        $states = $this->states();
+        $this->db->transaction(function () use ($states, $supplies): void {
+            $states->save($states->lock($this->playerId, $this->now)->with(supplies: $supplies), $this->now);
+        });
+    }
+
+    private function log(): string
+    {
+        $log = is_file($this->logger->path()) ? file_get_contents($this->logger->path()) : false;
+
+        return $log === false ? '' : $log;
+    }
+}

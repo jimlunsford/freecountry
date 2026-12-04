@@ -13,4 +13,17 @@ enum Role: string
     case Rifleman = 'rifleman';
     case Specialist = 'specialist';
     case Heavy = 'heavy';
+
+    /**
+     * The role's name on the fight card.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Scout => 'Scout',
+            self::Rifleman => 'Rifleman',
+            self::Specialist => 'Specialist',
+            self::Heavy => 'Heavy',
+        };
+    }
 }

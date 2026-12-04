@@ -108,11 +108,70 @@ final class ContentContractTest extends TestCase
         $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
 
         self::assertContains(
-            'dialogue/grunt.json: unknown placeholder {damage}. The game fills in only {enemy}, {dmg}, {heal}, {cost}, {hp}, {xp}, {supplies}.',
+            'dialogue/grunt.json "attack": unknown placeholder {damage}. The game fills in only {enemy}, {dmg}, {heal}, {cost}, {hp}, {xp}, {supplies}.',
             $problems,
         );
         self::assertStringContainsString('events/quiet.json: unknown placeholder {days}.', implode("\n", $problems));
         self::assertStringNotContainsString('placeholder {dmg}', implode("\n", $problems));
+    }
+
+    public function testEachListMayUseOnlyThePlaceholdersTheGameFillsThere(): void
+    {
+        $dir = $this->content([
+            'dialogue/grunt.json' => (string) json_encode([
+                'id' => 'grunt',
+                'speaker' => 'S',
+                'name_in_line' => 'the grunt',
+                'lines' => ['card' => ['{enemy} waits.'], 'contact' => ['{enemy} at {hp}.'], 'attack' => ['Hit for {dmg}.', 'Costs {cost}.'], 'down' => ['D']],
+            ]),
+            'dialogue/combat-log.json' => (string) json_encode([
+                'id' => 'combat-log',
+                'speaker' => 'Log',
+                'lines' => [
+                    'attack_hit' => ['You hit {enemy} for {dmg}.'],
+                    'attack_miss' => ['You miss {enemy} by {dmg}.'],
+                    'bandage' => ['+{heal} for {cost}, {hp} now.'],
+                    'bandage_empty' => ['Not enough: {cost}.', 'Healed {heal}.'],
+                ],
+            ]),
+            'dialogue/after-the-fight.json' => (string) json_encode([
+                'id' => 'after-the-fight',
+                'speaker' => 'Result',
+                'lines' => ['win' => ['{enemy} is down. {xp} XP, {supplies} supplies.'], 'lose' => ['Lost {supplies}.'], 'fell_back' => ['F'], 'out_until_reset' => ['O']],
+            ]),
+            'dialogue/starikov.json' => '{"id": "starikov", "speaker": "S", "lines": {"loudspeaker": ["Day {xp}."]}}',
+            'dialogue/aid-station.json' => '{"id": "aid-station", "speaker": "S", "lines": {"healed": ["That cost {cost}."]}}',
+            'events/quiet.json' => self::event('quiet', ['move-on' => ['{enemy} runs off.']]),
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
+
+        foreach ([
+            'dialogue/grunt.json "attack": {cost} would show as written. The game fills in only {enemy}, {hp}, {dmg} here.',
+            'dialogue/combat-log.json "attack_miss": {dmg} would show as written. The game fills in only {enemy}, {hp} here.',
+            'dialogue/combat-log.json "bandage_empty": {heal} would show as written. The game fills in only {enemy}, {hp}, {cost} here.',
+            'dialogue/after-the-fight.json "lose": {supplies} would show as written. The game fills in only {enemy} here.',
+            'dialogue/starikov.json "loudspeaker": {xp} would show as written. The game fills in no placeholders here.',
+            'events/quiet.json: {enemy} would show as written. The game fills in no placeholders here.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        $placeholders = implode("\n", array_filter($problems, static fn (string $problem): bool => str_contains($problem, 'would show as written')));
+        foreach (['grunt.json "card"', 'grunt.json "contact"', '"attack_hit"', '"bandage":', 'after-the-fight.json "win"', 'aid-station'] as $fine) {
+            self::assertStringNotContainsString($fine, $placeholders, $fine . ' uses only what the game fills in.');
+        }
+    }
+
+    public function testTheFillsCoverEveryListTheFightScreensRead(): void
+    {
+        $fills = ContentContract::fills(self::catalog());
+
+        self::assertSame(ContentContract::DIALOGUE['combat-log'], array_keys($fills['combat-log']));
+        self::assertSame(ContentContract::DIALOGUE['after-the-fight'], array_keys($fills['after-the-fight']));
+        self::assertSame(ContentContract::ENEMY_LINES, array_keys($fills['grunt']));
+        self::assertSame(['enemy', 'hp', 'dmg'], $fills['grunt']['attack']);
+        self::assertSame(['enemy', 'xp', 'supplies'], $fills['after-the-fight']['win']);
+        self::assertArrayNotHasKey('aid-station', $fills, 'Prompt 3 decides what the aid station fills in.');
     }
 
     public function testTheGameReadsTheEnemiesDialogueToo(): void

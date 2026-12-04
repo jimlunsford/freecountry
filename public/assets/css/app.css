@@ -20,7 +20,8 @@
  *   3. Base           9. Bars and stats    15. Landing
  *   4. Layout        10. Combat log        16. Utilities
  *   5. Type          11. Notices, badges   17. Town and dev tools
- *   6. Buttons       12. Panels            18. Motion
+ *   6. Buttons       12. Panels            18. Patrol and fights
+ *                                          19. Motion
  */
 
 /* 1. Fonts ------------------------------------------------------------------
@@ -1489,7 +1490,77 @@ select.input {
   margin-bottom: var(--space-3);
 }
 
-/* 18. Motion -----------------------------------------------------------------
+/* 18. Patrol and fights --------------------------------------------------------
+ * The fight card: the role badge and card line, both health bars, then what just happened.
+ * The moves come next: Attack across the top, four moves in two columns, and Fight it out
+ * set apart under a rule. The whole log follows the scene card.
+ */
+
+.fight {
+  display: grid;
+  gap: var(--space-3);
+  scroll-margin-top: var(--space-3);
+}
+
+.fight__card {
+  margin: 0;
+}
+
+.fight__card .badge {
+  margin-right: var(--space-1);
+}
+
+.fight__meters {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fight__last-title {
+  margin: 0;
+}
+
+.moves {
+  display: grid;
+  gap: var(--space-4);
+  margin: auto 0 0;
+  padding-top: var(--space-2);
+}
+
+.moves__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.moves__lead {
+  grid-column: 1 / -1;
+}
+
+/* No index numbers on the moves, so the labels can use the room. */
+.moves .btn__label {
+  padding-inline: 0;
+}
+
+.moves__apart {
+  padding-top: var(--space-4);
+  border-top: var(--edge-strong);
+}
+
+.fight-log {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.fight-log .label {
+  margin: 0;
+}
+
+.result__stats {
+  margin-bottom: var(--space-4);
+}
+
+/* 19. Motion -----------------------------------------------------------------
  * Last, so the reduced-motion rule below wins. The feed flickers once as it
  * "boots". Nothing loops. Players who ask for reduced motion get no animation
  * and no transitions.

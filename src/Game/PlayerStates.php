@@ -11,20 +11,29 @@ use FreeCountry\Database\Row;
 use FreeCountry\Support\Time;
 
 /**
- * Each player's game day: patrols left, health, carried supplies, level, and whether they are
+ * Each player's game day: patrols left, health, carried supplies, level, XP, and whether they are
  * out until 0400 after a loss. Stored in player_state, one row a player.
  *
  * The daily reset needs no scheduled job. The first time the game sees a player in a new game
  * day, current() rolls their day over: patrols refill, health goes to full and the
  * out-until-0400 lock lifts. Carried supplies stay carried. A player who skips days rolls over
- * once, straight to today.
+ * once, straight to today. A fight left open keeps the player's health as it was: waiting for
+ * the reset never dodges a loss.
  *
- * The methods below current() are the dev tools. Each one starts by rolling the day over, if
- * one is due, so a tool never works on yesterday's state.
+ * Patrols change the day inside a transaction: lock() reads the row and holds it, save() writes
+ * it back. The methods below save() are the dev tools. Each one starts by rolling the day over,
+ * if one is due, so a tool never works on yesterday's state.
  */
 final class PlayerStates
 {
-    private const COLUMNS = 'player_id, game_day, day_offset, level, health, supplies, patrols_left, out_until_reset';
+    private const COLUMNS = 'player_id, game_day, day_offset, level, xp, health, supplies, patrols_left, out_until_reset';
+
+    /**
+     * Health at the reset: full, unless a fight is open. The reset UPDATEs pass full health
+     * where the "?" is.
+     */
+    private const RESET_HEALTH = 'IF(EXISTS (SELECT 1 FROM patrols WHERE patrols.player_id = player_state.player_id'
+        . " AND patrols.status = 'fight'), health, ?)";
 
     /** The most supplies a row can hold: the limit of the INT UNSIGNED column. */
     private const MAX_SUPPLIES = 4294967295;
@@ -45,36 +54,41 @@ final class PlayerStates
      */
     public function current(int $playerId, \DateTimeInterface $now): PlayerState
     {
-        $row = $this->row($playerId);
-        if ($row === null) {
-            $this->db->execute(
-                'INSERT INTO player_state (player_id, game_day, level, health, supplies, patrols_left, created_at, updated_at)'
-                . ' VALUES (?, ?, 1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE player_id = player_id',
-                [
-                    $playerId,
-                    $this->clock->day($now),
-                    $this->maxHealth(),
-                    $this->balance->int('economy.starting_supplies'),
-                    $this->patrolsPerDay(),
-                    Time::db($now),
-                    Time::db($now),
-                ],
-            );
-            $row = $this->mustRow($playerId);
-        }
+        return $this->state($this->freshRow($playerId, $now, false));
+    }
 
-        $today = GameClock::addDays($this->clock->day($now), Row::int($row, 'day_offset'));
-        if (GameClock::daysBetween(Row::string($row, 'game_day'), $today) > 0) {
-            // Only rolls over a day that is still behind, so two pages opened at once reset it once.
-            $this->db->execute(
-                'UPDATE player_state SET game_day = ?, health = ?, patrols_left = ?, out_until_reset = 0, updated_at = ?'
-                . ' WHERE player_id = ? AND game_day < ?',
-                [$today, $this->maxHealth(), $this->patrolsPerDay(), Time::db($now), $playerId, $today],
-            );
-            $row = $this->mustRow($playerId);
-        }
+    /**
+     * Like current(), but the row stays locked until the transaction ends, so nothing else can
+     * change the player's day in between. Call it inside Database::transaction(), then save().
+     */
+    public function lock(int $playerId, \DateTimeInterface $now): PlayerState
+    {
+        // current() makes the row first, so the locking read always finds one.
+        $this->current($playerId, $now);
 
-        return $this->state($row);
+        return $this->state($this->freshRow($playerId, $now, true));
+    }
+
+    /**
+     * Store health, supplies, patrols left, the lock and XP. Only for a state from lock(), in the
+     * same transaction.
+     */
+    public function save(PlayerState $state, \DateTimeInterface $now): void
+    {
+        $this->db->execute(
+            'UPDATE player_state SET health = ?, supplies = ?, patrols_left = ?, out_until_reset = ?, xp = ?, updated_at = ?'
+            . ' WHERE player_id = ? AND game_day = ?',
+            [
+                $state->health,
+                $state->supplies,
+                $state->patrolsLeft,
+                $state->outUntilReset ? 1 : 0,
+                $state->xp,
+                Time::db($now),
+                $state->playerId,
+                $state->gameDay,
+            ],
+        );
     }
 
     // The dev tools --------------------------------------------------------------------------
@@ -90,8 +104,8 @@ final class PlayerStates
             throw new \InvalidArgumentException('Your game day is as far ahead as it can go.');
         }
         $this->db->execute(
-            'UPDATE player_state SET game_day = ?, day_offset = day_offset + 1, health = ?, patrols_left = ?,'
-            . ' out_until_reset = 0, updated_at = ? WHERE player_id = ?',
+            'UPDATE player_state SET game_day = ?, day_offset = day_offset + 1, health = ' . self::RESET_HEALTH . ','
+            . ' patrols_left = ?, out_until_reset = 0, updated_at = ? WHERE player_id = ?',
             [GameClock::addDays($state->gameDay, 1), $state->maxHealth, $state->patrolsPerDay, Time::db($now), $playerId],
         );
 
@@ -197,19 +211,62 @@ final class PlayerStates
     }
 
     /**
+     * The player's row in their current game day: made on the first visit, and rolled over when
+     * a daily reset has passed since the game last saw them.
+     *
+     * @return array<string, mixed>
+     */
+    private function freshRow(int $playerId, \DateTimeInterface $now, bool $forUpdate): array
+    {
+        $row = $this->row($playerId, $forUpdate);
+        if ($row === null) {
+            $this->db->execute(
+                'INSERT INTO player_state (player_id, game_day, level, health, supplies, patrols_left, created_at, updated_at)'
+                . ' VALUES (?, ?, 1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE player_id = player_id',
+                [
+                    $playerId,
+                    $this->clock->day($now),
+                    $this->maxHealth(),
+                    $this->balance->int('economy.starting_supplies'),
+                    $this->patrolsPerDay(),
+                    Time::db($now),
+                    Time::db($now),
+                ],
+            );
+            $row = $this->mustRow($playerId, $forUpdate);
+        }
+
+        $today = GameClock::addDays($this->clock->day($now), Row::int($row, 'day_offset'));
+        if (GameClock::daysBetween(Row::string($row, 'game_day'), $today) > 0) {
+            // Only rolls over a day that is still behind, so two pages opened at once reset it once.
+            $this->db->execute(
+                'UPDATE player_state SET game_day = ?, health = ' . self::RESET_HEALTH . ', patrols_left = ?,'
+                . ' out_until_reset = 0, updated_at = ? WHERE player_id = ? AND game_day < ?',
+                [$today, $this->maxHealth(), $this->patrolsPerDay(), Time::db($now), $playerId, $today],
+            );
+            $row = $this->mustRow($playerId, $forUpdate);
+        }
+
+        return $row;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
-    private function row(int $playerId): ?array
+    private function row(int $playerId, bool $forUpdate = false): ?array
     {
-        return $this->db->fetchOne('SELECT ' . self::COLUMNS . ' FROM player_state WHERE player_id = ?', [$playerId]);
+        return $this->db->fetchOne(
+            'SELECT ' . self::COLUMNS . ' FROM player_state WHERE player_id = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
+            [$playerId],
+        );
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function mustRow(int $playerId): array
+    private function mustRow(int $playerId, bool $forUpdate = false): array
     {
-        return $this->row($playerId) ?? throw new \RuntimeException(sprintf('No game state for player %d.', $playerId));
+        return $this->row($playerId, $forUpdate) ?? throw new \RuntimeException(sprintf('No game state for player %d.', $playerId));
     }
 
     /**
@@ -231,6 +288,7 @@ final class PlayerStates
             min(Row::int($row, 'patrols_left'), $this->patrolsPerDay()),
             $this->patrolsPerDay(),
             Row::int($row, 'out_until_reset') === 1,
+            Row::int($row, 'xp'),
         );
     }
 }

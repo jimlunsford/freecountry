@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a heavyset gunman with a shotgun in front of a pickup truck</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="272" width="640" height="88" fill="#121710"/>
+  <g fill="#1f2519">
+    <path d="M360 272 L362 228 L452 228 L456 176 L526 176 L546 214 L612 220 L620 272 Z"/>
+    <rect x="462" y="166" width="58" height="7"/>
+  </g>
+  <g fill="#141a10">
+    <circle cx="410" cy="274" r="22"/>
+    <circle cx="570" cy="274" r="22"/>
+    <path d="M468 186 L520 186 L534 212 L464 212 Z"/>
+  </g>
+  <g fill="#3a4331">
+    <path d="M160 168 Q210 150 260 168 L272 276 L148 276 Z"/>
+    <path d="M152 276 H268 L262 340 H226 L210 300 L194 340 H158 Z"/>
+    <circle cx="210" cy="132" r="26"/>
+  </g>
+  <path d="M182 126 Q184 98 210 98 Q236 98 238 126 Z" fill="#5d6a4c"/>
+  <path d="M120 236 L316 200" stroke="#5d6a4c" stroke-width="11" stroke-linecap="round"/>
+  <path d="M168 230 L236 212" stroke="#3a4331" stroke-width="18" stroke-linecap="round"/>
+</svg>

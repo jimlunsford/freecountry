@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a stalled car and scattered crates across a dark county road</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <path fill="#141a10" d="M0 206 Q40 196 80 204 T160 200 T240 206 T320 198 T400 204 T480 196 T560 204 T640 200 V214 H0 Z"/>
+  <polygon points="0,212 304,206 120,360 0,360" fill="#121710"/>
+  <polygon points="336,206 640,212 640,360 520,360" fill="#10140d"/>
+  <polygon points="304,206 336,206 520,360 120,360" fill="#1f2519"/>
+  <g fill="#3a4331">
+    <path d="M228 286 L234 250 L270 244 L292 220 L366 218 L392 244 L436 250 L440 286 Z"/>
+    <path d="M300 226 L360 224 L378 244 L292 246 Z" fill="#141a10"/>
+    <path d="M392 244 L420 210 L430 214 L404 248 Z" fill="#5d6a4c"/>
+  </g>
+  <g fill="#141a10">
+    <circle cx="270" cy="290" r="16"/>
+    <circle cx="404" cy="290" r="16"/>
+  </g>
+  <g fill="#5d6a4c">
+    <rect x="152" y="296" width="44" height="30" transform="rotate(-12 174 311)"/>
+    <rect x="460" y="300" width="40" height="28" transform="rotate(9 480 314)"/>
+    <rect x="208" y="318" width="30" height="22" transform="rotate(20 223 329)"/>
+    <rect x="500" y="262" width="28" height="20"/>
+  </g>
+  <g stroke="#3a4331" stroke-width="2" fill="none">
+    <path d="M152 306 H196 M174 296 V326" transform="rotate(-12 174 311)"/>
+    <path d="M460 314 H500 M480 300 V328" transform="rotate(9 480 314)"/>
+  </g>
+  <rect x="234" y="256" width="10" height="7" fill="#ff6a5c" opacity="0.8"/>
+</svg>

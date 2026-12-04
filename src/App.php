@@ -25,7 +25,14 @@ use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Database\Database;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Combat\Combat;
+use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Dice;
+use FreeCountry\Game\Patrol\PatrolRules;
+use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\RandomDice;
 use FreeCountry\Http\CurlHttpClient;
 use FreeCountry\Http\HttpClient;
 use FreeCountry\Http\MatchStatus;
@@ -90,9 +97,12 @@ final class App
     private ?SignUp $signUp = null;
     private ?Palette $palette = null;
     private ?PlayerStates $playerStates = null;
+    private ?Catalog $catalog = null;
+    private ?Dice $dice;
+    private ?Patrols $patrols = null;
 
     /**
-     * Tests pass their own session, clock, HTTP client and mailer. The real ones are built
+     * Tests pass their own session, clock, HTTP client, mailer and dice. The real ones are built
      * from the config when first needed.
      */
     public function __construct(
@@ -103,11 +113,13 @@ final class App
         ?GameClock $clock = null,
         ?HttpClient $http = null,
         ?Mailer $mailer = null,
+        ?Dice $dice = null,
     ) {
         $this->session = $session ?? new NativeSession($config->secureCookies());
         $this->clock = $clock;
         $this->http = $http;
         $this->mailer = $mailer;
+        $this->dice = $dice;
         $this->errors = new ErrorHandler(
             $logger,
             function (string $reference): void {
@@ -341,6 +353,38 @@ final class App
     public function playerStates(): PlayerStates
     {
         return $this->playerStates ??= new PlayerStates($this->db(), $this->clock(), $this->balance());
+    }
+
+    /**
+     * The enemies and patrol events by id, from config/enemies.php and config/events.php.
+     */
+    public function catalog(): Catalog
+    {
+        return $this->catalog ??= Catalog::load($this->root . '/config');
+    }
+
+    /**
+     * Every random roll in the game. Unpredictable in production; tests pass their own.
+     */
+    public function dice(): Dice
+    {
+        return $this->dice ??= new RandomDice();
+    }
+
+    /**
+     * Patrols, events and fights.
+     */
+    public function patrols(): Patrols
+    {
+        return $this->patrols ??= new Patrols(
+            $this->db(),
+            $this->playerStates(),
+            $this->catalog(),
+            PatrolRules::fromBalance($this->balance()),
+            new Combat(CombatRules::fromBalance($this->balance()), $this->dice()),
+            $this->dice(),
+            $this->logger,
+        );
     }
 
     /**

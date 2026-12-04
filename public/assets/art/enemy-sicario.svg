@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a hooded gunman beside a car with its headlights on</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ebe8dc" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ebe8dc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="270" width="640" height="90" fill="#121710"/>
+  <g fill="#1f2519">
+    <path d="M300 270 L304 228 L350 222 L380 190 L480 188 L520 222 L586 230 L594 270 Z"/>
+  </g>
+  <g fill="#141a10">
+    <circle cx="360" cy="272" r="20"/>
+    <circle cx="540" cy="272" r="20"/>
+    <path d="M392 196 L470 196 L496 220 L384 222 Z"/>
+  </g>
+  <path d="M586 236 L640 216 V292 L590 258 Z" fill="url(#beam)"/>
+  <rect x="578" y="236" width="12" height="10" fill="#ebe8dc" opacity="0.85"/>
+  <g fill="#3a4331">
+    <path d="M150 176 Q180 166 210 176 L218 270 L142 270 Z"/>
+    <path d="M144 270 H216 L212 336 H188 L180 296 L172 336 H148 Z"/>
+    <path d="M152 156 Q150 110 180 108 Q210 110 208 156 L204 172 H156 Z"/>
+    <path d="M206 190 L248 206 L244 216 L202 202 Z"/>
+  </g>
+  <circle cx="180" cy="148" r="14" fill="#141a10"/>
+  <rect x="244" y="200" width="22" height="9" fill="#5d6a4c"/>
+</svg>

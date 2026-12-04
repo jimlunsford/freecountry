@@ -1,0 +1,316 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Controller;
+
+use FreeCountry\Account\Auth;
+use FreeCountry\Account\Player;
+use FreeCountry\Clock\GameClock;
+use FreeCountry\Game\Combat\Move;
+use FreeCountry\Game\Patrol\Patrol;
+use FreeCountry\Game\Patrol\PatrolRefused;
+use FreeCountry\Game\Patrol\Patrols;
+use FreeCountry\Game\Patrol\PatrolStatus;
+use FreeCountry\Game\Patrol\Refusal;
+use FreeCountry\Game\Patrol\Risk;
+use FreeCountry\Game\PlayerState;
+use FreeCountry\Game\PlayerStates;
+use FreeCountry\Http\Request;
+use FreeCountry\Http\Response;
+use FreeCountry\Support\Flash;
+use FreeCountry\View\PatrolText;
+use FreeCountry\View\View;
+
+/**
+ * The Patrol tab: pick a risk, play the event or the fight, read the result.
+ *
+ *   GET  /patrol         The open event or fight, or the risk picker.
+ *   POST /patrol         Start a patrol.
+ *   POST /patrol/choice  Make the event's choice.
+ *   POST /patrol/move    Play a move in the fight.
+ *   GET  /patrol/result  The latest patrol's result.
+ *
+ * Every POST redirects, so a reload never sends a form again. A refused form changes nothing
+ * and the next page says why.
+ */
+final class PatrolController
+{
+    /** What the placeholder event scene shows. */
+    private const EVENT_ALT = 'A stalled car and scattered crates across a dark county road.';
+
+    public function __construct(
+        private readonly View $view,
+        private readonly GameClock $clock,
+        private readonly Auth $auth,
+        private readonly PlayerStates $states,
+        private readonly Patrols $patrols,
+        private readonly PatrolText $text,
+        private readonly Flash $flash,
+    ) {
+    }
+
+    public function show(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $player = $this->auth->player($request, $now);
+        if ($player === null) {
+            return Response::redirect('/login', 302);
+        }
+
+        $state = $this->states->current($player->id, $now);
+        $patrol = $this->patrols->latest($player->id);
+
+        return match ($patrol?->status) {
+            PatrolStatus::Event => $this->eventPage($state, $patrol, $now),
+            PatrolStatus::Fight => $this->fightPage($state, $patrol, $now),
+            default => $this->pickPage($state, $patrol, $now),
+        };
+    }
+
+    public function start(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $player = $this->auth->player($request, $now);
+        if ($player === null) {
+            return Response::redirect('/login', 302);
+        }
+
+        $risk = Risk::tryFrom($request->postString('risk') ?? '');
+        $serial = self::number($request->postString('patrol'));
+        if ($risk === null || $serial === null) {
+            return $this->refused($player, Refusal::PatrolStale, $now);
+        }
+
+        try {
+            $this->patrols->start($player->id, $serial, $risk, $now);
+        } catch (PatrolRefused $refused) {
+            return $this->refused($player, $refused->refusal, $now);
+        }
+
+        return Response::redirect('/patrol');
+    }
+
+    public function choose(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $player = $this->auth->player($request, $now);
+        if ($player === null) {
+            return Response::redirect('/login', 302);
+        }
+
+        $serial = self::number($request->postString('patrol'));
+        if ($serial === null) {
+            return $this->refused($player, Refusal::ChoiceStale, $now);
+        }
+
+        try {
+            $patrol = $this->patrols->choose($player->id, $serial, $request->postString('choice') ?? '', $now);
+        } catch (PatrolRefused $refused) {
+            return $this->refused($player, $refused->refusal, $now);
+        }
+
+        return Response::redirect($patrol->isOpen() ? '/patrol' : '/patrol/result');
+    }
+
+    public function move(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $player = $this->auth->player($request, $now);
+        if ($player === null) {
+            return Response::redirect('/login', 302);
+        }
+
+        $serial = self::number($request->postString('patrol'));
+        $round = self::number($request->postString('round'));
+        $move = Move::tryFrom($request->postString('move') ?? '');
+        if ($serial === null || $round === null) {
+            return $this->refused($player, Refusal::MoveStale, $now);
+        }
+        if ($move === null) {
+            return $this->refused($player, Refusal::MoveNotAllowed, $now);
+        }
+
+        try {
+            $patrol = $this->patrols->move($player->id, $serial, $round, $move, $now);
+        } catch (PatrolRefused $refused) {
+            return $this->refused($player, $refused->refusal, $now);
+        }
+
+        return Response::redirect($patrol->isOpen() ? '/patrol#fight' : '/patrol/result');
+    }
+
+    public function result(Request $request): Response
+    {
+        $now = $this->clock->now();
+        $player = $this->auth->player($request, $now);
+        if ($player === null) {
+            return Response::redirect('/login', 302);
+        }
+
+        $state = $this->states->current($player->id, $now);
+        $patrol = $this->patrols->latest($player->id);
+        if ($patrol === null || $patrol->isOpen()) {
+            return Response::redirect('/patrol', 302);
+        }
+
+        $fight = $patrol->fight;
+        $blocked = $this->patrols->blocked($state, $patrol);
+
+        if ($patrol->status === PatrolStatus::Done) {
+            $event = $this->text->event($patrol->eventId ?? '');
+            $heading = $event['title'];
+            $lines = $this->text->choiceLines($patrol);
+            $art = 'scene-event';
+            $artAlt = self::EVENT_ALT;
+            $kicker = $patrol->risk->title();
+        } else {
+            if ($fight === null) {
+                throw new \LogicException('A finished fight has no fight stored.');
+            }
+            $heading = match ($patrol->status) {
+                PatrolStatus::Won => 'You won',
+                PatrolStatus::Lost => 'You lost',
+                default => 'You fell back',
+            };
+            $lines = [$this->text->headline($patrol)];
+            $art = 'enemy-' . $fight->enemyId;
+            $artAlt = $this->text->enemyName($fight->enemyId);
+            $kicker = $patrol->risk->title() . ': ' . $this->text->enemyName($fight->enemyId);
+        }
+
+        return Response::html($this->view->page('patrol/result', [
+            'pageTitle' => $heading,
+            'activeTab' => 'patrol',
+            'patrol' => $patrol,
+            'state' => $state,
+            'kicker' => $kicker,
+            'heading' => $heading,
+            'lines' => $lines,
+            'art' => $art,
+            'artAlt' => $artAlt,
+            'lossLine' => $patrol->status === PatrolStatus::Lost ? $this->text->lossLine($patrol) : '',
+            'log' => $fight === null ? [] : $this->text->log($fight),
+            'blocked' => $blocked,
+            'flash' => $this->flash->take(),
+        ] + $this->clockData($now)));
+    }
+
+    private function pickPage(PlayerState $state, ?Patrol $latest, \DateTimeImmutable $now): Response
+    {
+        return Response::html($this->view->page('patrol/pick', [
+            'pageTitle' => 'Patrol',
+            'activeTab' => 'patrol',
+            'state' => $state,
+            'serial' => $latest->serial ?? 0,
+            'blocked' => $this->patrols->blocked($state, $latest),
+            'flash' => $this->flash->take(),
+        ] + $this->clockData($now)));
+    }
+
+    private function eventPage(PlayerState $state, Patrol $patrol, \DateTimeImmutable $now): Response
+    {
+        $event = $this->text->event($patrol->eventId ?? '');
+
+        return Response::html($this->view->page('patrol/event', [
+            'pageTitle' => $event['title'],
+            'activeTab' => 'patrol',
+            'state' => $state,
+            'patrol' => $patrol,
+            'event' => $event,
+            'artAlt' => self::EVENT_ALT,
+            'flash' => $this->flash->take(),
+        ] + $this->clockData($now)));
+    }
+
+    private function fightPage(PlayerState $state, Patrol $patrol, \DateTimeImmutable $now): Response
+    {
+        $fight = $patrol->fight ?? throw new \LogicException('An open fight has no fight stored.');
+        $enemy = $this->patrols->catalog()->enemy($fight->enemyId);
+        $fighter = $this->patrols->fighter($state);
+        $rules = $this->patrols->combat()->rules();
+        $name = $this->text->enemyName($fight->enemyId);
+
+        $moves = [];
+        foreach (Move::cases() as $move) {
+            $moves[] = [
+                'move' => $move,
+                'allowed' => $this->patrols->combat()->allows($fight, $move, $fighter),
+                'note' => match ($move) {
+                    Move::Attack => $fight->aimed ? 'Aimed shot' : '',
+                    Move::Aim => 'Next attack hits harder',
+                    Move::TakeCover => 'Less damage this round',
+                    Move::Bandage => match (true) {
+                        $state->health >= $state->maxHealth => 'Health is full',
+                        $state->supplies < $rules->bandageCost => sprintf('Costs %d supplies. You carry %d.', $rules->bandageCost, $state->supplies),
+                        default => sprintf('+%d health for %d supplies', $rules->bandageHeal, $rules->bandageCost),
+                    },
+                    Move::FallBack => 'Try to get away',
+                    Move::FightItOut => 'Attack until it ends',
+                },
+            ];
+        }
+
+        return Response::html($this->view->page('patrol/fight', [
+            'pageTitle' => $name,
+            'activeTab' => 'patrol',
+            'state' => $state,
+            'patrol' => $patrol,
+            'fight' => $fight,
+            'enemyName' => $name,
+            'role' => $enemy->role->label(),
+            'card' => $this->text->card($fight),
+            'eventLines' => $this->text->choiceLines($patrol),
+            'lastRound' => $this->text->lastRound($fight),
+            'log' => $this->text->log($fight),
+            'moves' => $moves,
+            'flash' => $this->flash->take(),
+        ] + $this->clockData($now)));
+    }
+
+    /**
+     * Say why, then go where the patrol stands: the open patrol, the latest result or the picker.
+     */
+    private function refused(Player $player, Refusal $refusal, \DateTimeImmutable $now): Response
+    {
+        $nextReset = $this->clock->nextReset($now);
+        $stale = in_array($refusal, [Refusal::PatrolStale, Refusal::ChoiceStale, Refusal::MoveStale], true);
+        $this->flash->set($stale ? Flash::INFO : Flash::ALERT, $refusal->message($this->clock->dailyReset() . ' ' . $this->clock->zoneLabel($nextReset)));
+
+        $latest = $this->patrols->latest($player->id);
+        $where = match (true) {
+            $latest === null => '/patrol',
+            $latest->isOpen() => '/patrol',
+            $stale => '/patrol/result',
+            default => '/patrol',
+        };
+
+        return Response::redirect($where);
+    }
+
+    /**
+     * The status strip's clock and the feed's time.
+     *
+     * @return array{resetTime: string, resetZone: string, secondsLeft: int, feedTime: string, feedZone: string}
+     */
+    private function clockData(\DateTimeImmutable $now): array
+    {
+        $nextReset = $this->clock->nextReset($now);
+
+        return [
+            'resetTime' => $this->clock->dailyReset(),
+            'resetZone' => $this->clock->zoneLabel($nextReset),
+            'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
+            'feedTime' => $this->clock->time($now),
+            'feedZone' => $this->clock->zoneLabel($now),
+        ];
+    }
+
+    /**
+     * A whole number from a form, or null.
+     */
+    private static function number(?string $value): ?int
+    {
+        return $value !== null && preg_match('/\A\d{1,9}\z/', $value) === 1 ? (int) $value : null;
+    }
+}

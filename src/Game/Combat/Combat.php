@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Game\Combat;
+
+use FreeCountry\Game\Dice;
+use FreeCountry\Game\Enemy;
+
+/**
+ * The fight engine. It starts fights and plays moves, and it never touches the database: the
+ * patrol code stores what it returns.
+ *
+ * A round is the player's move, then the enemy's answer, unless the move ended the fight. Every
+ * roll comes from the dice, in this order, so a test can script a fight:
+ *
+ *   Attack     to hit (1 to 100), then the swing if it hits (see CombatRules::swingRange()).
+ *   Fall back  to get away (1 to 100).
+ *   The enemy  to hit (1 to 100), then the swing if it hits. After a failed fall back there is
+ *              no roll to hit: that hit can't miss.
+ *
+ * Starting a fight rolls once, for the seed that picks the log's lines.
+ */
+final class Combat
+{
+    /** The largest seed. */
+    public const SEED_MAX = 2147483647;
+
+    /**
+     * Fight it out plays at most this many rounds in one go. Every fight ends long before: a
+     * shot hits at least min_hit_percent of the time and always does damage. This only stops a
+     * loop if the balance file ever breaks that.
+     */
+    private const FIGHT_IT_OUT_LIMIT = 500;
+
+    public function __construct(
+        private readonly CombatRules $rules,
+        private readonly Dice $dice,
+    ) {
+    }
+
+    public function rules(): CombatRules
+    {
+        return $this->rules;
+    }
+
+    /**
+     * A new fight with the enemy at full health, and its contact line in the log.
+     */
+    public function start(Enemy $enemy, Fighter $player, int $at): Fight
+    {
+        $stats = $this->rules->enemy($enemy->role);
+        $seed = $this->dice->roll(0, self::SEED_MAX);
+
+        return new Fight(
+            $enemy->id,
+            $stats,
+            $stats->health,
+            0,
+            false,
+            FightStatus::Open,
+            $seed,
+            [new LogEntry(LogLine::Contact, 0, $at, $player->health)],
+        );
+    }
+
+    /**
+     * True when the player may pick the move now. Bandage needs health below full; every move
+     * needs an open fight. Bandage with too few supplies is allowed: it heals nothing.
+     */
+    public function allows(Fight $fight, Move $move, Fighter $player): bool
+    {
+        if (!$fight->isOpen()) {
+            return false;
+        }
+
+        return $move !== Move::Bandage || $player->health < $player->maxHealth;
+    }
+
+    /**
+     * Play one move. Fight it out plays Attack until the fight ends.
+     */
+    public function play(Fight $fight, Move $move, Fighter $player, int $at): MoveResult
+    {
+        if (!$this->allows($fight, $move, $player)) {
+            throw new \InvalidArgumentException(sprintf('%s isn\'t allowed now.', $move->label()));
+        }
+
+        if ($move !== Move::FightItOut) {
+            return $this->round($fight, $move, $player, $at);
+        }
+
+        $fight = $this->withEntries($fight, [new LogEntry(LogLine::FightItOut, $fight->round + 1, $at, $player->health)]);
+        $result = new MoveResult($fight, $player);
+        for ($rounds = 0; $result->fight->isOpen() && $rounds < self::FIGHT_IT_OUT_LIMIT; $rounds++) {
+            $result = $this->round($result->fight, Move::Attack, $result->player, $at);
+        }
+
+        return $result;
+    }
+
+    private function round(Fight $fight, Move $move, Fighter $player, int $at): MoveResult
+    {
+        $round = $fight->round + 1;
+        $enemy = $fight->enemy;
+        $enemyHealth = $fight->enemyHealth;
+        $health = $player->health;
+        $supplies = $player->supplies;
+        $aimed = $fight->aimed;
+        $defense = $player->defense;
+        $status = FightStatus::Open;
+        $sureHit = false;
+        $log = [];
+        $entry = static function (LogLine $line, ?int $dmg = null, ?int $heal = null, ?int $cost = null) use (&$log, &$health, $round, $at): void {
+            $log[] = new LogEntry($line, $round, $at, $health, $dmg, $heal, $cost);
+        };
+
+        switch ($move) {
+            case Move::Attack:
+            case Move::FightItOut:
+                $chance = $this->rules->hitChance($player->attack, $enemy->defense, $aimed ? $this->rules->aimHitBonus : 0);
+                if ($this->dice->percent($chance)) {
+                    $dmg = $this->rules->damage($player->attack, $enemy->defense, $this->swing(), $aimed ? $this->rules->aimDamagePercent : 0);
+                    $enemyHealth = max(0, $enemyHealth - $dmg);
+                    $entry($aimed ? LogLine::AimedShotHit : LogLine::AttackHit, $dmg);
+                } else {
+                    $entry($aimed ? LogLine::AimedShotMiss : LogLine::AttackMiss);
+                }
+                $aimed = false;
+                break;
+
+            case Move::Aim:
+                $aimed = true;
+                $entry(LogLine::Aim);
+                break;
+
+            case Move::TakeCover:
+                $aimed = false;
+                $defense += $this->rules->coverDefense;
+                $entry(LogLine::TakeCover);
+                break;
+
+            case Move::Bandage:
+                $aimed = false;
+                $cost = $this->rules->bandageCost;
+                if ($supplies >= $cost) {
+                    $heal = min($this->rules->bandageHeal, $player->maxHealth - $health);
+                    $supplies -= $cost;
+                    $health += $heal;
+                    $entry(LogLine::Bandage, heal: $heal, cost: $cost);
+                } else {
+                    $entry(LogLine::BandageEmpty, cost: $cost);
+                }
+                break;
+
+            case Move::FallBack:
+                $aimed = false;
+                if ($this->dice->percent($this->rules->fallBackPercent)) {
+                    $status = FightStatus::FellBack;
+                    $entry(LogLine::FallBack);
+                } else {
+                    $sureHit = true;
+                }
+                break;
+        }
+
+        if ($enemyHealth <= 0) {
+            $status = FightStatus::Won;
+            $entry(LogLine::Down);
+            $entry(LogLine::Win);
+        } elseif ($status === FightStatus::Open) {
+            $before = $health;
+            if ($sureHit || $this->dice->percent($this->rules->hitChance($enemy->attack, $defense))) {
+                $dmg = $this->rules->damage($enemy->attack, $defense, $this->swing());
+                $health = max(0, $health - $dmg);
+                $entry(match (true) {
+                    $sureHit => LogLine::FallBackCaught,
+                    $move === Move::TakeCover => LogLine::CoverHit,
+                    default => LogLine::EnemyAttack,
+                }, $dmg);
+            } else {
+                $entry(LogLine::EnemyMiss);
+            }
+
+            $low = $this->rules->lowHealth($player->maxHealth);
+            if ($health <= 0) {
+                $status = FightStatus::Lost;
+                $entry(LogLine::Lose);
+            } elseif ($health < $low && $before >= $low) {
+                $entry(LogLine::LowHealth);
+            }
+        }
+
+        $next = new Fight(
+            $fight->enemyId,
+            $enemy,
+            $enemyHealth,
+            $round,
+            $status === FightStatus::Open && $aimed,
+            $status,
+            $fight->seed,
+            [...$fight->log, ...$log],
+        );
+
+        return new MoveResult($next, $player->with($health, $supplies));
+    }
+
+    /**
+     * @param list<LogEntry> $entries
+     */
+    private function withEntries(Fight $fight, array $entries): Fight
+    {
+        return new Fight(
+            $fight->enemyId,
+            $fight->enemy,
+            $fight->enemyHealth,
+            $fight->round,
+            $fight->aimed,
+            $fight->status,
+            $fight->seed,
+            [...$fight->log, ...$entries],
+        );
+    }
+
+    private function swing(): int
+    {
+        [$low, $high] = $this->rules->swingRange();
+
+        return $this->dice->roll($low, $high);
+    }
+}

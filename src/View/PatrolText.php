@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\View;
+
+use FreeCountry\Clock\GameClock;
+use FreeCountry\Content\ContentLoader;
+use FreeCountry\Content\Lines;
+use FreeCountry\Game\Combat\Fight;
+use FreeCountry\Game\Combat\LogEntry;
+use FreeCountry\Game\Combat\LogLine;
+use FreeCountry\Game\Patrol\Patrol;
+use FreeCountry\Game\Patrol\PatrolStatus;
+
+/**
+ * The words on the patrol screens, from the content folder: the enemy's names and card line,
+ * the fight's log, the result headlines and an event choice's lines.
+ *
+ * Which line of a list shows comes from the fight's seed, so a reload shows the same words.
+ */
+final class PatrolText
+{
+    /** The result headlines. */
+    public const AFTER_THE_FIGHT = 'after-the-fight';
+
+    public function __construct(
+        private readonly ContentLoader $content,
+        private readonly GameClock $clock,
+    ) {
+    }
+
+    /**
+     * The enemy's shown name, like "Recon scout".
+     */
+    public function enemyName(string $enemyId): string
+    {
+        return $this->content->dialogue($enemyId)['speaker'];
+    }
+
+    /**
+     * The enemy's name for use inside a line, like "the recon scout".
+     */
+    public function enemyInLine(string $enemyId): string
+    {
+        $dialogue = $this->content->dialogue($enemyId);
+
+        return $dialogue['name_in_line'] ?? $dialogue['speaker'];
+    }
+
+    /**
+     * The line on the enemy's card.
+     */
+    public function card(Fight $fight): string
+    {
+        return $this->line($fight->enemyId, 'card', $fight->seed, 'card', ['enemy' => $this->enemyInLine($fight->enemyId)]);
+    }
+
+    /**
+     * The whole log, oldest first.
+     *
+     * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
+     */
+    public function log(Fight $fight): array
+    {
+        $rows = [];
+        $name = $this->enemyInLine($fight->enemyId);
+        foreach ($fight->log as $index => $entry) {
+            $rows[] = [
+                'time' => $this->clock->time(new \DateTimeImmutable('@' . $entry->at)),
+                'round' => $entry->round,
+                'text' => $this->entryText($fight, $index, $entry, $name),
+                'values' => self::values($entry),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The lines of the latest round: what just happened. Before the first move, the contact line.
+     *
+     * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
+     */
+    public function lastRound(Fight $fight): array
+    {
+        return array_values(array_filter($this->log($fight), static fn (array $row): bool => $row['round'] === $fight->round));
+    }
+
+    /**
+     * The headline over a fight's result.
+     */
+    public function headline(Patrol $patrol): string
+    {
+        $fight = $patrol->fight;
+        $key = match ($patrol->status) {
+            PatrolStatus::Won => 'win',
+            PatrolStatus::Lost => 'lose',
+            PatrolStatus::FellBack => 'fell_back',
+            default => null,
+        };
+        if ($fight === null || $key === null) {
+            throw new \LogicException('Only a finished fight has a headline.');
+        }
+
+        return $this->line(self::AFTER_THE_FIGHT, $key, $fight->seed, 'headline', [
+            'enemy' => $this->enemyInLine($fight->enemyId),
+            'xp' => $patrol->changes->xp,
+            'supplies' => $patrol->changes->supplies,
+        ]);
+    }
+
+    /**
+     * The line that goes under every loss.
+     */
+    public function lossLine(Patrol $patrol): string
+    {
+        return $this->line(self::AFTER_THE_FIGHT, 'out_until_reset', $patrol->fight->seed ?? 0, 'loss', [
+            'enemy' => $patrol->fight === null ? '' : $this->enemyInLine($patrol->fight->enemyId),
+        ]);
+    }
+
+    /**
+     * The event as the content tells it: title, scene and choices.
+     *
+     * @return array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>, sometimes: list<string>}>}
+     */
+    public function event(string $eventId): array
+    {
+        return $this->content->event($eventId);
+    }
+
+    /**
+     * What the player reads after their choice: the choice's lines, or its "sometimes" lines.
+     * Either may be empty.
+     *
+     * @return list<string>
+     */
+    public function choiceLines(Patrol $patrol): array
+    {
+        if ($patrol->eventId === null || $patrol->choiceId === null) {
+            return [];
+        }
+
+        foreach ($this->event($patrol->eventId)['choices'] as $choice) {
+            if ($choice['id'] === $patrol->choiceId) {
+                return $patrol->sometimes ? $choice['sometimes'] : $choice['text'];
+            }
+        }
+
+        return [];
+    }
+
+    private function entryText(Fight $fight, int $index, LogEntry $entry, string $name): string
+    {
+        $file = $entry->line->isEnemys() ? $fight->enemyId : LogLine::COMBAT_LOG;
+
+        return $this->line($file, $entry->line->value, $fight->seed, 'log-' . $index, ['enemy' => $name] + $entry->values());
+    }
+
+    /**
+     * @param array<string, string|int> $values
+     */
+    private function line(string $file, string $key, int $seed, string $salt, array $values): string
+    {
+        return Lines::fill(Lines::pick($this->content->dialogueLines($file, $key), $seed, $salt), $values);
+    }
+
+    /**
+     * The numbers shown beside a line: damage, health back, supplies spent. Each with its sign
+     * and unit, so color is never the only signal.
+     *
+     * @return list<array{text: string, kind: string}>
+     */
+    private static function values(LogEntry $entry): array
+    {
+        $values = [];
+        if ($entry->dmg !== null && ($entry->line->hurtsThePlayer() || $entry->line->hurtsTheEnemy())) {
+            $values[] = ['text' => sprintf('-%d HP', $entry->dmg), 'kind' => 'damage'];
+        }
+        if ($entry->line === LogLine::Bandage) {
+            $values[] = ['text' => sprintf('+%d HP', $entry->heal ?? 0), 'kind' => 'heal'];
+            $values[] = ['text' => sprintf('-%d supplies', $entry->cost ?? 0), 'kind' => 'loot'];
+        }
+
+        return $values;
+    }
+}

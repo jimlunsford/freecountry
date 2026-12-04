@@ -484,3 +484,202 @@ built.
   test browser builds, and each finished test, sits in a reference cycle, so PHP closed its database
   connection only when its cycle collector happened to run. The suite could pass MariaDB's default
   limit of 151 connections. Now it peaks at 3.
+
+## Phase 2, prompt 2: patrol and fights
+
+### Patrols
+
+- **A patrol is a fight or an event, decided when it starts.** First the risk's event chance: Quiet 25,
+  Patrol 20 and Hunt 15 percent. Otherwise an enemy: a role by the risk's role weights, a side by the
+  faction weights (half Russia, half El Corredor), then one enemy of that role and side, each as likely
+  as the next. If a side ever has no enemy of a role, any enemy of the role can come. Every event is as
+  likely as the next.
+- **The role weights:** Quiet 55 scouts, 25 riflemen, 15 specialists and 5 heavies. Patrol 22, 36, 28
+  and 14. Hunt 5, 15, 30 and 50. Patrol's were tuned with the day simulator, so a careful Patrol player
+  loses about 1 day in 5.
+- **A patrol uses one of the day's 15 when it starts, whatever it runs into.** A fight that an event
+  turns into is part of the same patrol.
+- **Pay:** Quiet 50, Patrol 100 and Hunt 200 percent of the enemy's XP and supplies, rounded to the
+  nearest whole number, halves up. Supplies found in events are paid the same way. Losses are never
+  scaled: an event's lost supplies and health are the same at every risk.
+- **Events:** supplies small 5 and medium 12. Health small 10 and medium 25 percent of full health. A
+  two-way choice ends its "sometimes" way 25 percent of the time. Lost health never drops a player below
+  1, and lost supplies come out of carried supplies and never go below 0. An event that turns into a
+  fight starts it at once, at the patrol's risk, and the win pays at that risk.
+- **No patrol starts while a fight is open or an event waits for its choice,** nor while out until 0400,
+  with no patrols left, or with no health.
+- **XP is stored in player_state now** (migration 0012). Levels come in Phase 3.
+
+### Fights: the formulas in plain words
+
+The numbers are in config/balance.php, under `player`, `combat` and `enemies`.
+
+- **Stats.** The player has 100 health, Attack 12 and Defense 6. Phase 3 adds levels, gear and the
+  background on top. Each enemy role has its own numbers, and every enemy of a role uses them:
+
+  | Role | Health | Attack | Defense | XP a win | Supplies a win |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Scout | 24 | 8 | 2 | 10 | 30 |
+  | Rifleman | 30 | 13 | 3 | 15 | 45 |
+  | Specialist | 32 | 15 | 4 | 20 | 55 |
+  | Heavy | 36 | 20 | 5 | 30 | 70 |
+
+  XP and supplies are a win's pay on Patrol.
+- **A round** is the player's move, then the enemy's answer, unless the move ended the fight.
+- **The chance to hit** starts at 75 percent when Attack equals Defense. Each point of the shooter's
+  Attack above the target's Defense adds 2, and each point below takes 2 off. An aimed shot adds 30. It
+  never goes below 40 or above 95 percent, so every shot can hit or miss. The player hits a rifleman 93
+  percent of the time. A heavy hits the player 95 percent of the time, or 83 behind cover.
+- **A hit's damage** is the shooter's Attack, times a random swing from 75 to 125 percent, times
+  20 / (20 + the target's Defense), rounded to the nearest whole number, halves up. A hit always does
+  at least 1. An aimed shot does 50 percent more. The player's even swing does 10 to a rifleman. A
+  heavy's even swing does 15 to the player, or 11 behind cover.
+- **Attack** shoots once.
+- **Aim** shoots nothing. The next Attack gets +30 to hit and does 50 percent more. Any other move loses
+  the bonus.
+- **Take cover** adds 10 Defense against the enemy's answer that round.
+- **Bandage** heals 15, up to full, for 20 carried supplies. The button shows the cost. With fewer than
+  20 carried it heals nothing, the empty-bandage line shows, and the enemy still answers. It can't be
+  played at full health.
+- **Fall back** gets away 60 percent of the time: the fight ends with no XP and the patrol counts.
+  Otherwise the enemy gets a hit that can't miss, at its normal damage, and the fight goes on.
+- **Fight it out** plays Attack every round until the fight ends, then shows the whole log. It never
+  bandages or falls back. A waiting aimed shot goes into its first Attack.
+- **The low-health line** shows in the round health drops under 30 percent of full, which is under 30
+  health.
+- **A win** pays the enemy's XP and supplies at the patrol's risk. **A loss** leaves the player at 0
+  health, takes every carried supply, and locks them out until 0400. **Falling back** pays nothing.
+
+### Fights on the server
+
+- **Each player's latest patrol is one row in the patrols table** (migration 0011): the risk, the
+  status, the event and choice, the fight as JSON, and what it changed. The fight's log holds line names
+  and numbers, never words, so the words always come from the content.
+- **A move counts once.** Every patrol action runs in one transaction that locks the player's
+  player_state row, then their patrols row. Every form carries the patrol's serial, and a move's form
+  the round too. A form for anything but the patrol and round as they stand now is refused and changes
+  nothing, so a double tap, a resent form or a second tab can't play a round twice. The screen then says
+  what happened and shows where things stand.
+- **Nothing the player sends sets an outcome.** A form names a risk, a choice or a move. The dice decide
+  the rest.
+- **All randomness comes from one Dice object.** The game uses a secure random source. Tests script
+  each roll, and the simulators use a seeded generator (xoshiro256**), so a run repeats exactly. Rolls
+  come in a fixed order, documented in src/Game/Combat/Combat.php.
+- **A reload never rolls again.** The page reads the stored fight. Which line of a list shows is picked
+  from a seed rolled once when the fight starts, so a reload shows the same words. Changing a list in
+  the content can change which line shows, never a number.
+- **An open fight survives 0400, health and all.** At the reset, health goes to full unless a fight is
+  open. Patrols refill and the lock lifts as usual, but the fight must be finished before the next
+  patrol, so waiting for the reset never dodges a loss. A fight lost after 0400 locks the player out
+  until the next 0400. The dev tools' jump works the same way.
+- **Deleting a player deletes their patrols row.** `bin/player delete` counts it.
+- **Both migrations keep the release before working.** It never reads the patrols table, and the new
+  xp column has a default, so its INSERT still works.
+
+### The content the fights read
+
+- **{enemy} is capitalized where a sentence starts:** at the start of a line, or after a full stop,
+  question mark or exclamation mark.
+- **Each line list may use only the placeholders the game fills in for it.** A placeholder a list
+  doesn't get would show to players as written, braces and all, so bin/content-check refuses it.
+  docs/content-format.md lists what each list gets. Events and the town's lines get none. The aid
+  station's lists get theirs in prompt 3, and until then are checked only against the known names.
+  content-sample/ and the content repo both pass, so no content change was needed.
+- **A choice with no text shows only its numbers.** The format allows it, and Writing Batch 1 has them.
+  A choice that changes nothing says "Nothing changed."
+
+### Healing prices
+
+- **The aid station costs 1 supply a point of health,** so a full heal is 100 supplies, about 2 Patrol
+  wins (48 supplies a win on average). Natural healing takes 240 minutes from empty to full. Prompt 3
+  builds both. The day simulator already pays the aid station's price.
+
+### The simulators
+
+`bin/simulate` runs both, with the numbers in config/balance.php, and prints Markdown tables and the
+targets. `bin/simulate --help` lists its options. The same seed gives the same results. It exits 1 when
+a target misses. The tests run both with seeds 1 and 2, 1,000 fights an enemy and 3,000 days a player.
+
+- **The fight simulator** fights each enemy from full health with Fight it out and no supplies. Each
+  risk's row weighs each enemy by how often a patrol at that risk meets it.
+- **The day simulator** plays a careful player's day: 15 patrols in one sitting, no natural healing (the
+  worst case), starting at full health with 50 supplies. Before each patrol, under half health, they heal
+  to full at the aid station if their carried supplies cover it. In a fight they Bandage when under the
+  low-health line and carrying 20, but never twice in a row, and otherwise Attack. They never fall back.
+  At an event they pick a choice at random. The day ends at a lost fight.
+- **The players:** the Patrol player picks Patrol every time. The hunter picks Hunt, with a Patrol
+  every 5th patrol: 12 Hunts in 15. The Quiet player is there to compare with.
+- **Bandage never twice in a row** keeps the careful player from bandaging forever against a heavy that
+  hits for more than a bandage heals.
+
+Results, from `bin/simulate` (seed 1, 5,000 fights an enemy, 10,000 days a player):
+
+| Enemy | Role | Win rate | Rounds | Health lost | XP a win: Q, P, H | Supplies a win: Q, P, H |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| recon-scout | Scout | 100.0% | 2.91 | 9.3 | 5, 10, 20 | 15, 30, 60 |
+| motor-rifleman | Rifleman | 100.0% | 3.51 | 22.5 | 8, 15, 30 | 23, 45, 90 |
+| dog-team | Specialist | 100.0% | 4.08 | 33.1 | 10, 20, 40 | 28, 55, 110 |
+| vdv-paratrooper | Heavy | 98.8% | 4.69 | 54.1 | 15, 30, 60 | 35, 70, 140 |
+| halcon | Scout | 100.0% | 2.88 | 9.1 | 5, 10, 20 | 15, 30, 60 |
+| sicario | Rifleman | 100.0% | 3.52 | 22.7 | 8, 15, 30 | 23, 45, 90 |
+| enforcer | Specialist | 100.0% | 4.07 | 32.9 | 10, 20, 40 | 28, 55, 110 |
+| monstruo-crew | Heavy | 98.9% | 4.67 | 53.9 | 15, 30, 60 | 35, 70, 140 |
+
+| Risk | Win rate | Rounds | Health lost | XP a win | Supplies a win |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet | 99.9% | 3.32 | 18.4 | 7.0 | 19.9 |
+| Patrol | 99.8% | 3.70 | 27.0 | 17.4 | 48.0 |
+| Hunt | 99.4% | 4.24 | 40.8 | 47.4 | 119.4 |
+
+| Player | Picks | Days lost | Patrols | Wins | XP | Supplies earned | Aid station heals | Bandages |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | Quiet every time | 18.1% | 14.0 | 10.9 | 77 | 224 | 2.5 | 1.7 |
+| Patrol player | Patrol every time | 19.3% | 13.7 | 11.2 | 192 | 542 | 3.8 | 2.3 |
+| Hunter | Hunt, with a Patrol every 5th | 47.4% | 11.3 | 9.4 | 385 | 993 | 4.3 | 3.8 |
+
+Patrols to Bandages are averages for one day.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet | 3 to 5 | 3.32 | Yes |
+| Rounds a fight, Patrol | 3 to 5 | 3.70 | Yes |
+| Rounds a fight, Hunt | 3 to 5 | 4.24 | Yes |
+| Pay against Patrol | Quiet half, Hunt double | Quiet 51%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 19.3% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 47.4% | Yes |
+
+- **The margins:** rounds 3 to 5 at every risk; a full heal 1.6 to 2.4 Patrol wins; days lost 15 to 25
+  percent on Patrol and 40 to 60 percent for the hunter; Quiet and Hunt pay within 1 of half and double
+  for every enemy, for rounding. src/Game/Simulation/Targets.php holds them.
+- **Nearly every fight is won from full health.** Days are lost to fights started hurt: a careful
+  player heals only under half health, and only when their carried supplies cover it. So most losses
+  come from pushing on with low health, as the targets say.
+- **For prompt 3's balance pass: Quiet is safer per fight, not per day.** A careful Quiet player loses
+  about as many days as a Patrol player (18 against 19 percent). Quiet pays half, but the aid station
+  costs the same, so a Quiet player can afford fewer heals. The pay target reads Quiet 51% because half
+  of an odd amount rounds up.
+
+### Screens
+
+- **The patrol screen** picks a risk, each with its meaning in plain words. With no patrol allowed, it
+  says why and the way back is the town.
+- **The fight screen:** the enemy's card (name, role, card line and placeholder portrait), both health
+  bars with numbers, the last round's lines, the moves as big buttons with Fight it out set apart, and
+  the whole log under them once it holds more than the last round. Every move posts one form, which
+  works without JavaScript.
+- **The result screen:** the headline, what changed as numbers, then the next patrol (when allowed) and
+  the town. A loss offers the Aid station, which goes to the town until prompt 3 builds it.
+- **The Patrol tab and the town's Patrol button are live.** The town's button shows the patrols left.
+- **Placeholder art:** enemy-<id> for each of the eight enemies and scene-event. The enemy's picture is
+  the fight's portrait. It fills the scene card's feed, so it is 16:9 like a scene, not square like a
+  speaker's portrait. All nine are upgrade candidates in docs/design.md.
+
+### Tests
+
+- **Fights are tested roll by roll.** ScriptedDice (tests/Support) rolls the numbers a test lists and
+  fails on a roll outside the asked range or one more than the script holds, so a test that no longer
+  matches the rules fails instead of quietly playing out differently.
+- **The flow tests play whole requests** with the sample content: the pick screen, a fight, a reload, a
+  resent move, a win, a loss and its lock, falling back, an event, and the dev tools' jump with a fight
+  open.

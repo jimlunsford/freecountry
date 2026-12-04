@@ -55,7 +55,9 @@ final class TownTest extends AccountTestCase
         ] as $expected) {
             self::assertStringContainsString($expected, $town->body);
         }
-        self::assertSame(3, substr_count($town->body, '<span class="btn__note">Soon</span>'), 'Patrol, Aid station and Scavenger are not built yet.');
+        self::assertSame(2, substr_count($town->body, '<span class="btn__note">Soon</span>'), 'Aid station and Scavenger are not built yet.');
+        self::assertStringContainsString('href="/patrol"', $town->body);
+        self::assertStringContainsString('<span class="btn__note">15 left today</span>', $town->body);
         self::assertStringContainsString(self::order('2026-12-03'), $town->body);
         self::assertStringContainsString(self::loudspeaker('2026-12-03'), $town->body);
         self::assertStringNotContainsString('Out until', $town->body);

@@ -7,7 +7,8 @@ declare(strict_types=1);
  *
  *   1. Art at the top, framed as a drone feed.
  *   2. Story text in the middle.
- *   3. Two to four big actions at the bottom, where the thumb lands.
+ *   3. Two to four big actions at the bottom, where the thumb lands. A screen with more to
+ *      offer, like a fight's moves, passes its own controls instead.
  *
  * @var \FreeCountry\View\View $view
  * @var string $heading The screen's heading.
@@ -20,7 +21,8 @@ declare(strict_types=1);
  * @var string $title A heading above the story text. May be empty.
  * @var list<string> $paragraphs Story text, one entry per paragraph.
  * @var string $bodyHtml Extra rendered markup after the story text. May be empty.
- * @var list<array{label: string, href?: string, post?: string, name?: string, value?: string, primary?: bool, disabled?: bool, note?: string}> $actions
+ * @var list<array{label: string, href?: string, post?: string, name?: string, value?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}> $actions
+ * @var string $controlsHtml Rendered controls in place of the actions. May be empty.
  */
 
 $level = max(1, min(5, $headingLevel));
@@ -44,5 +46,9 @@ $titleTag = 'h' . ($level + 1);
 <?php endforeach ?>
     <?= $bodyHtml ?>
   </div>
+<?php if ($controlsHtml !== ''): ?>
+  <?= $controlsHtml ?>
+<?php else: ?>
   <?= $view->render('partials/actions', ['actions' => $actions]) ?>
+<?php endif ?>
 </section>

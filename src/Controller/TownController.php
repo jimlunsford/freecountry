@@ -8,6 +8,7 @@ use FreeCountry\Account\Auth;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\DailyLine;
+use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
@@ -32,6 +33,7 @@ final class TownController
         private readonly GameClock $clock,
         private readonly Auth $auth,
         private readonly PlayerStates $states,
+        private readonly Patrols $patrols,
         private readonly ContentLoader $content,
     ) {
     }
@@ -52,6 +54,7 @@ final class TownController
             'activeTab' => 'town',
             'player' => $player,
             'state' => $state,
+            'blocked' => $this->patrols->blocked($state, $this->patrols->latest($player->id)),
             'order' => $this->line(self::HARLAN, 'standing_orders', $state->gameDay),
             'broadcast' => $this->line(self::STARIKOV, 'loudspeaker', $state->gameDay),
             'resetTime' => $this->clock->dailyReset(),

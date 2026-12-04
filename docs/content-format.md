@@ -103,9 +103,9 @@ The game reads these dialogue files:
 | --- | --- | --- |
 | `dialogue/starikov.json` | `loudspeaker` | The town. One line a game day, the same for everyone, changing at 0400. The order is shuffled, and no line repeats until all of them have played. |
 | `dialogue/harlan.json` | `standing_orders` | The town. One order a game day, picked the same way. |
-| `dialogue/<enemy>.json`, one for each enemy in config/enemies.php | `card`, `contact`, `attack`, `down`, plus `"name_in_line"` | Fights, from Phase 2, prompt 2. The speaker is the enemy's shown name, accents and all: Halcón. |
-| `dialogue/combat-log.json` | `attack_hit`, `attack_miss`, `aim`, `aimed_shot_hit`, `aimed_shot_miss`, `take_cover`, `cover_hit`, `bandage`, `bandage_empty`, `fall_back`, `fall_back_caught`, `enemy_miss`, `fight_it_out`, `low_health`, `win`, `lose` | The combat log, from prompt 2. |
-| `dialogue/after-the-fight.json` | `win`, `lose`, `out_until_reset`, `fell_back` | The headline on the result screen, from prompt 2. `out_until_reset` shows under every loss. |
+| `dialogue/<enemy>.json`, one for each enemy in config/enemies.php | `card`, `contact`, `attack`, `down`, plus `"name_in_line"` | Fights. `card` sits on the enemy's card, `contact` starts the log, `attack` is the enemy's hit and `down` is its defeat. The speaker is the enemy's shown name, accents and all: Halcón. |
+| `dialogue/combat-log.json` | `attack_hit`, `attack_miss`, `aim`, `aimed_shot_hit`, `aimed_shot_miss`, `take_cover`, `cover_hit`, `bandage`, `bandage_empty`, `fall_back`, `fall_back_caught`, `enemy_miss`, `fight_it_out`, `low_health`, `win`, `lose` | The combat log. |
+| `dialogue/after-the-fight.json` | `win`, `lose`, `out_until_reset`, `fell_back` | The headline on a fight's result screen. `out_until_reset` shows under every loss. |
 | `dialogue/aid-station.json` | `walk_in`, `hurt`, `healed`, `not_enough_supplies`, `full_health`, `out_until_reset`, `after_reset` | The aid station, from prompt 3. |
 
 `dialogue/sample-contact.json` is only in content-sample/, for the style guide.
@@ -116,7 +116,7 @@ A line can hold a placeholder in braces, like `{dmg}`. The game fills it in when
 
 | Placeholder | Filled with |
 | --- | --- |
-| `{enemy}` | The enemy's `"name_in_line"`, like "the halcón". At the start of a line the game capitalizes it: "The halcón". |
+| `{enemy}` | The enemy's `"name_in_line"`, like "the halcón". Where a sentence starts, at the start of a line or after a full stop, question mark or exclamation mark, the game capitalizes it: "The halcón". |
 | `{dmg}` | Damage. |
 | `{heal}` | Health back. |
 | `{cost}` | Supplies used. |
@@ -125,6 +125,28 @@ A line can hold a placeholder in braces, like `{dmg}`. The game fills it in when
 | `{supplies}` | Supplies won. |
 
 Any other name in braces is an error, in dialogue and in events.
+
+Each list gets only some of them. A placeholder a list doesn't get would show to players as written,
+braces and all, so it is an error too:
+
+| Lines | Placeholders |
+| --- | --- |
+| An enemy's `card` | `{enemy}` |
+| An enemy's `contact` and `down` | `{enemy}`, `{hp}` |
+| An enemy's `attack` | `{enemy}`, `{hp}`, `{dmg}` |
+| `combat-log.json`: `attack_hit`, `aimed_shot_hit`, `cover_hit` and `fall_back_caught` | `{enemy}`, `{hp}`, `{dmg}` |
+| `combat-log.json`: `bandage` | `{enemy}`, `{hp}`, `{heal}`, `{cost}` |
+| `combat-log.json`: `bandage_empty` | `{enemy}`, `{hp}`, `{cost}` |
+| `combat-log.json`: every other list | `{enemy}`, `{hp}` |
+| `after-the-fight.json`: `win` | `{enemy}`, `{xp}`, `{supplies}` |
+| `after-the-fight.json`: `lose`, `out_until_reset` and `fell_back` | `{enemy}` |
+| `starikov.json` and `harlan.json` | None |
+| Events | None |
+
+In a log line, `{hp}` is the player's health once that line has happened: after the enemy's hit in
+`attack`, after the bandage in `bandage`. `{dmg}` in `cover_hit` is the damage that got through the
+cover. The aid station's lists get theirs when prompt 3 builds it. Until then the check only makes
+sure each name is one of the seven above.
 
 ## events/
 
