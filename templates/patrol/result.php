@@ -66,7 +66,7 @@ $bodyHtml .= $view->render('partials/status', [
 
 if ($patrol->status === PatrolStatus::Lost) {
     $actions = [
-        ['label' => 'Aid station', 'href' => '/town', 'note' => 'Goes to town for now', 'primary' => true],
+        ['label' => 'Aid station', 'href' => '/aid-station', 'primary' => true],
         ['label' => 'Town', 'href' => '/town'],
     ];
 } else {

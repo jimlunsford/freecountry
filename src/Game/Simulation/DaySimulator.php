@@ -18,27 +18,44 @@ use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\PatrolRules;
 
 /**
- * The day simulator. A careful player plays a whole day's patrols in one sitting, with no natural
- * healing, which is the worst case. The day ends early at a lost fight.
+ * The day simulator. A careful player plays day after day, each day's patrols in one sitting with
+ * no natural healing (the worst case, which the targets use), or in two sittings with natural
+ * healing in the gap between them. A day ends early at a lost fight.
  *
- * Each day starts at full health, carrying the starting supplies. Careful means:
+ * Each day starts at full health, after the 0400 reset. Supplies carry over from day to day: the
+ * first day starts with the starting supplies and an empty stash. Careful means:
  *
- * - Before each patrol, with health under half, they heal to full at the aid station's price,
- *   when the supplies they carry cover it.
+ * - Back in town before each patrol, with health under half, they heal at the aid station: to
+ *   full, or as far as their supplies reach, paying from what they carry first, then the stash.
+ * - Back in town, they keep a bandage reserve on hand: they stash what they carry above it, and
+ *   take out what they need to make it up, as far as the stash goes. At the end of the day too.
  * - In a fight they Attack, and Bandage instead when health is under the low-health line and
  *   they carry a bandage's cost. Never twice in a row: a bandage heals less than most hits, so
  *   bandaging every round only spends supplies and puts off the end.
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
  *
- * It runs the game's own rules: the same encounter, event and fight code the patrol screen uses.
+ * A loss takes what they carry. The stash is safe.
+ *
+ * It runs the game's own rules: the same encounter, event, fight and healing code the screens use.
  */
 final class DaySimulator
 {
     /**
+     * The careful player's bandage reserve: they carry this many bandages' worth of supplies on
+     * patrol and stash the rest.
+     */
+    public const BANDAGE_RESERVE = 2;
+
+    /**
      * No fight lasts this long. It only stops a loop if the balance file ever breaks that.
      */
     private const ROUND_LIMIT = 1000;
+
+    private const TOTALS = [
+        'lost' => 0, 'patrols' => 0, 'fights' => 0, 'wins' => 0, 'events' => 0, 'xp' => 0, 'earned' => 0, 'heals' => 0,
+        'healCost' => 0, 'bandages' => 0, 'bandageCost' => 0, 'suppliesLost' => 0, 'carriedAtEnd' => 0, 'stashGrowth' => 0,
+    ];
 
     public function __construct(
         private readonly Combat $combat,
@@ -70,21 +87,35 @@ final class DaySimulator
     }
 
     /**
-     * Play $days days in this style.
+     * Supplies the careful player carries on patrol.
      */
-    public function run(PlayStyle $style, int $days): DayResults
+    public function reserve(): int
+    {
+        return self::BANDAGE_RESERVE * $this->combat->rules()->bandageCost;
+    }
+
+    /**
+     * Play $days days in a row in this style.
+     */
+    public function run(PlayStyle $style, int $days, Sittings $sittings = Sittings::One): DayResults
     {
         if ($days < 1) {
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
-        $totals = ['lost' => 0, 'patrols' => 0, 'fights' => 0, 'wins' => 0, 'events' => 0, 'xp' => 0, 'earned' => 0, 'heals' => 0, 'healCost' => 0, 'bandages' => 0];
+        $totals = self::TOTALS;
+        $carried = $this->startingSupplies;
+        $stashed = 0;
         for ($day = 0; $day < $days; $day++) {
-            $this->day($style, $totals);
+            $stashedBefore = $stashed;
+            $this->day($style, $sittings, $carried, $stashed, $totals);
+            $totals['carriedAtEnd'] += $carried;
+            $totals['stashGrowth'] += $stashed - $stashedBefore;
         }
 
         return new DayResults(
             $style,
+            $sittings,
             max(1, $days),
             $totals['lost'],
             $totals['patrols'],
@@ -96,27 +127,26 @@ final class DaySimulator
             $totals['heals'],
             $totals['healCost'],
             $totals['bandages'],
+            $totals['bandageCost'],
+            $totals['suppliesLost'],
+            $totals['carriedAtEnd'],
+            $totals['stashGrowth'],
         );
     }
 
     /**
      * @param array<string, int> $totals Added to.
      */
-    private function day(PlayStyle $style, array &$totals): void
+    private function day(PlayStyle $style, Sittings $sittings, int &$carried, int &$stashed, array &$totals): void
     {
         $health = $this->maxHealth;
-        $supplies = $this->startingSupplies;
+        $secondSitting = $sittings->secondStartsAt($this->patrolsPerDay);
 
         for ($patrol = 1; $patrol <= $this->patrolsPerDay; $patrol++) {
-            if ($health * 2 < $this->maxHealth) {
-                $price = $this->healing->aidStationPrice($this->maxHealth - $health);
-                if ($price <= $supplies) {
-                    $supplies -= $price;
-                    $health = $this->maxHealth;
-                    $totals['heals']++;
-                    $totals['healCost'] += $price;
-                }
+            if ($patrol === $secondSitting) {
+                $health = min($this->maxHealth, $health + $this->healing->naturalHealing(Sittings::GAP_MINUTES * 60, $this->maxHealth));
             }
+            $health = $this->inTown($health, $carried, $stashed, $totals);
 
             $totals['patrols']++;
             $risk = $style->risk($patrol);
@@ -126,10 +156,11 @@ final class DaySimulator
                 $totals['events']++;
                 $choice = $this->patrolRules->choose($this->dice->one($encounter->event->choices), $this->dice);
                 if ($choice->outcome->fight === null) {
-                    $changes = $this->patrolRules->apply($choice->outcome, $risk, $health, $this->maxHealth, $supplies);
+                    $changes = $this->patrolRules->apply($choice->outcome, $risk, $health, $this->maxHealth, $carried);
                     $health += $changes->health;
-                    $supplies += $changes->supplies;
+                    $carried += $changes->supplies;
                     $totals['earned'] += max(0, $changes->supplies);
+                    $totals['suppliesLost'] += max(0, -$changes->supplies);
                     continue;
                 }
                 $enemy = $this->catalog->enemy($choice->outcome->fight);
@@ -139,11 +170,13 @@ final class DaySimulator
             }
 
             $totals['fights']++;
-            $result = $this->fight($enemy, $this->combat->rules()->fighter($health, $this->maxHealth, $supplies), $totals);
+            $result = $this->fight($enemy, $this->combat->rules()->fighter($health, $this->maxHealth, $carried), $totals);
             $health = $result->player->health;
-            $supplies = $result->player->supplies;
+            $carried = $result->player->supplies;
             if ($result->fight->status !== FightStatus::Won) {
                 $totals['lost']++;
+                $totals['suppliesLost'] += $carried;
+                $carried = 0;
 
                 return;
             }
@@ -152,8 +185,48 @@ final class DaySimulator
             $totals['wins']++;
             $totals['xp'] += $reward->xp;
             $totals['earned'] += $reward->supplies;
-            $supplies += $reward->supplies;
+            $carried += $reward->supplies;
         }
+
+        $this->keepReserve($carried, $stashed);
+    }
+
+    /**
+     * Back in town: heal under half health, then keep the bandage reserve on hand. Returns health.
+     *
+     * @param array<string, int> $totals Added to.
+     */
+    private function inTown(int $health, int &$carried, int &$stashed, array &$totals): int
+    {
+        if ($health * 2 < $this->maxHealth) {
+            $heal = $this->healing->aidStationHeal($this->maxHealth - $health, $carried, $stashed);
+            if ($heal->health > 0) {
+                $health += $heal->health;
+                $carried -= $heal->fromCarried;
+                $stashed -= $heal->fromStash;
+                $totals['heals']++;
+                $totals['healCost'] += $heal->cost;
+            }
+        }
+
+        $this->keepReserve($carried, $stashed);
+
+        return $health;
+    }
+
+    /**
+     * Stash what is carried above the bandage reserve, or take out what it is short, as far as
+     * the stash goes.
+     */
+    private function keepReserve(int &$carried, int &$stashed): void
+    {
+        $toStash = $carried - $this->reserve();
+        if ($toStash < 0) {
+            $toStash = -min(-$toStash, $stashed);
+        }
+
+        $carried -= $toStash;
+        $stashed += $toStash;
     }
 
     /**
@@ -178,6 +251,7 @@ final class DaySimulator
             $result = $this->combat->play($result->fight, $bandage ? Move::Bandage : Move::Attack, $now, 0);
             $bandaged = $bandage;
             $totals['bandages'] += $bandage ? 1 : 0;
+            $totals['bandageCost'] += $bandage ? $now->supplies - $result->player->supplies : 0;
         }
 
         return $result;

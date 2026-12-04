@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a medic with hair tied back and a red cross on the sleeve</title>
+  <rect width="320" height="320" fill="#161a13"/>
+  <path d="M0 80 H320 M0 160 H320 M0 240 H320 M80 0 V320 M160 0 V320 M240 0 V320" stroke="#1f2519" stroke-width="2"/>
+  <circle cx="160" cy="136" r="50" fill="#3a4331"/>
+  <path d="M110 128 Q108 80 160 78 Q212 80 210 128 Q196 100 160 98 Q124 100 110 128 Z" fill="#5d6a4c"/>
+  <circle cx="160" cy="82" r="16" fill="#5d6a4c"/>
+  <path d="M48 320 Q56 232 120 214 L160 236 L200 214 Q264 232 272 320 Z" fill="#3a4331"/>
+  <rect x="210" y="248" width="34" height="34" fill="#1f2519"/>
+  <g fill="#ff4d3d" opacity="0.85">
+    <rect x="223" y="253" width="8" height="24"/>
+    <rect x="215" y="261" width="24" height="8"/>
+  </g>
+</svg>

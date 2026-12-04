@@ -57,11 +57,12 @@ final class ViewTest extends TestCase
         self::assertSame(1, substr_count($html, 'aria-current="page"'));
         self::assertMatchesRegularExpression('#<a class="tabbar__item" href="/town" aria-current="page"#', $html);
         self::assertMatchesRegularExpression('#<a class="tabbar__item" href="/patrol" aria-current="false"#', $html, 'Patrol is built.');
-        foreach (['Gear', 'Safehouse', 'Map'] as $tab) {
+        self::assertMatchesRegularExpression('#<a class="tabbar__item" href="/safehouse" aria-current="false"#', $html, 'The safehouse is built.');
+        foreach (['Gear', 'Map'] as $tab) {
             self::assertStringNotContainsString('href="/' . strtolower($tab) . '"', $html, $tab . ' is not a link yet.');
             self::assertStringContainsString($tab . '<span class="sr-only">, not yet available</span>', $html);
         }
-        self::assertSame(3, substr_count($html, 'aria-hidden="true">Soon</span>'));
+        self::assertSame(2, substr_count($html, 'aria-hidden="true">Soon</span>'));
     }
 
     public function testTheSceneEscapesEverythingItPrints(): void

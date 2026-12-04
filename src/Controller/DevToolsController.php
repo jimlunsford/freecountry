@@ -9,6 +9,7 @@ use FreeCountry\Account\Player;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\Game\Patrol\Patrols;
+use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
@@ -18,8 +19,9 @@ use FreeCountry\View\View;
 
 /**
  * Dev tools for testing the game day on the dev site: jump to the next 0400, set health,
- * patrols left and level, give supplies, and set or clear the out-until-0400 lock. The page also
- * shows XP and the patrol in progress, if there is one.
+ * patrols left, level and the stash, give supplies, let time pass for natural healing, and set
+ * or clear the out-until-0400 lock. The page also shows XP and the patrol in progress, if there
+ * is one.
  *
  * Development only and admins only. config/routes.php adds these addresses only when app.env
  * is "development", so in production they don't exist. Anyone who isn't a logged-in admin gets
@@ -28,7 +30,7 @@ use FreeCountry\View\View;
 final class DevToolsController
 {
     /** Tools that take a number. */
-    private const NUMBER_TOOLS = ['health', 'supplies', 'patrols', 'level'];
+    private const NUMBER_TOOLS = ['health', 'supplies', 'stashed', 'time', 'patrols', 'level'];
 
     /** Tools without a number. */
     private const PLAIN_TOOLS = ['jump', 'clock', 'lock', 'unlock'];
@@ -67,6 +69,8 @@ final class DevToolsController
             'clockDay' => $clockDay,
             'daysAhead' => GameClock::daysBetween($clockDay, $state->gameDay),
             'maxLevel' => $this->states->maxLevel(),
+            'minutesToFull' => $this->states->healing()->naturalMinutesToFull,
+            'fightOpen' => $this->patrols->latest($admin->id)?->status === PatrolStatus::Fight,
             'resetTime' => $this->clock->dailyReset(),
             'flash' => $this->flash->take(),
         ]));
@@ -97,6 +101,8 @@ final class DevToolsController
                 'clock' => $this->states->backToTheClock($admin->id, $now),
                 'health' => $this->states->setHealth($admin->id, $value, $now),
                 'supplies' => $this->states->addSupplies($admin->id, $value, $now),
+                'stashed' => $this->states->setStashed($admin->id, $value, $now),
+                'time' => $this->states->letTimePass($admin->id, $value, $now),
                 'patrols' => $this->states->setPatrolsLeft($admin->id, $value, $now),
                 'level' => $this->states->setLevel($admin->id, $value, $now),
                 'lock' => $this->states->setOutUntilReset($admin->id, true, $now),
@@ -113,6 +119,8 @@ final class DevToolsController
             'clock' => sprintf('Back on the clock\'s day, %s. Nothing else changed.', $state->gameDay),
             'health' => sprintf('Health set to %d.', $state->health),
             'supplies' => sprintf('Added %d supplies. You carry %d.', $value, $state->supplies),
+            'stashed' => sprintf('Stash set to %d.', $state->stashed),
+            'time' => $this->timePassed($admin, $value, $state),
             'patrols' => sprintf('Patrols left set to %d.', $state->patrolsLeft),
             'level' => sprintf('Level set to %d.', $state->level),
             'lock' => sprintf('Out until %s.', $this->clock->dailyReset()),
@@ -120,6 +128,22 @@ final class DevToolsController
         };
 
         return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::DONE, $message);
+    }
+
+    /**
+     * What letting time pass did. Health doesn't come back while it is full, a fight is open or
+     * the player is out until 0400, so the message says when nothing changed and why.
+     */
+    private function timePassed(Player $admin, ?int $minutes, PlayerState $state): string
+    {
+        $passed = sprintf('Moved your healing clock back %d minutes.', $minutes ?? 0);
+
+        return match (true) {
+            $state->outUntilReset => $passed . ' You are out until ' . $this->clock->dailyReset() . ', so no health comes back.',
+            $this->patrols->latest($admin->id)?->status === PatrolStatus::Fight => $passed . ' A fight is open, so no health comes back.',
+            $state->health >= $state->maxHealth => $passed . ' Your health is full.',
+            default => $passed . sprintf(' Health is now %d.', $state->health),
+        };
     }
 
     /**

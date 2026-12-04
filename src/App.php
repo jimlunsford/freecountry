@@ -33,6 +33,8 @@ use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\RandomDice;
+use FreeCountry\Game\Town\AidStation;
+use FreeCountry\Game\Town\Stash;
 use FreeCountry\Http\CurlHttpClient;
 use FreeCountry\Http\HttpClient;
 use FreeCountry\Http\MatchStatus;
@@ -100,6 +102,8 @@ final class App
     private ?Catalog $catalog = null;
     private ?Dice $dice;
     private ?Patrols $patrols = null;
+    private ?AidStation $aidStation = null;
+    private ?Stash $stash = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer and dice. The real ones are built
@@ -385,6 +389,22 @@ final class App
             $this->dice(),
             $this->logger,
         );
+    }
+
+    /**
+     * The aid station: heals, paid from carried supplies, then the stash.
+     */
+    public function aidStation(): AidStation
+    {
+        return $this->aidStation ??= new AidStation($this->db(), $this->playerStates(), $this->patrols(), $this->logger);
+    }
+
+    /**
+     * The stash in the safehouse.
+     */
+    public function stash(): Stash
+    {
+        return $this->stash ??= new Stash($this->db(), $this->playerStates(), $this->patrols(), $this->logger);
     }
 
     /**

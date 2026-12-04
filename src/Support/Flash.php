@@ -17,6 +17,9 @@ final class Flash
 
     private const KEY = 'flash';
 
+    /** Results are kept under this prefix and their name. */
+    private const RESULT = 'flash_result.';
+
     public function __construct(private readonly SessionStore $session)
     {
     }
@@ -24,6 +27,14 @@ final class Flash
     public function set(string $kind, string $text): void
     {
         $this->session->set(self::KEY, ['kind' => $kind, 'text' => $text]);
+    }
+
+    /**
+     * True when a notice is waiting: the page a form sent the player to hasn't shown yet.
+     */
+    public function hasNotice(): bool
+    {
+        return $this->session->get(self::KEY) !== null;
     }
 
     /**
@@ -44,5 +55,52 @@ final class Flash
         }
 
         return ['kind' => $flash['kind'], 'text' => $flash['text']];
+    }
+
+    /**
+     * Numbers carried to the next page, like what the heal that just happened did. Separate from
+     * the notice, so a notice set later doesn't replace them.
+     *
+     * @param array<string, int> $values
+     */
+    public function setResult(string $name, array $values): void
+    {
+        $this->session->set(self::RESULT . $name, $values);
+    }
+
+    /**
+     * True when the result with this name is waiting.
+     */
+    public function hasResult(string $name): bool
+    {
+        return $this->session->get(self::RESULT . $name) !== null;
+    }
+
+    /**
+     * The waiting result with this name, once. Reading it removes it.
+     *
+     * @return array<string, int>|null
+     */
+    public function takeResult(string $name): ?array
+    {
+        $values = $this->session->get(self::RESULT . $name);
+        if ($values === null) {
+            return null;
+        }
+
+        $this->session->remove(self::RESULT . $name);
+        if (!is_array($values)) {
+            return null;
+        }
+
+        $result = [];
+        foreach ($values as $key => $value) {
+            if (!is_string($key) || !is_int($value)) {
+                return null;
+            }
+            $result[$key] = $value;
+        }
+
+        return $result;
     }
 }

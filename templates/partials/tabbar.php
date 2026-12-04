@@ -6,7 +6,7 @@ declare(strict_types=1);
  * The bottom tab bar on logged-in screens. Pass the id of the current tab.
  *
  * Tabs marked unavailable show a "Soon" tag and are not links. Mark a tab available in the
- * same pull request that builds its screen. Gear and Safehouse arrive in Phase 3.
+ * same pull request that builds its screen. Gear arrives in Phase 3. The map comes after the first build.
  *
  * @var \FreeCountry\View\View $view
  * @var string $activeTab
@@ -16,7 +16,7 @@ $tabs = [
     ['id' => 'town', 'label' => 'Town', 'href' => '/town', 'available' => true],
     ['id' => 'patrol', 'label' => 'Patrol', 'href' => '/patrol', 'available' => true],
     ['id' => 'gear', 'label' => 'Gear', 'href' => '/gear', 'available' => false],
-    ['id' => 'safehouse', 'label' => 'Safehouse', 'href' => '/safehouse', 'available' => false],
+    ['id' => 'safehouse', 'label' => 'Safehouse', 'href' => '/safehouse', 'available' => true],
     ['id' => 'map', 'label' => 'Map', 'href' => '/map', 'available' => false],
 ];
 ?>

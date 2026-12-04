@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FreeCountry\App;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Controller\AidStationController;
 use FreeCountry\Controller\DevToolsController;
 use FreeCountry\Controller\EnlistController;
 use FreeCountry\Controller\HomeController;
@@ -11,6 +12,7 @@ use FreeCountry\Controller\LoginController;
 use FreeCountry\Controller\PageController;
 use FreeCountry\Controller\PatrolController;
 use FreeCountry\Controller\ResetController;
+use FreeCountry\Controller\SafehouseController;
 use FreeCountry\Controller\StyleGuideController;
 use FreeCountry\Controller\TownController;
 use FreeCountry\Controller\VerifyController;
@@ -105,7 +107,10 @@ return static function (Router $router, App $app): void {
         $app->auth(),
         $app->playerStates(),
         $app->patrols(),
+        $app->aidStation(),
+        $app->stash(),
         $app->content(),
+        $app->flash(),
     ))($request));
 
     // Patrols, events and fights.
@@ -123,6 +128,35 @@ return static function (Router $router, App $app): void {
     $router->post('/patrol/choice', static fn (Request $request): Response => $patrol()->choose($request));
     $router->post('/patrol/move', static fn (Request $request): Response => $patrol()->move($request));
     $router->get('/patrol/result', static fn (Request $request): Response => $patrol()->result($request));
+
+    // The aid station.
+    $aidStation = static fn (): AidStationController => new AidStationController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->playerStates(),
+        $app->patrols(),
+        $app->aidStation(),
+        $app->content(),
+        $app->flash(),
+    );
+    $router->get('/aid-station', static fn (Request $request): Response => $aidStation()->show($request));
+    $router->post('/aid-station/heal', static fn (Request $request): Response => $aidStation()->heal($request));
+
+    // The safehouse and its stash.
+    $safehouse = static fn (): SafehouseController => new SafehouseController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->playerStates(),
+        $app->patrols(),
+        $app->stash(),
+        $app->flash(),
+    );
+    $router->get('/safehouse', static fn (Request $request): Response => $safehouse()->show($request));
+    $router->post('/safehouse/stash-all', static fn (Request $request): Response => $safehouse()->stashAll($request));
+    $router->post('/safehouse/stash', static fn (Request $request): Response => $safehouse()->stashSome($request));
+    $router->post('/safehouse/take-out', static fn (Request $request): Response => $safehouse()->takeOut($request));
 
     // Development only. In production these addresses do not exist.
     // The style guide always reads content-sample/, so it never shows private writing.

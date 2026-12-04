@@ -106,7 +106,7 @@ The game reads these dialogue files:
 | `dialogue/<enemy>.json`, one for each enemy in config/enemies.php | `card`, `contact`, `attack`, `down`, plus `"name_in_line"` | Fights. `card` sits on the enemy's card, `contact` starts the log, `attack` is the enemy's hit and `down` is its defeat. The speaker is the enemy's shown name, accents and all: Halcón. |
 | `dialogue/combat-log.json` | `attack_hit`, `attack_miss`, `aim`, `aimed_shot_hit`, `aimed_shot_miss`, `take_cover`, `cover_hit`, `bandage`, `bandage_empty`, `fall_back`, `fall_back_caught`, `enemy_miss`, `fight_it_out`, `low_health`, `win`, `lose` | The combat log. |
 | `dialogue/after-the-fight.json` | `win`, `lose`, `out_until_reset`, `fell_back` | The headline on a fight's result screen. `out_until_reset` shows under every loss. |
-| `dialogue/aid-station.json` | `walk_in`, `hurt`, `healed`, `not_enough_supplies`, `full_health`, `out_until_reset`, `after_reset` | The aid station, from prompt 3. |
+| `dialogue/aid-station.json` | `walk_in`, `hurt`, `healed`, `not_enough_supplies`, `full_health`, `out_until_reset`, `after_reset` | The aid station. `walk_in` opens it. Under it, Reyes says one line for the moment, the first that fits: `healed` just after a heal, `out_until_reset` while out until 0400, `after_reset` on the first visit of the game day after a loss, if health is still full from 0400 (a player already hurt again hears `hurt`, and the greeting is spent), `full_health`, `not_enough_supplies` when the supplies carried and stashed buy no health, and `hurt`. Each list's line changes at 0400, so a reload shows the same words. |
 
 `dialogue/sample-contact.json` is only in content-sample/, for the style guide.
 
@@ -140,13 +140,16 @@ braces and all, so it is an error too:
 | `combat-log.json`: every other list | `{enemy}`, `{hp}` |
 | `after-the-fight.json`: `win` | `{enemy}`, `{xp}`, `{supplies}` |
 | `after-the-fight.json`: `lose`, `out_until_reset` and `fell_back` | `{enemy}` |
+| `aid-station.json`: `healed` | `{heal}`, `{cost}` |
+| `aid-station.json`: every other list | None |
 | `starikov.json` and `harlan.json` | None |
 | Events | None |
 
 In a log line, `{hp}` is the player's health once that line has happened: after the enemy's hit in
 `attack`, after the bandage in `bandage`. `{dmg}` in `cover_hit` is the damage that got through the
-cover. The aid station's lists get theirs when prompt 3 builds it. Until then the check only makes
-sure each name is one of the seven above.
+cover. In the aid station's `healed`, `{heal}` is the health the heal brought back and `{cost}` the
+supplies it took, carried and stashed together. A heal can stop short of full when supplies run out,
+so `healed` should read right for a partial heal too.
 
 ## events/
 

@@ -10,13 +10,16 @@ use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\DailyLine;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Town\AidStation;
+use FreeCountry\Game\Town\Stash;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
+use FreeCountry\Support\Flash;
 use FreeCountry\View\View;
 
 /**
- * The town, the first screen after login: the player's day, Harlan's standing order,
- * Starikov's loudspeaker line and the countdown to 0400.
+ * The town, the first screen after login: the player's day, Stash all, Harlan's standing order,
+ * Starikov's loudspeaker line, the countdown to 0400, and the ways to patrol and the aid station.
  *
  * Both lines come from the player's game day, so they need no stored state: everyone sees the
  * same line on the same day, and it changes at 0400.
@@ -34,7 +37,10 @@ final class TownController
         private readonly Auth $auth,
         private readonly PlayerStates $states,
         private readonly Patrols $patrols,
+        private readonly AidStation $aidStation,
+        private readonly Stash $stash,
         private readonly ContentLoader $content,
+        private readonly Flash $flash,
     ) {
     }
 
@@ -47,23 +53,22 @@ final class TownController
         }
 
         $state = $this->states->current($player->id, $now);
-        $nextReset = $this->clock->nextReset($now);
+        $latest = $this->patrols->latest($player->id);
 
         return Response::html($this->view->page('town', [
             'pageTitle' => 'Town',
             'activeTab' => 'town',
             'player' => $player,
             'state' => $state,
-            'blocked' => $this->patrols->blocked($state, $this->patrols->latest($player->id)),
+            'blocked' => $this->patrols->blocked($state, $latest),
+            'heal' => $this->aidStation->quote($state),
+            'aidBlocked' => $this->aidStation->blocked($state, $latest),
+            'stashBlocked' => $this->stash->blocked($latest),
             'order' => $this->line(self::HARLAN, 'standing_orders', $state->gameDay),
             'broadcast' => $this->line(self::STARIKOV, 'loudspeaker', $state->gameDay),
-            'resetTime' => $this->clock->dailyReset(),
-            'resetZone' => $this->clock->zoneLabel($nextReset),
-            'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
             'devTools' => $this->view->isDevelopment() && $player->isAdmin,
-            'feedTime' => $this->clock->time($now),
-            'feedZone' => $this->clock->zoneLabel($now),
-        ]));
+            'flash' => $this->flash->take(),
+        ] + ClockData::for($this->clock, $now)));
     }
 
     /**

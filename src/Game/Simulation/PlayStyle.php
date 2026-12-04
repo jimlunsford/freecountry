@@ -9,9 +9,9 @@ use FreeCountry\Game\Patrol\Risk;
 /**
  * Which risk a simulated player picks for each patrol of the day.
  *
- * The targets name two players: one who picks Patrol every time, and a hunter who picks Hunt for
- * most patrols. Ours hunts twelve times out of fifteen and takes a Patrol every fifth patrol.
- * The quiet player is there to compare with.
+ * The targets name three players: one who picks Quiet every time, one who picks Patrol every time,
+ * and a hunter who picks Hunt for most patrols. Ours hunts twelve times out of fifteen and takes a
+ * Patrol every fifth patrol.
  */
 enum PlayStyle: string
 {
