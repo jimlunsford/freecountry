@@ -1250,8 +1250,8 @@ No gear at all, at levels 5 and 10. No target checks it.
   every level, every background and the careers. It takes about a minute.
 - **The pace holds:** Patrol reaches level 10 on day 24.9, the hunter on day 12.6 and Quiet on day 51.0.
   A Quiet day earns 48.2% of a Patrol day's XP.
-- **The fight bonuses lose the fewest days:** the firefighter, the cop, the farmer and the veteran, 1 to
-  2 points under the rest on Patrol. The nurse and the hunter keep the most supplies, which prompt 3's
+- **The fight bonuses lose the fewest days:** the firefighter, the veteran, the farmer and the cop, 0.7
+  to 1.9 points under the rest on Patrol. The nurse and the hunter keep the most supplies, which prompt 3's
   prices will turn into gear sooner. No background is far ahead on everything.
 
 ### Screens
