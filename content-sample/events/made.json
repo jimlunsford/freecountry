@@ -7,8 +7,8 @@
   ],
   "choices": [
     {
-      "id": "move-on",
-      "label": "Move on"
+      "id": "fight",
+      "label": "Fight"
     }
   ]
 }

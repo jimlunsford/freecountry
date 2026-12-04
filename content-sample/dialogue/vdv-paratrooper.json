@@ -2,6 +2,7 @@
   "id": "vdv-paratrooper",
   "note": "Placeholder. The real lines are in the private content repo.",
   "speaker": "Sample enemy (vdv-paratrooper)",
+  "name_in_line": "the sample enemy (vdv-paratrooper)",
   "lines": {
     "card": [
       "Placeholder card line."

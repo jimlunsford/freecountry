@@ -38,6 +38,24 @@ final class ContentLoaderTest extends TestCase
         self::assertContains('placeholderterm', $content->filter('slurs')['contains']);
     }
 
+    public function testAnEnemyHasANameForUseInsideALine(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+
+        self::assertSame('the sample enemy (halcon)', $content->dialogue('halcon')['name_in_line']);
+        self::assertNull($content->dialogue('harlan')['name_in_line']);
+    }
+
+    public function testANameForUseInsideALineCannotBeEmpty(): void
+    {
+        $dir = $this->content(['dialogue/blank.json' => '{"id": "blank", "speaker": "S", "name_in_line": " ", "lines": {"a": ["L"]}}']);
+
+        self::assertContains(
+            'dialogue/blank.json: "name_in_line" must be text and not empty.',
+            (new ContentLoader($dir))->validate(),
+        );
+    }
+
     public function testReadsOneListOfDialogueLines(): void
     {
         $content = new ContentLoader(self::SAMPLE);

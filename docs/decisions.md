@@ -399,8 +399,14 @@ built.
   new content instead of misreading it. Merge the content pull request first, then the code, then
   deploy. A deploy between the two merges stops at the content check and the site keeps running the
   release before.
-- **An event with no choice in the batch gets one choice, "Move on".** That includes the three straight
-  fights: the player presses Move on and the fight starts.
+- **An event with no choice in the batch gets one choice.** A straight fight gets "fight", labeled
+  "Fight" (Jim's call in review). Every other one gets "move-on", labeled "Move on".
+- **Each enemy has a name for use inside a line, `"name_in_line"`, in its content file:** "the recon
+  scout", "the halcón". The game fills `{enemy}` with it and capitalizes it at the start of a line
+  ("The halcón"), so a name never shows capitalized in the middle of a sentence. The content check
+  requires it for every enemy. Prompt 2 does the filling in.
+- **The in-line name joined format 2 instead of making a format 3.** Format 2 had not been released
+  yet, so no release reads format 2 without it.
 - **bin/content-check also checks what the game reads.** After the format, it checks that every file and
   line list the game reads is there, that events/ matches config/events.php both ways, and that lines
   use only the placeholders the game fills in. The deploy runs it on the private content, which has no

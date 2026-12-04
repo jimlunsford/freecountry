@@ -60,9 +60,13 @@ final class CatalogTest extends TestCase
             }
 
             $choice = $event->choices[0];
-            self::assertSame('move-on', $choice->id, $event->id . ' has no choice in the story, so it gets "Move on".');
-            self::assertFalse($choice->isTwoWay(), $event->id);
             $result = $choice->usually;
+            self::assertSame(
+                $result->fight !== null ? 'fight' : 'move-on',
+                $choice->id,
+                $event->id . ' has no choice in the story, so it gets "Fight" or "Move on".',
+            );
+            self::assertFalse($choice->isTwoWay(), $event->id);
             match (true) {
                 $result->fight !== null => $kinds['fight']++,
                 $result->gives() && !$result->costs() => $kinds['help']++,

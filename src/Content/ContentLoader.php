@@ -46,7 +46,7 @@ final class ContentLoader
     /** Every file may carry a "note" for writers. The game ignores it. */
     private const FIELDS = [
         'story' => ['id', 'note', 'title', 'paragraphs'],
-        'dialogue' => ['id', 'note', 'speaker', 'lines'],
+        'dialogue' => ['id', 'note', 'speaker', 'name_in_line', 'lines'],
         'events' => ['id', 'note', 'title', 'text', 'choices'],
         'filters' => ['id', 'note', 'contains', 'whole_word'],
     ];
@@ -85,7 +85,11 @@ final class ContentLoader
     }
 
     /**
-     * @return array{id: string, speaker: string, lines: array<string, list<string>>}
+     * A dialogue file. "name_in_line" is the speaker's name for use inside a line, like "the recon
+     * scout", or null when the file has none. Enemies have one: the game puts it in place of
+     * {enemy} and capitalizes it at the start of a line.
+     *
+     * @return array{id: string, speaker: string, name_in_line: string|null, lines: array<string, list<string>>}
      */
     public function dialogue(string $id): array
     {
@@ -97,7 +101,14 @@ final class ContentLoader
             $lines[(string) $key] = self::lines($group);
         }
 
-        return ['id' => $id, 'speaker' => self::text($data['speaker'] ?? null), 'lines' => $lines];
+        $nameInLine = $data['name_in_line'] ?? null;
+
+        return [
+            'id' => $id,
+            'speaker' => self::text($data['speaker'] ?? null),
+            'name_in_line' => is_string($nameInLine) ? $nameInLine : null,
+            'lines' => $lines,
+        ];
     }
 
     /**
@@ -352,6 +363,9 @@ final class ContentLoader
 
             case 'dialogue':
                 self::requireText($data, 'speaker', $file, $problems);
+                if (array_key_exists('name_in_line', $data)) {
+                    self::requireText($data, 'name_in_line', $file, $problems);
+                }
                 $lines = $data['lines'] ?? null;
                 if (!is_array($lines) || $lines === [] || array_is_list($lines)) {
                     $problems[] = sprintf('%s: "lines" must be an object of named line lists.', $file);

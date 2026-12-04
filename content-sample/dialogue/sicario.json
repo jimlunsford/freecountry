@@ -2,6 +2,7 @@
   "id": "sicario",
   "note": "Placeholder. The real lines are in the private content repo.",
   "speaker": "Sample enemy (sicario)",
+  "name_in_line": "the sample enemy (sicario)",
   "lines": {
     "card": [
       "Placeholder card line."

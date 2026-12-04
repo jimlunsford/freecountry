@@ -50,6 +50,7 @@ final class ContentContractTest extends TestCase
         $dir = $this->content([
             'story/intro.json' => '{"id": "intro", "title": "T", "paragraphs": ["P"]}',
             'dialogue/harlan.json' => '{"id": "harlan", "speaker": "S", "lines": {"briefing": ["L"]}}',
+            'dialogue/grunt.json' => '{"id": "grunt", "speaker": "S", "lines": {"card": ["C"], "contact": ["C"], "attack": ["A"], "down": ["D"]}}',
             'events/ambush.json' => self::event('ambush', ['hide' => ['L'], 'flee' => ['L']]),
             'events/stray.json' => self::event('stray', ['move-on' => []]),
         ]);
@@ -61,7 +62,7 @@ final class ContentContractTest extends TestCase
             'filters/slurs.json is missing.',
             'filters/reserved-names.json is missing.',
             'dialogue/starikov.json is missing.',
-            'dialogue/grunt.json is missing.',
+            'dialogue/grunt.json: no "name_in_line". The game puts it in place of {enemy}',
             'dialogue/harlan.json: no "standing_orders" lines.',
             'events/quiet.json is missing. config/events.php has this event.',
             'events/stray.json: config/events.php has no event "stray"',

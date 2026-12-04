@@ -70,6 +70,7 @@ Each number goes in config/balance.php when the code that uses it is built.
 - Story briefings at level milestones.
 - Daily bounties.
 - The second-wind item.
+- Story events: patrol events that carry pieces of the story.
 - The town's two bosses.
 
 ## Phase 5: Social

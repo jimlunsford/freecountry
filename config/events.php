@@ -23,7 +23,8 @@ declare(strict_types=1);
  *   fight                          An enemy id from config/enemies.php. The fight works like
  *                                  any other fight, so a fight is the whole result.
  *
- * An event with no choice in the story has one choice, "move-on", labeled "Move on".
+ * An event with no choice in the story has one choice: "fight", labeled "Fight", when the event
+ * is a straight fight, and "move-on", labeled "Move on", otherwise.
  */
 
 return [
@@ -62,7 +63,7 @@ return [
         'move-on' => ['always' => ['gain_supplies' => 'medium']],
     ],
     'too-quiet' => [
-        'move-on' => ['always' => ['fight' => 'sicario']],
+        'fight' => ['always' => ['fight' => 'sicario']],
     ],
     'rain-barrel' => [
         'move-on' => ['always' => ['gain_health' => 'small']],
@@ -113,7 +114,7 @@ return [
         'cross-the-lot' => ['usually' => [], 'sometimes' => ['fight' => 'motor-rifleman']],
     ],
     'keys-in-it' => [
-        'move-on' => ['always' => ['fight' => 'sicario']],
+        'fight' => ['always' => ['fight' => 'sicario']],
     ],
     'church-basement' => [
         'move-on' => ['always' => ['gain_supplies' => 'medium']],
@@ -137,7 +138,7 @@ return [
         'stay-put' => ['always' => []],
     ],
     'made' => [
-        'move-on' => ['always' => ['fight' => 'motor-rifleman']],
+        'fight' => ['always' => ['fight' => 'motor-rifleman']],
     ],
     'third-level' => [
         'take' => ['usually' => ['gain_supplies' => 'medium'], 'sometimes' => ['fight' => 'motor-rifleman']],

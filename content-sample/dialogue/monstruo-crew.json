@@ -2,6 +2,7 @@
   "id": "monstruo-crew",
   "note": "Placeholder. The real lines are in the private content repo.",
   "speaker": "Sample enemy (monstruo-crew)",
+  "name_in_line": "the sample enemy (monstruo-crew)",
   "lines": {
     "card": [
       "Placeholder card line."

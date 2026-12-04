@@ -39,7 +39,10 @@ final class ContentContract
         ],
     ];
 
-    /** The line lists in each enemy's dialogue file. The speaker is the enemy's shown name. */
+    /**
+     * The line lists in each enemy's dialogue file. The speaker is the enemy's shown name, and
+     * the file also needs "name_in_line", the name for use inside a line.
+     */
     public const ENEMY_LINES = ['card', 'contact', 'attack', 'down'];
 
     /** The only placeholders the game fills in, written in braces: {dmg}. */
@@ -108,11 +111,17 @@ final class ContentContract
             if (!in_array($id, $present, true)) {
                 continue;
             }
-            $lines = $content->dialogue($id)['lines'];
+            $dialogue = $content->dialogue($id);
             foreach ($keys as $key) {
-                if (!isset($lines[$key])) {
+                if (!isset($dialogue['lines'][$key])) {
                     $problems[] = sprintf('dialogue/%s.json: no "%s" lines. The game reads them.', $id, $key);
                 }
+            }
+            if (array_key_exists($id, $catalog->enemies()) && $dialogue['name_in_line'] === null) {
+                $problems[] = sprintf(
+                    'dialogue/%s.json: no "name_in_line". The game puts it in place of {enemy}, like "the recon scout".',
+                    $id,
+                );
             }
         }
 

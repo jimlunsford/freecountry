@@ -2,6 +2,7 @@
   "id": "motor-rifleman",
   "note": "Placeholder. The real lines are in the private content repo.",
   "speaker": "Sample enemy (motor-rifleman)",
+  "name_in_line": "the sample enemy (motor-rifleman)",
   "lines": {
     "card": [
       "Placeholder card line."
