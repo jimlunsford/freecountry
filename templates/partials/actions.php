@@ -12,12 +12,13 @@ declare(strict_types=1);
  *
  * Options for every kind: 'primary' => true for the main action (one per scene),
  * and 'note' for a short second line. A post action can also send one field with
- * 'name' and 'value', such as the choice a player picked.
+ * 'name' and 'value', such as the choice a player picked, or several with
+ * 'fields' => ['name' => 'value'].
  *
  * Scenes show two to four actions. An error page may show one.
  *
  * @var \FreeCountry\View\View $view
- * @var list<array{label: string, href?: string, post?: string, name?: string, value?: string, primary?: bool, disabled?: bool, note?: string}> $actions
+ * @var list<array{label: string, href?: string, post?: string, name?: string, value?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}> $actions
  */
 
 $count = count($actions);
@@ -44,6 +45,9 @@ if ($count < 1 || $count > 4) {
 <?php if (isset($action['name'], $action['value'])): ?>
     <input type="hidden" name="<?= e($action['name']) ?>" value="<?= e($action['value']) ?>">
 <?php endif ?>
+<?php foreach ($action['fields'] ?? [] as $fieldName => $fieldValue): ?>
+    <input type="hidden" name="<?= e($fieldName) ?>" value="<?= e($fieldValue) ?>">
+<?php endforeach ?>
     <button class="<?= e($class) ?>" type="submit"><?= $labelHtml ?></button>
   </form>
 <?php elseif ($action['disabled'] ?? false): ?>

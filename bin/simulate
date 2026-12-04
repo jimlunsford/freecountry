@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Run the fight and day simulators with the numbers in config/balance.php, and print the
+ * results as Markdown tables, then the targets. Exits 1 when a target misses.
+ *
+ *   bin/simulate
+ *   bin/simulate fights --seed=7 --fights=5000
+ *   bin/simulate days --days=10000
+ */
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+exit((new FreeCountry\Cli\SimulateCommand(dirname(__DIR__), STDOUT, STDERR))->run(array_slice($argv, 1)));

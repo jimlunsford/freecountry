@@ -115,6 +115,16 @@ database whose name ends in `_test`, set in `FC_TEST_DB_HOST`, `FC_TEST_DB_PORT`
 `FC_TEST_DB_USER` and `FC_TEST_DB_PASSWORD`. Without them, those tests are skipped on your machine. On
 CI they always run.
 
+## Balance
+
+```bash
+bin/simulate
+```
+
+This plays thousands of fights and days with the numbers in config/balance.php and prints the results
+and the balance targets as Markdown tables. It exits 1 when a target misses. `bin/simulate --help`
+lists its options. The latest results are in [docs/decisions.md](docs/decisions.md).
+
 ## What's where
 
 | Folder | What it holds |
@@ -124,7 +134,7 @@ CI they always run.
 | `templates/` | Plain PHP templates, including the scene card every screen is built on. |
 | `config/` | The config example, the balance file with every game number, the routes, and the game logic by id: the enemies and what each event choice does. |
 | `migrations/` | Numbered SQL files for the database. |
-| `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite`, `admin` and `player`. |
+| `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite`, `admin`, `player` and `simulate`. |
 | `resources/` | Data the code reads that isn't content, like the hashed list of common passwords. |
 | `deploy/` | The server's deploy script and examples of the server files. See [docs/server.md](docs/server.md). |
 | `content-sample/` | Placeholder content in the real format, with a file for every id the game reads. |

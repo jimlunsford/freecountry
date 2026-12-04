@@ -58,6 +58,33 @@ final class BalanceTest extends TestCase
         self::assertLessThan($balance->int('events.health_percent.medium'), $balance->int('events.health_percent.small'));
     }
 
+    public function testPatrolsFightsAndHealingHaveTheirNumbers(): void
+    {
+        $balance = Balance::load(self::FILE);
+
+        foreach (['quiet', 'patrol', 'hunt'] as $risk) {
+            $at = 'patrol.risks.' . $risk;
+            self::assertGreaterThan(0, $balance->int($at . '.event_percent'), $risk);
+            self::assertGreaterThan(0, $balance->int($at . '.pay_percent'), $risk);
+            self::assertSame(['scout', 'rifleman', 'specialist', 'heavy'], array_keys($balance->array($at . '.roles')), $risk);
+        }
+        self::assertSame(50, $balance->int('patrol.risks.quiet.pay_percent'), 'Quiet pays half.');
+        self::assertSame(100, $balance->int('patrol.risks.patrol.pay_percent'));
+        self::assertSame(200, $balance->int('patrol.risks.hunt.pay_percent'), 'Hunt pays double.');
+
+        foreach (['attack', 'defense'] as $stat) {
+            self::assertGreaterThan(0, $balance->int('player.' . $stat));
+        }
+        foreach (['scout', 'rifleman', 'specialist', 'heavy'] as $role) {
+            foreach (['health', 'attack', 'defense', 'xp', 'supplies'] as $stat) {
+                self::assertGreaterThanOrEqual(0, $balance->int('enemies.' . $role . '.' . $stat), $role . ' ' . $stat);
+            }
+        }
+        self::assertGreaterThan(0, $balance->int('combat.low_health_percent'));
+        self::assertGreaterThan(0, $balance->int('healing.aid_station_supplies_per_health'));
+        self::assertSame(240, $balance->int('healing.natural_minutes_to_full'), 'Empty to full in about 4 hours.');
+    }
+
     public function testAskingForTheWrongTypeFailsLoudly(): void
     {
         $this->expectException(SettingsException::class);

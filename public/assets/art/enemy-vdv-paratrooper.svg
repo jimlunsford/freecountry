@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a paratrooper coming down under a dark canopy</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <circle cx="110" cy="70" r="18" fill="#ebe8dc" opacity="0.8"/>
+  <circle cx="117" cy="64" r="18" fill="#0b0e09" opacity="0.9"/>
+  <path d="M206 120 Q320 6 434 120 Q400 104 376 114 Q348 98 320 112 Q292 98 264 114 Q240 104 206 120 Z" fill="#3a4331"/>
+  <path d="M210 118 L312 222 M264 112 L314 222 M320 112 L320 222 M376 112 L326 222 M430 118 L328 222" stroke="#5d6a4c" stroke-width="2" fill="none"/>
+  <g fill="#5d6a4c">
+    <circle cx="320" cy="234" r="16"/>
+    <path d="M298 252 Q320 244 342 252 L346 302 L294 302 Z"/>
+    <path d="M296 302 H344 L350 344 H332 L320 316 L308 344 H290 Z"/>
+    <path d="M300 258 L272 232 L280 226 L306 248 Z"/>
+    <path d="M340 258 L368 232 L360 226 L334 248 Z"/>
+  </g>
+  <path fill="#141a10" d="M0 340 L30 310 L60 334 L96 300 L130 336 L170 318 L210 342 V360 H0 Z"/>
+  <path fill="#141a10" d="M440 342 L476 312 L508 336 L546 300 L582 330 L612 314 L640 330 V360 H440 Z"/>
+</svg>

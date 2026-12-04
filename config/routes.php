@@ -9,6 +9,7 @@ use FreeCountry\Controller\EnlistController;
 use FreeCountry\Controller\HomeController;
 use FreeCountry\Controller\LoginController;
 use FreeCountry\Controller\PageController;
+use FreeCountry\Controller\PatrolController;
 use FreeCountry\Controller\ResetController;
 use FreeCountry\Controller\StyleGuideController;
 use FreeCountry\Controller\TownController;
@@ -16,6 +17,7 @@ use FreeCountry\Controller\VerifyController;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
+use FreeCountry\View\PatrolText;
 
 /**
  * Every address the game answers. Handlers stay thin: build a controller, call it.
@@ -102,8 +104,25 @@ return static function (Router $router, App $app): void {
         $app->clock(),
         $app->auth(),
         $app->playerStates(),
+        $app->patrols(),
         $app->content(),
     ))($request));
+
+    // Patrols, events and fights.
+    $patrol = static fn (): PatrolController => new PatrolController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->playerStates(),
+        $app->patrols(),
+        new PatrolText($app->content(), $app->clock()),
+        $app->flash(),
+    );
+    $router->get('/patrol', static fn (Request $request): Response => $patrol()->show($request));
+    $router->post('/patrol', static fn (Request $request): Response => $patrol()->start($request));
+    $router->post('/patrol/choice', static fn (Request $request): Response => $patrol()->choose($request));
+    $router->post('/patrol/move', static fn (Request $request): Response => $patrol()->move($request));
+    $router->get('/patrol/result', static fn (Request $request): Response => $patrol()->result($request));
 
     // Development only. In production these addresses do not exist.
     // The style guide always reads content-sample/, so it never shows private writing.
@@ -130,6 +149,7 @@ return static function (Router $router, App $app): void {
             $app->clock(),
             $app->auth(),
             $app->playerStates(),
+            $app->patrols(),
             $app->flash(),
             $app->logger(),
             static fn (): Response => $app->errorResponse(404),

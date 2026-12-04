@@ -9,6 +9,7 @@ declare(strict_types=1);
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
  * @var \FreeCountry\Game\PlayerState $state
+ * @var \FreeCountry\Game\Patrol\Refusal|null $blocked Why no new patrol can start now, if so.
  * @var array{speaker: string, line: string} $order Harlan's standing order for the game day.
  * @var array{speaker: string, line: string} $broadcast Starikov's loudspeaker line for the game day.
  * @var string $resetTime
@@ -66,7 +67,12 @@ if ($devTools) {
     'live' => true,
     'bodyHtml' => $bodyHtml,
     'actions' => [
-        ['label' => 'Patrol', 'disabled' => true, 'note' => 'Soon'],
+        [
+            'label' => 'Patrol',
+            'href' => '/patrol',
+            'primary' => true,
+            'note' => $blocked === null ? sprintf('%d left today', $state->patrolsLeft) : $blocked->note(),
+        ],
         ['label' => 'Aid station', 'disabled' => true, 'note' => 'Soon'],
         ['label' => 'Scavenger', 'disabled' => true, 'note' => 'Soon'],
         ['label' => 'Log out', 'post' => '/logout'],

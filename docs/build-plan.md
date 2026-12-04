@@ -30,7 +30,7 @@ Three prompts:
    town screen and test tools that exist only in development. Done.
 2. Patrol and fights. The player picks Quiet, Patrol or Hunt, then gets a fight or an event. Fights
    with five moves: Attack, Aim, Take cover, Bandage and Fall back, plus Fight it out. The combat engine
-   with a fight simulator, the eight Columbus enemies, and winning, losing and falling back.
+   with a fight simulator, the eight Columbus enemies, and winning, losing and falling back. Done.
 3. The aid station, healing, the stash and the balance pass, which puts real numbers in the balance
    file.
 

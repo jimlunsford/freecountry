@@ -122,16 +122,24 @@ All of them are on the style guide page.
   action, in rust.
 - **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
   Map. The current tab has a rust bar on top. A tab whose screen is not built yet is not a link: it
-  shows a "Soon" stamp, and screen readers hear "not yet available". Today only Town is built.
+  shows a "Soon" stamp, and screen readers hear "not yet available". Today Town and Patrol are built.
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
 - **Stats.** Square readout boxes for level, day and the like. `stats--fit` fits as many to a row as
   the width allows, `stats--two` keeps two to a row, and `stat--wide` gives one box a whole row.
-- **Status strip** (templates/partials/status.php). The top of the town: health and patrols left as
-  meters, then supplies carried and the countdown to 0400.
+- **Status strip** (templates/partials/status.php). The top of the town and the patrol screens: health
+  and patrols left as meters, then supplies carried and the countdown to 0400.
 - **Voice panel** (templates/partials/voice.php). A panel with a header strip, the speaker's portrait,
   their name and one line. The town uses it for Harlan's standing order and Starikov's loudspeaker.
-- **Combat log.** Monospace lines with a 24-hour timestamp. Values carry a sign and a unit.
+- **Fight** (templates/patrol/fight.php). A scene card for one fight: the enemy's portrait on the feed,
+  a card line under a role badge, both health bars with their numbers, the lines of the last round, then
+  the moves. The whole log sits under the card once it holds more than the last round.
+- **Moves** (templates/partials/moves.php). One form with a big button for each move. Attack leads
+  across the top, Aim, Take cover, Bandage and Fall back share two columns, and Fight it out sits apart
+  under a rule. A move that can't be played now is disabled and says why, like "Health is full".
+  Bandage shows its cost.
+- **Combat log** (templates/partials/log.php). Monospace lines with a 24-hour timestamp. Values carry a
+  sign and a unit: -10 HP, +15 HP, -20 supplies.
 - **Notices.** A colored edge plus a word up front: Done, Alert, Loot, Note.
 - **Badges.** Small outlined tags.
 - **Panels and dialogue.** Boxes with a header strip. Dialogue puts the speaker's portrait beside the
@@ -167,9 +175,22 @@ shows the time left when the page loaded.
   jpg, svg. Finished art wins over a placeholder SVG left behind.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
-- Today's art is simple placeholder SVGs: scene-town, scene-patrol, portrait-placeholder,
-  portrait-harlan, portrait-starikov, missing, the five tab icons, icon-app and poster-landing (the
-  landing page's full-screen poster, 9:16).
+- Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, portrait-placeholder,
+  portrait-harlan, portrait-starikov, the eight enemy- images, missing, the five tab icons, icon-app and
+  poster-landing (the landing page's full-screen poster, 9:16).
+- Enemy art is 16:9, like a scene: it fills the feed at the top of the fight. It is named by enemy id,
+  like enemy-halcon.
+
+### Upgrade candidates
+
+The placeholders that most need finished art, the most seen first:
+
+- **The eight enemies,** each shown at the top of every fight with it: enemy-recon-scout,
+  enemy-motor-rifleman, enemy-dog-team, enemy-vdv-paratrooper, enemy-halcon, enemy-sicario,
+  enemy-enforcer and enemy-monstruo-crew.
+- **scene-event,** shown for every patrol event. One scene serves all 40 events for now. Events can get
+  their own scenes later, by name.
+- **scene-patrol,** the patrol screen, and **scene-town,** the town.
 
 ## Screenshots
 
@@ -182,3 +203,6 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
   screen, on a phone.
 - Phase 2, prompt 1: the town (town-phone.png, replacing the placeholder) and the dev tools, on a
   phone. Both show content-sample/, never the private content.
+- Phase 2, prompt 2: picking a risk (patrol-phone.png), a fight in round 3 (fight-phone.png), a win
+  (fight-won-phone.png), a loss (fight-lost-phone.png) and an event (event-phone.png), on a phone, with
+  content-sample/.

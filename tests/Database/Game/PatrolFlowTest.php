@@ -1,0 +1,308 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FreeCountry\Tests\Database\Game;
+
+use FreeCountry\App;
+use FreeCountry\Balance\Balance;
+use FreeCountry\Config\ConfigLoader;
+use FreeCountry\Game\PlayerState;
+use FreeCountry\Game\PlayerStates;
+use FreeCountry\Http\Response;
+use FreeCountry\Tests\Support\AccountTestCase;
+use FreeCountry\Tests\Support\ArraySessionStore;
+use FreeCountry\Tests\Support\Browser;
+use FreeCountry\Tests\Support\FakeHttpClient;
+use FreeCountry\Tests\Support\ScriptedDice;
+
+/**
+ * The patrol screens, through whole requests, with the sample content and scripted dice. The
+ * test clock starts at 1000 EST on Dec 3, 2026.
+ *
+ * Every fight here is with the motor rifleman (health 30), on a Patrol unless a test says not.
+ * The player hits 93 percent of the time, for 10 at a swing of 100 and 13 at 125. It hits back
+ * 89 percent of the time, for 10 at a swing of 100.
+ */
+final class PatrolFlowTest extends AccountTestCase
+{
+    private const SEED = 4242;
+
+    /** The rifleman's place in the Patrol role weights: after 22 for scouts. */
+    private const RIFLEMAN_ON_PATROL = 23;
+
+    private ScriptedDice $dice;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->dice = new ScriptedDice();
+    }
+
+    public function testThePatrolTabOffersThreeRisksInPlainWords(): void
+    {
+        $page = $this->loggedIn()->get('/patrol');
+
+        self::assertSame(200, $page->status);
+        foreach ([
+            'Pick your risk',
+            '<span>Quiet</span>',
+            'Safer. Pays half.',
+            '<span>Patrol</span>',
+            'Normal risk. Normal pay.',
+            '<span>Hunt</span>',
+            'Harder. Pays double.',
+            '<input type="hidden" name="risk" value="quiet">',
+            '<input type="hidden" name="risk" value="hunt">',
+            '<input type="hidden" name="patrol" value="0">',
+            'href="/patrol" aria-current="page"',
+            '15/15',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $page->body);
+        }
+    }
+
+    public function testAFightLivesOnTheServerAndAReloadShowsTheSameFight(): void
+    {
+        $browser = $this->loggedIn();
+        $this->startFight($browser);
+
+        $fight = $browser->get('/patrol');
+        self::assertSame(200, $fight->status);
+        foreach ([
+            'Sample enemy (motor-rifleman)',
+            'Placeholder card line.',
+            'Rifleman',
+            'action="/patrol/move"',
+            '<input type="hidden" name="patrol" value="1">',
+            '<input type="hidden" name="round" value="0">',
+            'name="move" value="attack"',
+            'name="move" value="fight-it-out"',
+            'Health is full',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $fight->body);
+        }
+        self::assertSame(14, $this->state()->patrolsLeft);
+        self::assertMatchesRegularExpression('#name="move" value="bandage" disabled>#', $fight->body, 'No Bandage at full health.');
+
+        self::assertSame(self::withoutToken($fight->body), self::withoutToken($browser->get('/patrol')->body), 'A reload shows the same fight.');
+        self::assertSame(0, $this->dice->left());
+    }
+
+    public function testAMoveCountsOnceAndAResentFormIsRefused(): void
+    {
+        $browser = $this->loggedIn();
+        $this->startFight($browser);
+
+        // A hit for 10, and the rifleman hits back for 10.
+        $this->dice->then(1, 100, 1, 100);
+        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+        $fight = $browser->get('/patrol')->body;
+        self::assertStringContainsString('<input type="hidden" name="round" value="1">', $fight);
+        self::assertStringContainsString('090/100', $fight);
+        self::assertStringContainsString('-10 HP', $fight);
+
+        // The same form again, as from a resent page or a second tab.
+        $this->assertRedirect('/patrol', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+        $again = $browser->get('/patrol')->body;
+        self::assertStringContainsString('That move was already played. Here is where the fight stands.', $again);
+        self::assertStringContainsString('<input type="hidden" name="round" value="1">', $again);
+        self::assertSame(90, $this->state()->health);
+        self::assertSame(0, $this->dice->left(), 'Nothing was rolled for the refused form.');
+    }
+
+    public function testAWinShowsWhatItPaid(): void
+    {
+        $browser = $this->loggedIn();
+        $this->startFight($browser);
+
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
+
+        $result = $browser->get('/patrol/result');
+        self::assertSame(200, $result->status);
+        foreach (['You won', 'Placeholder win headline.', '+15', '+45', 'Contact over', 'Combat log', 'href="/patrol"'] as $expected) {
+            self::assertStringContainsString($expected, $result->body);
+        }
+        self::assertSame(15, $this->state()->xp);
+        self::assertSame(95, $this->state()->supplies);
+    }
+
+    public function testFallingBackPaysNothing(): void
+    {
+        $browser = $this->loggedIn();
+        $this->startFight($browser);
+
+        $this->dice->then(60);
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fall-back']));
+
+        $result = $browser->get('/patrol/result')->body;
+        foreach (['You fell back', 'Placeholder fell back headline.', 'No XP. The patrol still counts.', '14/15'] as $expected) {
+            self::assertStringContainsString($expected, $result);
+        }
+        self::assertSame(0, $this->state()->xp);
+    }
+
+    public function testALossLocksThePlayerOutUntil0400AndTheAidStationButtonGoesToTown(): void
+    {
+        $browser = $this->loggedIn();
+        $this->states()->setHealth($this->playerId(), 8, $this->now);
+        $this->startFight($browser);
+
+        // A miss, then the rifleman hits for 10.
+        $this->dice->then(94, 1, 100);
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+
+        $result = $browser->get('/patrol/result')->body;
+        foreach ([
+            'You lost',
+            'Placeholder loss headline.',
+            'Placeholder line under every loss.',
+            '-50',
+            '-8',
+            '<a class="btn btn--primary" href="/town">',
+            'Aid station',
+            'Goes to town for now',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $result);
+        }
+
+        self::assertStringContainsString('Out until 0400 EST. No patrols until the new day.', $browser->get('/town')->body);
+        $pick = $browser->get('/patrol')->body;
+        self::assertStringContainsString('Out until the new day', $pick);
+        self::assertStringNotContainsString('name="risk"', $pick, 'No risk can be picked.');
+
+        $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'quiet', 'patrol' => '1']));
+        self::assertSame(0, $this->dice->left());
+        self::assertSame(14, $this->state()->patrolsLeft);
+        self::assertSame(0, $this->state()->supplies);
+    }
+
+    public function testAnEventPlaysThroughItsChoice(): void
+    {
+        $browser = $this->loggedIn();
+
+        // An event, the second in config/events.php: the neighbor, who gives medium supplies.
+        $this->dice->then(1, 1);
+        $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'hunt', 'patrol' => '0']));
+
+        $event = $browser->get('/patrol')->body;
+        foreach ([
+            'Sample event (neighbor)',
+            'Placeholder scene for the neighbor event.',
+            'action="/patrol/choice"',
+            '<input type="hidden" name="choice" value="move-on">',
+            'Move on',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $event);
+        }
+
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/choice', ['patrol' => '1', 'choice' => 'move-on']));
+        $result = $browser->get('/patrol/result')->body;
+        self::assertStringContainsString('Sample event (neighbor)', $result);
+        self::assertStringContainsString('+24', $result, 'Medium is 12, doubled on a Hunt.');
+
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/choice', ['patrol' => '1', 'choice' => 'move-on']));
+        self::assertStringContainsString('That choice was already made. Here is where it stands.', $browser->get('/patrol/result')->body);
+        self::assertSame(74, $this->state()->supplies, 'Paid once.');
+    }
+
+    public function testTheDevToolsShowThePatrolAndAJumpKeepsAnOpenFightsHealth(): void
+    {
+        $browser = $this->loggedIn(admin: true);
+        $this->startFight($browser);
+        $this->dice->then(94, 1, 100);
+        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+
+        $tools = $browser->get('/dev/tools')->body;
+        self::assertStringContainsString('Fight open: motor-rifleman, round 2', $tools);
+        self::assertStringContainsString('<dt class="label">XP</dt>', $tools);
+
+        $this->assertRedirect('/dev/tools', $browser->post('/dev/tools', ['tool' => 'jump']));
+        self::assertStringContainsString('Your fight is still open, so your health stays.', $browser->get('/dev/tools')->body);
+
+        $fight = $browser->get('/patrol')->body;
+        self::assertStringContainsString('090/100', $fight);
+        self::assertStringContainsString('<input type="hidden" name="round" value="1">', $fight);
+        self::assertSame(15, $this->state()->patrolsLeft, 'A new day of patrols.');
+    }
+
+    /**
+     * Start a Patrol that runs into the motor rifleman: no event, a rifleman, Russia, the first
+     * of the pool, and the seed.
+     */
+    private function startFight(Browser $browser): void
+    {
+        $this->dice->then(100, self::RIFLEMAN_ON_PATROL, 1, 0, self::SEED);
+        $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'patrol', 'patrol' => '0']));
+    }
+
+    /**
+     * A browser logged in as a new player.
+     */
+    private function loggedIn(bool $admin = false): Browser
+    {
+        $this->makePlayer();
+        if ($admin) {
+            self::assertTrue($this->players()->setAdmin('ash@example.com', true));
+        }
+
+        $root = (string) realpath(self::ROOT);
+        $config = (new ConfigLoader($root))->fromArray([
+            'app' => ['env' => 'development', 'url' => 'https://dev.example.test', 'test_error_button' => false],
+            'db' => self::settings(),
+            'session' => ['secure' => true],
+            'log' => ['path' => $this->logger->path()],
+            'mail' => ['transport' => 'log', 'smtp' => ['host' => 'smtp.example.test', 'port' => 465, 'user' => 'unused', 'password' => 'unused']],
+            'content' => ['path' => ''],
+        ]);
+
+        $browser = new Browser(fn (ArraySessionStore $session): App => new App(
+            $root,
+            $config,
+            $this->logger,
+            $session,
+            $this->clock,
+            FakeHttpClient::clean(),
+            null,
+            $this->dice,
+        ));
+        $this->assertRedirect('/town', $browser->post('/login', ['email' => 'ash@example.com', 'password' => self::PASSWORD]));
+
+        return $browser;
+    }
+
+    private function states(): PlayerStates
+    {
+        return new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php'));
+    }
+
+    private function state(): PlayerState
+    {
+        return $this->states()->current($this->playerId(), $this->now);
+    }
+
+    private function playerId(): int
+    {
+        $player = $this->players()->findByEmail('ash@example.com');
+        self::assertNotNull($player);
+
+        return $player->id;
+    }
+
+    /**
+     * A page with its CSRF fields blanked. Each page masks the token afresh, so two renders of
+     * the same page differ only there.
+     */
+    private static function withoutToken(string $html): string
+    {
+        return (string) preg_replace('/name="_csrf" value="[0-9a-f]+"/', 'name="_csrf" value=""', $html);
+    }
+
+    private function assertRedirect(string $location, Response $response): void
+    {
+        self::assertContains($response->status, [302, 303], $response->body);
+        self::assertSame($location, $response->header('Location'));
+    }
+}

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a rifleman standing in front of an armored troop carrier</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="262" width="640" height="98" fill="#121710"/>
+  <g fill="#1f2519">
+    <path d="M40 262 L56 214 L120 200 L300 200 L330 228 L334 262 Z"/>
+    <path d="M150 200 L162 178 L222 178 L232 200 Z"/>
+    <rect x="222" y="184" width="92" height="7"/>
+  </g>
+  <g fill="#141a10">
+    <circle cx="86" cy="262" r="16"/>
+    <circle cx="136" cy="262" r="16"/>
+    <circle cx="186" cy="262" r="16"/>
+    <circle cx="236" cy="262" r="16"/>
+    <circle cx="286" cy="262" r="16"/>
+  </g>
+  <g fill="#3a4331">
+    <path d="M430 176 Q460 166 490 176 L500 262 L420 262 Z"/>
+    <path d="M422 262 H498 L494 334 H470 L460 290 L450 334 H426 Z"/>
+    <circle cx="460" cy="146" r="22"/>
+  </g>
+  <path d="M434 142 Q436 112 460 112 Q484 112 486 142 Z" fill="#5d6a4c"/>
+  <path d="M396 240 L544 176" stroke="#5d6a4c" stroke-width="9" stroke-linecap="round"/>
+  <path d="M440 214 L472 196" stroke="#3a4331" stroke-width="14" stroke-linecap="round"/>
+</svg>

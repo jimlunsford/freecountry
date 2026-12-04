@@ -7,6 +7,8 @@ namespace FreeCountry\Controller;
 use FreeCountry\Account\Auth;
 use FreeCountry\Account\Player;
 use FreeCountry\Clock\GameClock;
+use FreeCountry\Game\Patrol\PatrolStatus;
+use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
@@ -16,7 +18,8 @@ use FreeCountry\View\View;
 
 /**
  * Dev tools for testing the game day on the dev site: jump to the next 0400, set health,
- * patrols left and level, give supplies, and set or clear the out-until-0400 lock.
+ * patrols left and level, give supplies, and set or clear the out-until-0400 lock. The page also
+ * shows XP and the patrol in progress, if there is one.
  *
  * Development only and admins only. config/routes.php adds these addresses only when app.env
  * is "development", so in production they don't exist. Anyone who isn't a logged-in admin gets
@@ -38,6 +41,7 @@ final class DevToolsController
         private readonly GameClock $clock,
         private readonly Auth $auth,
         private readonly PlayerStates $states,
+        private readonly Patrols $patrols,
         private readonly Flash $flash,
         private readonly Logger $logger,
         private readonly \Closure $notFound,
@@ -59,6 +63,7 @@ final class DevToolsController
             'pageTitle' => 'Dev tools',
             'activeTab' => 'town',
             'state' => $state,
+            'patrol' => $this->patrols->latest($admin->id),
             'clockDay' => $clockDay,
             'daysAhead' => GameClock::daysBetween($clockDay, $state->gameDay),
             'maxLevel' => $this->states->maxLevel(),
@@ -102,7 +107,9 @@ final class DevToolsController
         }
 
         $message = match ($tool) {
-            'jump' => sprintf('Jumped to %s. Game day %s started: patrols refilled, health full, lock lifted.', $this->clock->dailyReset(), $state->gameDay),
+            'jump' => $this->patrols->latest($admin->id)?->status === PatrolStatus::Fight
+                ? sprintf('Jumped to %s. Game day %s started: patrols refilled, lock lifted. Your fight is still open, so your health stays.', $this->clock->dailyReset(), $state->gameDay)
+                : sprintf('Jumped to %s. Game day %s started: patrols refilled, health full, lock lifted.', $this->clock->dailyReset(), $state->gameDay),
             'clock' => sprintf('Back on the clock\'s day, %s. Nothing else changed.', $state->gameDay),
             'health' => sprintf('Health set to %d.', $state->health),
             'supplies' => sprintf('Added %d supplies. You carry %d.', $value, $state->supplies),

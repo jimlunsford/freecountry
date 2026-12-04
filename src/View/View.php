@@ -36,6 +36,8 @@ final class View
         'title' => '',
         'paragraphs' => [],
         'bodyHtml' => '',
+        'actions' => [],
+        'controlsHtml' => '',
     ];
 
     public function __construct(
@@ -70,14 +72,16 @@ final class View
     /**
      * Render the scene card: art on a drone feed, story text, then the actions.
      *
-     * Only heading, art, artAlt and actions are required. See templates/partials/scene.php
-     * for every key and templates/partials/actions.php for the kinds of action.
+     * Only heading, art, artAlt and either actions or controlsHtml are required. See
+     * templates/partials/scene.php for every key and templates/partials/actions.php for the kinds
+     * of action.
      *
      * @param array{
      *     heading: string,
      *     art: string,
      *     artAlt: string,
-     *     actions: list<array{label: string, href?: string, post?: string, name?: string, value?: string, primary?: bool, disabled?: bool, note?: string}>,
+     *     actions?: list<array{label: string, href?: string, post?: string, name?: string, value?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}>,
+     *     controlsHtml?: string,
      *     headingLevel?: int,
      *     kicker?: string,
      *     hud?: list<string>,

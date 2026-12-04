@@ -33,6 +33,7 @@ final class PlayerDeletion
         'password_reset_tokens',
         'remember_tokens',
         'player_state',
+        'patrols',
     ];
 
     public function __construct(private readonly Database $db)

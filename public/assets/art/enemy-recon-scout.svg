@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a crouched scout with binoculars at the edge of a tree line</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <path fill="#141a10" d="M0 232 L18 170 L34 214 L52 150 L72 210 L90 176 L106 220 L128 160 L150 222 L170 186 L188 226 V250 H0 Z"/>
+  <path fill="#141a10" d="M440 228 L462 182 L480 220 L500 144 L522 214 L540 172 L560 222 L584 158 L606 216 L624 184 L640 210 V250 H440 Z"/>
+  <rect y="246" width="640" height="114" fill="#121710"/>
+  <path d="M0 292 Q160 276 320 290 T640 286" stroke="#1f2519" stroke-width="3" fill="none"/>
+  <g fill="#3a4331">
+    <path d="M286 214 Q318 196 350 214 L360 276 L276 276 Z"/>
+    <path d="M276 276 H360 L388 318 H352 L334 292 L306 318 H262 Z"/>
+    <circle cx="324" cy="176" r="22"/>
+    <path d="M338 214 L376 186 L386 196 L350 228 Z"/>
+  </g>
+  <path d="M300 168 Q302 146 326 146 Q350 148 350 168 Z" fill="#5d6a4c"/>
+  <rect x="340" y="166" width="38" height="18" rx="5" fill="#5d6a4c"/>
+  <circle cx="380" cy="175" r="5" fill="#a4a694" opacity="0.7"/>
+</svg>

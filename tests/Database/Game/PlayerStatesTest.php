@@ -7,6 +7,7 @@ namespace FreeCountry\Tests\Database\Game;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Support\Time;
 use FreeCountry\Tests\Support\AccountTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -164,6 +165,56 @@ final class PlayerStatesTest extends AccountTestCase
         self::assertFresh($this->current());
     }
 
+    public function testAFightLeftOpenKeepsItsHealthThroughTheReset(): void
+    {
+        $this->spendTheDay();
+        $this->patrolIs('fight');
+
+        $this->at('2026-12-04 09:00:00'); // 0400 EST
+        $state = $this->current();
+        self::assertSame('2026-12-04', $state->gameDay);
+        self::assertSame(1, $state->health, 'Waiting for the reset never heals a fight.');
+        self::assertSame($state->patrolsPerDay, $state->patrolsLeft);
+        self::assertFalse($state->outUntilReset);
+
+        $this->patrolIs('won');
+        $this->at('2026-12-05 09:00:00');
+        self::assertFresh($this->current());
+    }
+
+    public function testAJumpKeepsHealthWhileAFightIsOpen(): void
+    {
+        $this->spendTheDay();
+        $this->patrolIs('fight');
+
+        $state = $this->states()->jumpToNextDay($this->playerId, $this->now);
+        self::assertSame('2026-12-04', $state->gameDay);
+        self::assertSame(1, $state->health);
+        self::assertSame($state->patrolsPerDay, $state->patrolsLeft);
+        self::assertFalse($state->outUntilReset);
+
+        foreach (['event', 'done', 'won', 'lost', 'fell-back'] as $status) {
+            $this->states()->setHealth($this->playerId, 1, $this->now);
+            $this->patrolIs($status);
+            self::assertFresh($this->states()->jumpToNextDay($this->playerId, $this->now), $status);
+        }
+    }
+
+    public function testXpIsSavedAndStaysThroughTheReset(): void
+    {
+        $states = $this->states();
+        self::assertSame(0, $this->current()->xp);
+
+        $this->db->transaction(function () use ($states): void {
+            $state = $states->lock($this->playerId, $this->now);
+            $states->save($state->with(xp: $state->xp + 45), $this->now);
+        });
+        self::assertSame(45, $this->current()->xp);
+
+        $this->at('2026-12-04 09:00:00');
+        self::assertSame(45, $this->current()->xp);
+    }
+
     public function testTheDevToolsSetEachValue(): void
     {
         $states = $this->states();
@@ -243,6 +294,19 @@ final class PlayerStatesTest extends AccountTestCase
     }
 
     /**
+     * Give the player a latest patrol with this status. The reset reads only the status, so the
+     * rest of the row is the least the table takes.
+     */
+    private function patrolIs(string $status): void
+    {
+        $this->db->execute(
+            'INSERT INTO patrols (player_id, serial, risk, status, started_at, updated_at) VALUES (?, 1, ?, ?, ?, ?)'
+            . ' ON DUPLICATE KEY UPDATE status = VALUES(status)',
+            [$this->playerId, 'patrol', $status, Time::db($this->now), Time::db($this->now)],
+        );
+    }
+
+    /**
      * Hurt, out of patrols, out until 0400, carrying more, and level 3.
      */
     private function spendTheDay(): void
@@ -262,10 +326,10 @@ final class PlayerStatesTest extends AccountTestCase
         self::assertTrue($state->outUntilReset);
     }
 
-    private static function assertFresh(PlayerState $state): void
+    private static function assertFresh(PlayerState $state, string $message = ''): void
     {
-        self::assertSame($state->maxHealth, $state->health);
-        self::assertSame($state->patrolsPerDay, $state->patrolsLeft);
-        self::assertFalse($state->outUntilReset);
+        self::assertSame($state->maxHealth, $state->health, $message);
+        self::assertSame($state->patrolsPerDay, $state->patrolsLeft, $message);
+        self::assertFalse($state->outUntilReset, $message);
     }
 }

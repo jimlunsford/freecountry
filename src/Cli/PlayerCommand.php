@@ -133,6 +133,7 @@ final class PlayerCommand
             'Reset links' => (string) $removed['password_reset_tokens'],
             'Remember-me tokens' => (string) $removed['remember_tokens'],
             'Game state' => (string) $removed['player_state'],
+            'Patrol' => (string) $removed['patrols'],
             'Login attempts' => (string) $removed['login_attempts'],
             'Rate-limit counts' => (string) $removed['rate_limits'],
         ]));

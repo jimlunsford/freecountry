@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a homemade armored truck with steel plates and narrow gun slits</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="280" width="640" height="80" fill="#121710"/>
+  <g fill="#3a4331">
+    <path d="M110 280 L118 150 L200 136 L226 110 L520 110 L540 150 L548 280 Z"/>
+    <path d="M88 280 L110 216 L120 280 Z"/>
+  </g>
+  <path d="M90 236 L112 236 M86 252 L114 252 M84 268 L116 268" stroke="#5d6a4c" stroke-width="5"/>
+  <path d="M226 110 V280 M330 110 V280 M430 110 V280 M118 196 H548" stroke="#1f2519" stroke-width="4" fill="none"/>
+  <g fill="#0b0e09">
+    <rect x="146" y="168" width="58" height="8"/>
+    <rect x="256" y="148" width="52" height="7"/>
+    <rect x="356" y="148" width="52" height="7"/>
+    <rect x="456" y="148" width="52" height="7"/>
+  </g>
+  <g fill="#5d6a4c">
+    <circle cx="214" cy="146" r="3"/>
+    <circle cx="246" cy="230" r="3"/>
+    <circle cx="316" cy="230" r="3"/>
+    <circle cx="346" cy="230" r="3"/>
+    <circle cx="416" cy="230" r="3"/>
+    <circle cx="446" cy="230" r="3"/>
+    <circle cx="530" cy="230" r="3"/>
+  </g>
+  <g fill="#141a10">
+    <circle cx="190" cy="284" r="28"/>
+    <circle cx="470" cy="284" r="28"/>
+  </g>
+  <circle cx="190" cy="284" r="10" fill="#3a4331"/>
+  <circle cx="470" cy="284" r="10" fill="#3a4331"/>
+</svg>

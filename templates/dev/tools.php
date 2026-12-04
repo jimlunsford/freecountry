@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
+ * @var \FreeCountry\Game\Patrol\Patrol|null $patrol The player's latest patrol, open or finished.
  * @var string $clockDay The game day by the clock.
  * @var int $daysAhead How many days the player's game day runs ahead of the clock.
  * @var int $maxLevel
@@ -14,7 +15,15 @@ declare(strict_types=1);
  * @var array{kind: string, text: string}|null $flash
  */
 
+use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\View\Hud;
+
+$patrolNow = match (true) {
+    $patrol === null => 'None yet',
+    $patrol->status === PatrolStatus::Fight && $patrol->fight !== null => sprintf('Fight open: %s, round %d', $patrol->fight->enemyId, $patrol->fight->round + 1),
+    $patrol->status === PatrolStatus::Event => sprintf('Choice waiting: %s', $patrol->eventId ?? ''),
+    default => sprintf('Last one: %s', $patrol->status->value),
+};
 
 $numberTools = [
     [
@@ -63,7 +72,9 @@ $numberTools = [
           <div class="stat"><dt class="label">Patrols left</dt><dd class="readout"><?= e($state->patrolsLeft) ?>/<?= e($state->patrolsPerDay) ?></dd></div>
           <div class="stat"><dt class="label">Supplies</dt><dd class="readout text-loot"><?= e(Hud::pad($state->supplies)) ?></dd></div>
           <div class="stat"><dt class="label">Level</dt><dd class="readout"><?= e(Hud::pad($state->level, 2)) ?></dd></div>
-          <div class="stat stat--wide"><dt class="label">Out until <?= e($resetTime) ?></dt><dd class="readout"><?= e($state->outUntilReset ? 'Yes' : 'No') ?></dd></div>
+          <div class="stat"><dt class="label">XP</dt><dd class="readout"><?= e($state->xp) ?></dd></div>
+          <div class="stat"><dt class="label">Out until <?= e($resetTime) ?></dt><dd class="readout"><?= e($state->outUntilReset ? 'Yes' : 'No') ?></dd></div>
+          <div class="stat stat--wide"><dt class="label">Patrol</dt><dd class="readout"><?= e($patrolNow) ?></dd></div>
         </dl>
 <?php if ($daysAhead > 0): ?>
         <p>Your game day runs <?= e($daysAhead) ?> <?= e($daysAhead === 1 ? 'day' : 'days') ?> ahead of the clock, which is on <?= e($clockDay) ?>. Your day still rolls over at every <?= e($resetTime) ?>.</p>
@@ -78,7 +89,7 @@ $numberTools = [
       <div class="panel__body">
         <?= $view->csrfField() ?>
         <input type="hidden" name="tool" value="jump">
-        <p>Rolls your game day over now: a new standing order and loudspeaker line, patrols refilled, health full, the lock lifted. Your game day moves one day ahead of the clock.</p>
+        <p>Rolls your game day over now: a new standing order and loudspeaker line, patrols refilled, health full, the lock lifted. Your game day moves one day ahead of the clock. An open fight stays open and keeps your health, as it does at the real <?= e($resetTime) ?>.</p>
         <button class="btn btn--primary" type="submit">Jump to <?= e($resetTime) ?></button>
       </div>
     </form>
@@ -114,7 +125,7 @@ $numberTools = [
         <button class="btn" type="submit">Clear the lock</button>
 <?php else: ?>
         <input type="hidden" name="tool" value="lock">
-        <p>No lock now. A loss sets it once fights are built. Set it here to see the town while locked.</p>
+        <p>No lock now. A lost fight sets it. Set it here to see the town and the patrol screen while locked.</p>
         <button class="btn" type="submit">Lock until <?= e($resetTime) ?></button>
 <?php endif ?>
       </div>

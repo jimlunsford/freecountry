@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * A fight's moves as big buttons, in one form. Attack leads, four moves share two columns, and
+ * Fight it out sits apart at the bottom.
+ *
+ * The form carries the patrol's serial and the round, so a resent form or a second tab can't
+ * play a round twice. A move that can't be played now, like Bandage at full health, is disabled
+ * and says why.
+ *
+ * @var \FreeCountry\View\View $view
+ * @var int $serial
+ * @var int $round Rounds played so far.
+ * @var list<array{move: \FreeCountry\Game\Combat\Move, allowed: bool, note: string}> $moves
+ */
+
+use FreeCountry\Game\Combat\Move;
+
+$buttons = [];
+foreach ($moves as $item) {
+    $move = $item['move'];
+    $class = match ($move) {
+        Move::Attack => 'btn btn--primary moves__lead',
+        Move::FightItOut => 'btn moves__auto',
+        default => 'btn',
+    };
+    $buttons[$move->value] = '<button class="' . e($class) . '" type="submit" name="move" value="' . e($move->value) . '"'
+        . ($item['allowed'] ? '' : ' disabled') . '>'
+        . '<span class="btn__label"><span>' . e($move->label()) . '</span>'
+        . ($item['note'] === '' ? '' : '<span class="btn__note">' . e($item['note']) . '</span>')
+        . '</span></button>';
+}
+$autoHtml = $buttons[Move::FightItOut->value] ?? '';
+unset($buttons[Move::FightItOut->value]);
+$gridHtml = implode("\n    ", $buttons);
+?>
+<form class="moves" method="post" action="/patrol/move" aria-label="Your move">
+  <?= $view->csrfField() ?>
+  <input type="hidden" name="patrol" value="<?= e($serial) ?>">
+  <input type="hidden" name="round" value="<?= e($round) ?>">
+  <div class="moves__grid">
+    <?= $gridHtml ?>
+  </div>
+  <div class="moves__apart">
+    <?= $autoHtml ?>
+  </div>
+</form>

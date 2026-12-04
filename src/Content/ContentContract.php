@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Content;
 
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Combat\LogLine;
 
 /**
  * What the game needs from a content folder, beyond the format: the files and line lists it
@@ -48,6 +49,17 @@ final class ContentContract
     /** The only placeholders the game fills in, written in braces: {dmg}. */
     public const PLACEHOLDERS = ['enemy', 'dmg', 'heal', 'cost', 'hp', 'xp', 'supplies'];
 
+    /** What the game fills in the result headlines. Only a win has XP and supplies to show. */
+    public const AFTER_THE_FIGHT_FILLS = [
+        'win' => ['enemy', 'xp', 'supplies'],
+        'lose' => ['enemy'],
+        'out_until_reset' => ['enemy'],
+        'fell_back' => ['enemy'],
+    ];
+
+    /** What the game fills in an enemy's card line. */
+    public const CARD_FILLS = ['enemy'];
+
     /**
      * Every way the folder falls short of what the game reads. Run it on a folder that passed
      * the format check.
@@ -62,7 +74,7 @@ final class ContentContract
                 ...self::missing($content, 'filters', self::FILTERS),
                 ...self::dialogueProblems($content, $catalog),
                 ...self::eventProblems($content, $catalog),
-                ...self::placeholderProblems($content),
+                ...self::placeholderProblems($content, $catalog),
             ];
         } catch (ContentException $exception) {
             return [$exception->getMessage()];
@@ -79,6 +91,39 @@ final class ContentContract
         $files = self::DIALOGUE;
         foreach (array_keys($catalog->enemies()) as $enemy) {
             $files[$enemy] = self::ENEMY_LINES;
+        }
+
+        return $files;
+    }
+
+    /**
+     * The placeholders the game fills in each line list it shows, by dialogue file. A placeholder
+     * a list doesn't get would show to players as written, braces and all, so the check refuses
+     * it. The town's lines get none. A list not named here is checked only against PLACEHOLDERS:
+     * the aid station's lists get theirs when prompt 3 shows them.
+     *
+     * @return array<string, array<string, list<string>>> File id, then list, then placeholders.
+     */
+    public static function fills(Catalog $catalog): array
+    {
+        $combatLog = [];
+        $enemy = ['card' => self::CARD_FILLS];
+        foreach (LogLine::cases() as $line) {
+            if ($line->isEnemys()) {
+                $enemy[$line->value] = $line->fills();
+            } else {
+                $combatLog[$line->value] = $line->fills();
+            }
+        }
+
+        $files = [
+            'starikov' => ['loudspeaker' => []],
+            'harlan' => ['standing_orders' => []],
+            LogLine::COMBAT_LOG => $combatLog,
+            'after-the-fight' => self::AFTER_THE_FIGHT_FILLS,
+        ];
+        foreach (array_keys($catalog->enemies()) as $id) {
+            $files[$id] = $enemy;
         }
 
         return $files;
@@ -172,15 +217,19 @@ final class ContentContract
     }
 
     /**
+     * Placeholders the game doesn't know, and known ones in a list the game doesn't fill them in.
+     * Event text gets none.
+     *
      * @return list<string>
      */
-    private static function placeholderProblems(ContentLoader $content): array
+    private static function placeholderProblems(ContentLoader $content, Catalog $catalog): array
     {
-        $texts = [];
+        $fills = self::fills($catalog);
+        $problems = [];
         foreach ($content->ids('dialogue') as $id) {
-            foreach ($content->dialogue($id)['lines'] as $lines) {
+            foreach ($content->dialogue($id)['lines'] as $key => $lines) {
                 foreach ($lines as $line) {
-                    $texts[] = ['dialogue/' . $id . '.json', $line];
+                    array_push($problems, ...self::lineProblems(sprintf('dialogue/%s.json "%s"', $id, $key), $line, $fills[$id][$key] ?? null));
                 }
             }
         }
@@ -191,25 +240,38 @@ final class ContentContract
                 array_push($lines, $choice['label'], ...$choice['text'], ...$choice['sometimes']);
             }
             foreach ($lines as $line) {
-                $texts[] = ['events/' . $id . '.json', $line];
-            }
-        }
-
-        $problems = [];
-        foreach ($texts as [$file, $line]) {
-            preg_match_all('/\{([^{}]*)\}/', $line, $matches);
-            foreach ($matches[1] as $name) {
-                if (!in_array($name, self::PLACEHOLDERS, true)) {
-                    $problems[] = sprintf(
-                        '%s: unknown placeholder {%s}. The game fills in only {%s}.',
-                        $file,
-                        $name,
-                        implode('}, {', self::PLACEHOLDERS),
-                    );
-                }
+                array_push($problems, ...self::lineProblems('events/' . $id . '.json', $line, []));
             }
         }
 
         return array_values(array_unique($problems));
+    }
+
+    /**
+     * @param list<string>|null $fills What the game fills in this line, or null to check only
+     *     that each placeholder is one the game knows.
+     * @return list<string>
+     */
+    private static function lineProblems(string $where, string $line, ?array $fills): array
+    {
+        preg_match_all('/\{([^{}]*)\}/', $line, $matches);
+
+        $problems = [];
+        foreach ($matches[1] as $name) {
+            if (!in_array($name, self::PLACEHOLDERS, true)) {
+                $problems[] = sprintf(
+                    '%s: unknown placeholder {%s}. The game fills in only {%s}.',
+                    $where,
+                    $name,
+                    implode('}, {', self::PLACEHOLDERS),
+                );
+            } elseif ($fills !== null && !in_array($name, $fills, true)) {
+                $problems[] = $fills === []
+                    ? sprintf('%s: {%s} would show as written. The game fills in no placeholders here.', $where, $name)
+                    : sprintf('%s: {%s} would show as written. The game fills in only {%s} here.', $where, $name, implode('}, {', $fills));
+            }
+        }
+
+        return $problems;
     }
 }
