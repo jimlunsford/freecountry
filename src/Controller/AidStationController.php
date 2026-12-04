@@ -66,14 +66,17 @@ final class AidStationController
         $returned = $healed === null && !$state->outUntilReset && $this->states->takeReturn($player->id, $state->gameDay);
 
         $moment = match (true) {
-            $healed !== null => 'healed',
+            $healed !== null => $healed->isPartial() ? 'partial_heal' : 'healed',
+            in_array($blocked, [TownRefusal::FightOpen, TownRefusal::EventOpen], true) => 'patrol_open',
             $state->outUntilReset => 'out_until_reset',
             $returned && $state->health >= $state->maxHealth => 'after_reset',
             $state->health >= $state->maxHealth => 'full_health',
             $quote->health <= 0 => 'not_enough_supplies',
+            $quote->isPartial() => 'partial_heal',
             default => 'hurt',
         };
-        $values = $healed === null ? [] : ['cost' => $healed->cost, 'heal' => $healed->health];
+        $heal = $healed ?? $quote;
+        $values = in_array($moment, ['healed', 'partial_heal'], true) ? ['cost' => $heal->cost, 'heal' => $heal->health] : [];
 
         return Response::html($this->view->page('aid-station', [
             'pageTitle' => 'Aid station',

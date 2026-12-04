@@ -23,6 +23,12 @@
     ],
     "after_reset": [
       "Placeholder after the reset line."
+    ],
+    "patrol_open": [
+      "Placeholder fight or event still open line."
+    ],
+    "partial_heal": [
+      "Placeholder partial heal line ({heal} health for {cost} supplies)."
     ]
   }
 }

@@ -18,6 +18,7 @@ final class RiskFights
      * @param float $healthLost Average health lost a fight.
      * @param float $xpPerWin Average XP a win pays.
      * @param float $suppliesPerWin Average supplies a win pays.
+     * @param float $shareLost Average health lost a fight, as a share of full health, 0 to 1.
      */
     public function __construct(
         public readonly Risk $risk,
@@ -26,6 +27,7 @@ final class RiskFights
         public readonly float $healthLost,
         public readonly float $xpPerWin,
         public readonly float $suppliesPerWin,
+        public readonly float $shareLost = 0.0,
     ) {
     }
 }

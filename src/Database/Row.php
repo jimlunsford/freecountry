@@ -31,6 +31,14 @@ final class Row
     /**
      * @param array<string, mixed> $row
      */
+    public static function nullableInt(array $row, string $column): ?int
+    {
+        return ($row[$column] ?? null) === null ? null : self::int($row, $column);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
     public static function string(array $row, string $column): string
     {
         $value = $row[$column] ?? null;

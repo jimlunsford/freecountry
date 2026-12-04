@@ -8,7 +8,8 @@ use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
 
 /**
- * The Phase 2 targets in docs/decisions.md, and the margins the tests hold them to.
+ * The targets in docs/decisions.md, and the margins the tests hold them to: Phase 2's at level 1,
+ * and Phase 3's at every level, for the career pace and for the backgrounds.
  *
  * These are design goals, not game numbers: the game never reads them. bin/simulate checks each
  * run against them, and the tests check fixed-seed runs. The days-lost targets use one sitting with
@@ -25,22 +26,72 @@ final class Targets
     /** Hunting a lot, about every other day ends in a loss. Held between these, as fractions. */
     public const HUNTER_DAYS_LOST = [0.40, 0.60];
 
-    /** Fights average 3 to 5 rounds at every risk. */
+    /**
+     * The same targets at every level from 2 to 10, wearing Dutch's tier for the level. The hard
+     * side is Phase 2's. The easy side is wider, because the player pulls a little ahead as levels
+     * climb.
+     */
+    public const LEVEL_QUIET_DAYS_LOST = [0.04, 0.13];
+
+    public const LEVEL_PATROL_DAYS_LOST = [0.13, 0.25];
+
+    public const LEVEL_HUNTER_DAYS_LOST = [0.36, 0.60];
+
+    /**
+     * No level runs harder than level 1: at every level above it, days lost at each risk are at
+     * most level 1's plus this, as a fraction. It is the room left for sampling noise: 2 points.
+     */
+    public const LEVEL_ONE_MARGIN = 0.02;
+
+    /** Fights average 3 to 5 rounds at every risk and every level. */
     public const ROUNDS = [3.0, 5.0];
 
-    /** A full heal costs about 2 Patrol wins. Held between these. */
+    /** A full heal costs about 2 Patrol wins, at every level. Held between these. */
     public const FULL_HEAL_IN_PATROL_WINS = [1.6, 2.4];
 
     /**
-     * Quiet pays half and Hunt double what Patrol pays, for every enemy's XP and supplies, give or
-     * take this much for rounding to whole numbers.
+     * Quiet pays half and Hunt double Patrol's supplies, and Hunt double Patrol's XP, for every
+     * enemy, give or take this much for rounding to whole numbers. Quiet's XP has its own target.
      */
     public const PAY_ROUNDING = 1;
 
-    public static function rounds(RiskFights $risk): TargetCheck
+    /** A careful Patrol player reaches level 2 on day one: the average day, at most. */
+    public const PATROL_LEVEL_2_DAY = 1.3;
+
+    /** And level 4 by the end of the first week: the average day, at most. */
+    public const PATROL_LEVEL_4_DAY = 7.0;
+
+    /** And level 10 around day 25: the average day, between these. */
+    public const PATROL_LEVEL_10_DAY = [22.0, 28.0];
+
+    /** A hunter reaches level 10 in about half the Patrol time: a share of it, between these. */
+    public const HUNTER_LEVEL_10_SHARE = [0.4, 0.6];
+
+    /** A day on Quiet earns about half a Patrol day's XP: a share of it, between these. */
+    public const QUIET_XP_SHARE = [0.45, 0.55];
+
+    /** Level 10 on Quiet takes about 2 months: the average day, between these. */
+    public const QUIET_LEVEL_10_DAY = [45.0, 75.0];
+
+    /**
+     * No background is the obvious pick. Between the background with the fewest days lost and
+     * the one with the most, at most this many, as fractions, by play style.
+     */
+    public const BACKGROUND_DAYS_LOST_SPREAD = ['quiet' => 0.03, 'patrol' => 0.04, 'hunter' => 0.07];
+
+    /** The most XP a day is at most this much more than the least, as a fraction. */
+    public const BACKGROUND_XP_SPREAD = 0.08;
+
+    /**
+     * The most supplies kept a day is at most this much more than the least, as a fraction, on
+     * Patrol and for the hunter. A Quiet day keeps too few for a share of it to mean much.
+     */
+    public const BACKGROUND_SUPPLIES_SPREAD = 0.25;
+
+    public static function rounds(RiskFights $risk, int $level = 1): TargetCheck
     {
         return new TargetCheck(
-            'Rounds a fight, ' . $risk->risk->label(),
+            'Rounds a fight, ' . $risk->risk->label() . self::atLevel($level),
             sprintf('%s to %s', self::number(self::ROUNDS[0], 0), self::number(self::ROUNDS[1], 0)),
             self::number($risk->rounds, 2),
             self::within($risk->rounds, self::ROUNDS),
@@ -48,7 +99,8 @@ final class Targets
     }
 
     /**
-     * Quiet pays half and Hunt double, for every enemy.
+     * Quiet pays half and Hunt double Patrol's supplies, and Hunt double Patrol's XP, for every
+     * enemy.
      *
      * @param list<EnemyFights> $enemies
      */
@@ -57,17 +109,17 @@ final class Targets
         $holds = $enemies !== [];
         $totals = ['quiet' => 0, 'patrol' => 0, 'hunt' => 0];
         foreach ($enemies as $result) {
-            foreach ([$result->stats->xp, $result->stats->supplies] as $amount) {
-                $quiet = $rules->pay(Risk::Quiet, $amount);
-                $patrol = $rules->pay(Risk::Patrol, $amount);
-                $hunt = $rules->pay(Risk::Hunt, $amount);
-                $holds = $holds
-                    && abs(2 * $quiet - $patrol) <= self::PAY_ROUNDING
-                    && abs($hunt - 2 * $patrol) <= self::PAY_ROUNDING;
-                $totals['quiet'] += $quiet;
-                $totals['patrol'] += $patrol;
-                $totals['hunt'] += $hunt;
-            }
+            $supplies = $result->stats->supplies;
+            $quiet = $rules->pay(Risk::Quiet, $supplies);
+            $patrol = $rules->pay(Risk::Patrol, $supplies);
+            $hunt = $rules->pay(Risk::Hunt, $supplies);
+            $holds = $holds
+                && abs(2 * $quiet - $patrol) <= self::PAY_ROUNDING
+                && abs($hunt - 2 * $patrol) <= self::PAY_ROUNDING
+                && abs($rules->xp(Risk::Hunt, $result->stats->xp) - 2 * $rules->xp(Risk::Patrol, $result->stats->xp)) <= self::PAY_ROUNDING;
+            $totals['quiet'] += $quiet;
+            $totals['patrol'] += $patrol;
+            $totals['hunt'] += $hunt;
         }
 
         $percent = static fn (int $total): string => $totals['patrol'] > 0
@@ -75,7 +127,7 @@ final class Targets
             : 'none';
 
         return new TargetCheck(
-            'Pay against Patrol',
+            'Supplies against Patrol',
             'Quiet half, Hunt double',
             sprintf('Quiet %s, Hunt %s', $percent($totals['quiet']), $percent($totals['hunt'])),
             $holds,
@@ -85,12 +137,12 @@ final class Targets
     /**
      * @param int $price What the aid station charges to heal from empty to full.
      */
-    public static function fullHeal(int $price, RiskFights $patrol): TargetCheck
+    public static function fullHeal(int $price, RiskFights $patrol, int $level = 1): TargetCheck
     {
         $wins = $patrol->suppliesPerWin > 0 ? $price / $patrol->suppliesPerWin : INF;
 
         return new TargetCheck(
-            'A full heal, in Patrol wins',
+            'A full heal, in Patrol wins' . self::atLevel($level),
             sprintf('About 2 (%s to %s)', self::number(self::FULL_HEAL_IN_PATROL_WINS[0], 1), self::number(self::FULL_HEAL_IN_PATROL_WINS[1], 1)),
             sprintf('%s (%d supplies, %s a win)', is_finite($wins) ? self::number($wins, 2) : 'never', $price, self::number($patrol->suppliesPerWin, 1)),
             self::within($wins, self::FULL_HEAL_IN_PATROL_WINS),
@@ -98,7 +150,8 @@ final class Targets
     }
 
     /**
-     * The days-lost target for a play style, or null for two sittings: the targets use one.
+     * The days-lost target for a play style, or null for two sittings: the targets use one. At
+     * level 1 it is Phase 2's target. Above it, the wider margin for every level.
      */
     public static function daysLost(DayResults $days): ?TargetCheck
     {
@@ -106,18 +159,166 @@ final class Targets
             return null;
         }
 
-        [$range, $goal] = match ($days->style) {
-            PlayStyle::Quiet => [self::QUIET_DAYS_LOST, 'About 1 in 10'],
-            PlayStyle::Patrol => [self::PATROL_DAYS_LOST, 'About 1 in 5'],
-            PlayStyle::Hunter => [self::HUNTER_DAYS_LOST, 'About 1 in 2'],
+        $range = self::daysLostRange($days->style, $days->level);
+        $goal = match ($days->style) {
+            PlayStyle::Quiet => 'About 1 in 10',
+            PlayStyle::Patrol => 'About 1 in 5',
+            PlayStyle::Hunter => 'About 1 in 2',
         };
 
         return new TargetCheck(
-            'Days lost, ' . $days->style->label(),
+            'Days lost, ' . $days->style->label() . self::atLevel($days->level),
             sprintf('%s (%s to %s)', $goal, self::percent($range[0]), self::percent($range[1])),
             self::percent($days->lossRate()),
             self::within($days->lossRate(), $range),
         );
+    }
+
+    /**
+     * @return array{float, float}
+     */
+    public static function daysLostRange(PlayStyle $style, int $level): array
+    {
+        if ($level === 1) {
+            return match ($style) {
+                PlayStyle::Quiet => self::QUIET_DAYS_LOST,
+                PlayStyle::Patrol => self::PATROL_DAYS_LOST,
+                PlayStyle::Hunter => self::HUNTER_DAYS_LOST,
+            };
+        }
+
+        return match ($style) {
+            PlayStyle::Quiet => self::LEVEL_QUIET_DAYS_LOST,
+            PlayStyle::Patrol => self::LEVEL_PATROL_DAYS_LOST,
+            PlayStyle::Hunter => self::LEVEL_HUNTER_DAYS_LOST,
+        };
+    }
+
+    /**
+     * No level runs harder than level 1, for one play style: at every level above 1, days lost are
+     * at most level 1's plus LEVEL_ONE_MARGIN.
+     *
+     * @param array<int, DayResults> $byLevel One sitting, keyed by level, level 1 included.
+     */
+    public static function noHarderThanLevelOne(PlayStyle $style, array $byLevel): TargetCheck
+    {
+        $first = isset($byLevel[1]) ? $byLevel[1]->lossRate() : null;
+        $above = array_filter($byLevel, static fn (int $level): bool => $level > 1, ARRAY_FILTER_USE_KEY);
+        $rates = array_map(static fn (DayResults $result): float => $result->lossRate(), $above);
+        $over = $first === null ? [] : array_keys(array_filter($rates, static fn (float $rate): bool => $rate > $first + self::LEVEL_ONE_MARGIN));
+        $high = $rates === [] ? 0.0 : max($rates);
+
+        return new TargetCheck(
+            'No level harder than level 1, ' . $style->label(),
+            $first === null
+                ? 'Level 1 plus ' . self::number(100 * self::LEVEL_ONE_MARGIN, 0) . ' points'
+                : sprintf('At most %s (level 1 plus %s points)', self::percent($first + self::LEVEL_ONE_MARGIN), self::number(100 * self::LEVEL_ONE_MARGIN, 0)),
+            $rates === []
+                ? 'none'
+                : sprintf(
+                    'Highest %s (level %d)%s',
+                    self::percent($high),
+                    (int) array_search($high, $rates, true),
+                    $over === [] ? '' : ', over at level ' . implode(', ', $over),
+                ),
+            $first !== null && $rates !== [] && $over === [],
+        );
+    }
+
+    /**
+     * The career pace: Patrol's day for levels 2, 4 and 10, the hunter's share of Patrol's time to
+     * level 10, Quiet's share of Patrol's XP a day, and Quiet's day for level 10.
+     *
+     * @param array<string, CareerResults> $careers Keyed by play style.
+     * @return list<TargetCheck>
+     */
+    public static function career(array $careers): array
+    {
+        $quiet = $careers[PlayStyle::Quiet->value] ?? null;
+        $patrol = $careers[PlayStyle::Patrol->value] ?? null;
+        $hunter = $careers[PlayStyle::Hunter->value] ?? null;
+        if ($quiet === null || $patrol === null || $hunter === null) {
+            throw new \InvalidArgumentException('The career targets need a Quiet, a Patrol and a hunter career.');
+        }
+
+        $day = static fn (CareerResults $results, int $level): float => $results->allReached($level) ? ($results->day($level) ?? INF) : INF;
+        $patrolTen = $day($patrol, 10);
+        $hunterShare = is_finite($patrolTen) && $patrolTen > 0 ? $day($hunter, 10) / $patrolTen : INF;
+        $xpShare = $patrol->xpPerDay > 0 ? $quiet->xpPerDay / $patrol->xpPerDay : INF;
+        $days = static fn (float $value): string => is_finite($value) ? 'day ' . self::number($value, 1) : 'not reached by all';
+
+        return [
+            new TargetCheck('Patrol player, level 2', 'Day 1 (at most ' . self::number(self::PATROL_LEVEL_2_DAY, 1) . ')', $days($day($patrol, 2)), $day($patrol, 2) <= self::PATROL_LEVEL_2_DAY),
+            new TargetCheck('Patrol player, level 4', 'By day 7', $days($day($patrol, 4)), $day($patrol, 4) <= self::PATROL_LEVEL_4_DAY),
+            new TargetCheck(
+                'Patrol player, level 10',
+                sprintf('Around day 25 (%s to %s)', self::number(self::PATROL_LEVEL_10_DAY[0], 0), self::number(self::PATROL_LEVEL_10_DAY[1], 0)),
+                $days($patrolTen),
+                self::within($patrolTen, self::PATROL_LEVEL_10_DAY),
+            ),
+            new TargetCheck(
+                'Hunter, level 10, against Patrol',
+                sprintf('About half the time (%s to %s)', self::percent(self::HUNTER_LEVEL_10_SHARE[0]), self::percent(self::HUNTER_LEVEL_10_SHARE[1])),
+                is_finite($hunterShare) ? self::percent($hunterShare) : 'not reached by all',
+                self::within($hunterShare, self::HUNTER_LEVEL_10_SHARE),
+            ),
+            new TargetCheck(
+                'Quiet player, XP a day against Patrol',
+                sprintf('About half (%s to %s)', self::percent(self::QUIET_XP_SHARE[0]), self::percent(self::QUIET_XP_SHARE[1])),
+                is_finite($xpShare) ? self::percent($xpShare) : 'none',
+                self::within($xpShare, self::QUIET_XP_SHARE),
+            ),
+            new TargetCheck(
+                'Quiet player, level 10',
+                sprintf('About 2 months (day %s to %s)', self::number(self::QUIET_LEVEL_10_DAY[0], 0), self::number(self::QUIET_LEVEL_10_DAY[1], 0)),
+                $days($day($quiet, 10)),
+                self::within($day($quiet, 10), self::QUIET_LEVEL_10_DAY),
+            ),
+        ];
+    }
+
+    /**
+     * No background is the obvious pick: for one play style, the spread of days lost, XP a day and
+     * supplies kept a day across the backgrounds.
+     *
+     * @param non-empty-list<DayResults> $results One per background, each over the same levels and
+     *     days. Pass the backgrounds' totals, each added up over the levels played.
+     * @return list<TargetCheck>
+     */
+    public static function backgrounds(PlayStyle $style, array $results): array
+    {
+        $lost = array_map(static fn (DayResults $result): float => $result->lossRate(), $results);
+        $xp = array_map(static fn (DayResults $result): float => $result->perDay($result->xp), $results);
+        $kept = array_map(static fn (DayResults $result): float => $result->keptPerDay(), $results);
+
+        $lostSpread = max($lost) - min($lost);
+        $lostLimit = self::BACKGROUND_DAYS_LOST_SPREAD[$style->value];
+        $xpSpread = min($xp) > 0 ? max($xp) / min($xp) - 1 : INF;
+        $checks = [
+            new TargetCheck(
+                'Backgrounds, days lost, ' . $style->label(),
+                'Fewest to most, at most ' . self::points($lostLimit),
+                self::points($lostSpread),
+                $lostSpread <= $lostLimit,
+            ),
+            new TargetCheck(
+                'Backgrounds, XP a day, ' . $style->label(),
+                'Most at most ' . self::percent(self::BACKGROUND_XP_SPREAD) . ' over least',
+                is_finite($xpSpread) ? self::percent($xpSpread) : 'none',
+                $xpSpread <= self::BACKGROUND_XP_SPREAD,
+            ),
+        ];
+        if ($style !== PlayStyle::Quiet) {
+            $keptSpread = min($kept) > 0 ? max($kept) / min($kept) - 1 : INF;
+            $checks[] = new TargetCheck(
+                'Backgrounds, supplies kept a day, ' . $style->label(),
+                'Most at most ' . self::percent(self::BACKGROUND_SUPPLIES_SPREAD) . ' over least',
+                is_finite($keptSpread) ? self::percent($keptSpread) : 'none',
+                $keptSpread <= self::BACKGROUND_SUPPLIES_SPREAD,
+            );
+        }
+
+        return $checks;
     }
 
     /**
@@ -131,6 +332,19 @@ final class Targets
     public static function number(float $value, int $decimals): string
     {
         return number_format($value, $decimals, '.', ',');
+    }
+
+    /**
+     * A difference between two fractions in percentage points, like "2.4 points".
+     */
+    private static function points(float $fraction): string
+    {
+        return self::number(100 * $fraction, 1) . ' points';
+    }
+
+    private static function atLevel(int $level): string
+    {
+        return $level === 1 ? '' : ', level ' . $level;
     }
 
     /**

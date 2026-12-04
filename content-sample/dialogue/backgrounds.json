@@ -1,0 +1,49 @@
+{
+  "id": "backgrounds",
+  "note": "Placeholder. The real cards are in the private content repo. Sign-up shows each card, then its bonus in plain words.",
+  "speaker": "Backgrounds",
+  "lines": {
+    "mechanic": [
+      "Placeholder mechanic card."
+    ],
+    "mechanic_bonus": [
+      "Placeholder mechanic bonus."
+    ],
+    "nurse": [
+      "Placeholder nurse card."
+    ],
+    "nurse_bonus": [
+      "Placeholder nurse bonus."
+    ],
+    "hunter": [
+      "Placeholder hunter card."
+    ],
+    "hunter_bonus": [
+      "Placeholder hunter bonus."
+    ],
+    "cop": [
+      "Placeholder cop card."
+    ],
+    "cop_bonus": [
+      "Placeholder cop bonus."
+    ],
+    "veteran": [
+      "Placeholder veteran card."
+    ],
+    "veteran_bonus": [
+      "Placeholder veteran bonus."
+    ],
+    "farmer": [
+      "Placeholder farmer card."
+    ],
+    "farmer_bonus": [
+      "Placeholder farmer bonus."
+    ],
+    "firefighter": [
+      "Placeholder firefighter card."
+    ],
+    "firefighter_bonus": [
+      "Placeholder firefighter bonus."
+    ]
+  }
+}

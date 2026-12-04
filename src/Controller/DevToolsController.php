@@ -19,9 +19,9 @@ use FreeCountry\View\View;
 
 /**
  * Dev tools for testing the game day on the dev site: jump to the next 0400, set health,
- * patrols left, level and the stash, give supplies, let time pass for natural healing, and set
- * or clear the out-until-0400 lock. The page also shows XP and the patrol in progress, if there
- * is one.
+ * patrols left, level, XP and the stash, give supplies, let time pass for natural healing, and set
+ * or clear the out-until-0400 lock. The page also shows Attack, Defense, the gear tier and the
+ * patrol in progress, if there is one.
  *
  * Development only and admins only. config/routes.php adds these addresses only when app.env
  * is "development", so in production they don't exist. Anyone who isn't a logged-in admin gets
@@ -30,7 +30,7 @@ use FreeCountry\View\View;
 final class DevToolsController
 {
     /** Tools that take a number. */
-    private const NUMBER_TOOLS = ['health', 'supplies', 'stashed', 'time', 'patrols', 'level'];
+    private const NUMBER_TOOLS = ['health', 'supplies', 'stashed', 'time', 'patrols', 'level', 'xp'];
 
     /** Tools without a number. */
     private const PLAIN_TOOLS = ['jump', 'clock', 'lock', 'unlock'];
@@ -105,6 +105,7 @@ final class DevToolsController
                 'time' => $this->states->letTimePass($admin->id, $value, $now),
                 'patrols' => $this->states->setPatrolsLeft($admin->id, $value, $now),
                 'level' => $this->states->setLevel($admin->id, $value, $now),
+                'xp' => $this->states->setXp($admin->id, $value, $now),
                 'lock' => $this->states->setOutUntilReset($admin->id, true, $now),
                 default => $this->states->setOutUntilReset($admin->id, false, $now),
             };
@@ -122,7 +123,8 @@ final class DevToolsController
             'stashed' => sprintf('Stash set to %d.', $state->stashed),
             'time' => $this->timePassed($admin, $value, $state),
             'patrols' => sprintf('Patrols left set to %d.', $state->patrolsLeft),
-            'level' => sprintf('Level set to %d.', $state->level),
+            'level' => sprintf('Level set to %d, with XP at its mark, %d. Health is %d/%d, Attack %d, Defense %d.', $state->level, $state->xp, $state->health, $state->maxHealth, $state->stats->attack, $state->stats->defense),
+            'xp' => sprintf('XP set to %d. That is level %d. Health is %d/%d, Attack %d, Defense %d.', $state->xp, $state->level, $state->health, $state->maxHealth, $state->stats->attack, $state->stats->defense),
             'lock' => sprintf('Out until %s.', $this->clock->dailyReset()),
             default => 'The lock is cleared.',
         };

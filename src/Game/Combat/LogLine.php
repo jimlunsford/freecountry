@@ -32,6 +32,9 @@ enum LogLine: string
     case LowHealth = 'low_health';
     case Win = 'win';
     case Lose = 'lose';
+    // The cop's line when they move first, right after the contact line. It's never stored:
+    // Fight::shownLog() adds it from the fight's first move.
+    case CopFirst = 'cop_first';
 
     /** The combat log's own dialogue file. */
     public const COMBAT_LOG = 'combat-log';

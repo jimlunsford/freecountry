@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Game\Simulation;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
@@ -14,13 +15,20 @@ use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
 use FreeCountry\Game\Dice;
 use FreeCountry\Game\Enemy;
+use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\PatrolRules;
+use FreeCountry\Game\PlayerRules;
+use FreeCountry\Game\PlayerStats;
 
 /**
  * The day simulator. A careful player plays day after day, each day's patrols in one sitting with
  * no natural healing (the worst case, which the targets use), or in two sittings with natural
  * healing in the gap between them. A day ends early at a lost fight.
+ *
+ * run() plays at one level, wearing Dutch's tier for it unless told otherwise, against enemies
+ * grown to that level. career() starts at level 1 and grows: a win that crosses a mark levels the
+ * player up on the spot, as in the game, and they put on the next tier when they reach its level.
  *
  * Each day starts at full health, after the 0400 reset. Supplies carry over from day to day: the
  * first day starts with the starting supplies and an empty stash. Careful means:
@@ -35,9 +43,11 @@ use FreeCountry\Game\Patrol\PatrolRules;
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
  *
- * A loss takes what they carry. The stash is safe.
+ * A loss takes what they carry. The stash is safe. A background's bonus counts wherever the game
+ * counts it: in fights, at the aid station, on a win's supplies and in events.
  *
- * It runs the game's own rules: the same encounter, event, fight and healing code the screens use.
+ * It runs the game's own rules: the same encounter, event, fight, level and healing code the
+ * screens use.
  */
 final class DaySimulator
 {
@@ -55,15 +65,16 @@ final class DaySimulator
     private const TOTALS = [
         'lost' => 0, 'patrols' => 0, 'fights' => 0, 'wins' => 0, 'events' => 0, 'xp' => 0, 'earned' => 0, 'heals' => 0,
         'healCost' => 0, 'bandages' => 0, 'bandageCost' => 0, 'suppliesLost' => 0, 'carriedAtEnd' => 0, 'stashGrowth' => 0,
+        'rounds' => 0, 'firstMoves' => 0,
     ];
 
     public function __construct(
         private readonly Combat $combat,
         private readonly PatrolRules $patrolRules,
         private readonly HealingRules $healing,
+        private readonly PlayerRules $players,
         private readonly Catalog $catalog,
         private readonly Dice $dice,
-        private readonly int $maxHealth,
         private readonly int $patrolsPerDay,
         private readonly int $startingSupplies,
     ) {
@@ -78,12 +89,17 @@ final class DaySimulator
             new Combat(CombatRules::fromBalance($balance), $dice),
             PatrolRules::fromBalance($balance),
             HealingRules::fromBalance($balance),
+            PlayerRules::fromBalance($balance),
             $catalog,
             $dice,
-            $balance->int('player.max_health'),
             $balance->int('patrol.per_day'),
             $balance->int('economy.starting_supplies'),
         );
+    }
+
+    public function players(): PlayerRules
+    {
+        return $this->players;
     }
 
     /**
@@ -95,22 +111,25 @@ final class DaySimulator
     }
 
     /**
-     * Play $days days in a row in this style.
+     * Play $days days in a row at one level, in this style, with a background (null for none),
+     * wearing $loadout: Dutch's tier for the level when null. XP adds up, but the level stays.
      */
-    public function run(PlayStyle $style, int $days, Sittings $sittings = Sittings::One): DayResults
-    {
+    public function run(
+        PlayStyle $style,
+        int $days,
+        Sittings $sittings = Sittings::One,
+        int $level = 1,
+        ?Background $background = null,
+        ?Loadout $loadout = null,
+    ): DayResults {
         if ($days < 1) {
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
+        $player = new SimulatedPlayer($this->players->stats($level, $background, $loadout), $this->startingSupplies);
         $totals = self::TOTALS;
-        $carried = $this->startingSupplies;
-        $stashed = 0;
         for ($day = 0; $day < $days; $day++) {
-            $stashedBefore = $stashed;
-            $this->day($style, $sittings, $carried, $stashed, $totals);
-            $totals['carriedAtEnd'] += $carried;
-            $totals['stashGrowth'] += $stashed - $stashedBefore;
+            $this->day($style, $sittings, $player, $totals, false);
         }
 
         return new DayResults(
@@ -131,22 +150,58 @@ final class DaySimulator
             $totals['suppliesLost'],
             $totals['carriedAtEnd'],
             $totals['stashGrowth'],
+            $player->stats->level,
+            $background,
+            $player->stats->loadout->tier ?? 0,
+            $totals['rounds'],
+            $totals['firstMoves'],
         );
     }
 
     /**
-     * @param array<string, int> $totals Added to.
+     * One career: from level 1, day after day, until the top level or $maxDays. A win that
+     * crosses a mark levels the player up on the spot, and they wear Dutch's tier for their level.
      */
-    private function day(PlayStyle $style, Sittings $sittings, int &$carried, int &$stashed, array &$totals): void
+    public function career(PlayStyle $style, int $maxDays, ?Background $background = null, Sittings $sittings = Sittings::One): Career
     {
-        $health = $this->maxHealth;
+        if ($maxDays < 1) {
+            throw new \InvalidArgumentException('Play at least one day.');
+        }
+
+        $player = new SimulatedPlayer($this->players->stats(1, $background), $this->startingSupplies);
+        $reached = [1 => 0];
+        $totals = self::TOTALS;
+        $top = $this->players->levels()->maxLevel;
+        $day = 0;
+        while ($day < $maxDays && $player->stats->level < $top) {
+            $day++;
+            $this->day($style, $sittings, $player, $totals, true);
+            for ($level = 2; $level <= $player->stats->level; $level++) {
+                $reached[$level] ??= $day;
+            }
+        }
+
+        return new Career($style, $background, $reached, $day, $totals['xp'], $totals['lost']);
+    }
+
+    /**
+     * @param array<string, int> $totals Added to.
+     * @param bool $grows True when a win that crosses a mark levels the player up.
+     */
+    private function day(PlayStyle $style, Sittings $sittings, SimulatedPlayer $player, array &$totals, bool $grows): void
+    {
+        $stashedBefore = $player->stashed;
+        $player->health = $player->stats->maxHealth;
         $secondSitting = $sittings->secondStartsAt($this->patrolsPerDay);
+        $bonuses = $this->players->bonuses();
+        $background = $player->stats->background;
 
         for ($patrol = 1; $patrol <= $this->patrolsPerDay; $patrol++) {
             if ($patrol === $secondSitting) {
-                $health = min($this->maxHealth, $health + $this->healing->naturalHealing(Sittings::GAP_MINUTES * 60, $this->maxHealth));
+                $maxHealth = $player->stats->maxHealth;
+                $player->health = min($maxHealth, $player->health + $this->healing->naturalHealing(Sittings::GAP_MINUTES * 60, $maxHealth));
             }
-            $health = $this->inTown($health, $carried, $stashed, $totals);
+            $this->inTown($player, $totals);
 
             $totals['patrols']++;
             $risk = $style->risk($patrol);
@@ -156,9 +211,9 @@ final class DaySimulator
                 $totals['events']++;
                 $choice = $this->patrolRules->choose($this->dice->one($encounter->event->choices), $this->dice);
                 if ($choice->outcome->fight === null) {
-                    $changes = $this->patrolRules->apply($choice->outcome, $risk, $health, $this->maxHealth, $carried);
-                    $health += $changes->health;
-                    $carried += $changes->supplies;
+                    $changes = $this->patrolRules->apply($choice->outcome, $risk, $player->health, $player->stats->maxHealth, $player->carried);
+                    $player->health += $changes->health;
+                    $player->carried += $changes->supplies;
                     $totals['earned'] += max(0, $changes->supplies);
                     $totals['suppliesLost'] += max(0, -$changes->supplies);
                     continue;
@@ -170,63 +225,91 @@ final class DaySimulator
             }
 
             $totals['fights']++;
-            $result = $this->fight($enemy, $this->combat->rules()->fighter($health, $this->maxHealth, $carried), $totals);
-            $health = $result->player->health;
-            $carried = $result->player->supplies;
+            $result = $this->fight($enemy, $player->stats->fighter($player->health, $player->carried), $totals);
+            $player->health = $result->player->health;
+            $player->carried = $result->player->supplies;
             if ($result->fight->status !== FightStatus::Won) {
                 $totals['lost']++;
-                $totals['suppliesLost'] += $carried;
-                $carried = 0;
+                $totals['suppliesLost'] += $player->carried;
+                $player->carried = 0;
+                $totals['stashGrowth'] += $player->stashed - $stashedBefore;
 
                 return;
             }
 
-            $reward = $this->patrolRules->reward($result->fight->enemy, $risk);
+            $reward = $this->patrolRules->reward($result->fight->enemy, $risk, $bonuses->suppliesPercent($background));
             $totals['wins']++;
             $totals['xp'] += $reward->xp;
             $totals['earned'] += $reward->supplies;
-            $carried += $reward->supplies;
+            $player->carried += $reward->supplies;
+            $player->xp += $reward->xp;
+            if ($grows) {
+                $this->levelUp($player);
+            }
         }
 
-        $this->keepReserve($carried, $stashed);
+        $this->keepReserve($player);
+        $totals['carriedAtEnd'] += $player->carried;
+        $totals['stashGrowth'] += $player->stashed - $stashedBefore;
     }
 
     /**
-     * Back in town: heal under half health, then keep the bandage reserve on hand. Returns health.
+     * Level the player up when their XP has crossed a mark: full health grows, and current health
+     * by the same amount.
+     */
+    private function levelUp(SimulatedPlayer $player): void
+    {
+        $level = $this->players->levels()->level($player->xp);
+        if ($level <= $player->stats->level) {
+            return;
+        }
+
+        $stats = $this->players->stats($level, $player->stats->background);
+        $player->health = min($stats->maxHealth, $player->health + $stats->maxHealth - $player->stats->maxHealth);
+        $player->stats = $stats;
+    }
+
+    /**
+     * Back in town: heal under half health, then keep the bandage reserve on hand.
      *
      * @param array<string, int> $totals Added to.
      */
-    private function inTown(int $health, int &$carried, int &$stashed, array &$totals): int
+    private function inTown(SimulatedPlayer $player, array &$totals): void
     {
-        if ($health * 2 < $this->maxHealth) {
-            $heal = $this->healing->aidStationHeal($this->maxHealth - $health, $carried, $stashed);
+        $maxHealth = $player->stats->maxHealth;
+        if ($player->health * 2 < $maxHealth) {
+            $heal = $this->healing->aidStationHeal(
+                $maxHealth - $player->health,
+                $maxHealth,
+                $player->carried,
+                $player->stashed,
+                $this->players->bonuses()->healPercent($player->stats->background),
+            );
             if ($heal->health > 0) {
-                $health += $heal->health;
-                $carried -= $heal->fromCarried;
-                $stashed -= $heal->fromStash;
+                $player->health += $heal->health;
+                $player->carried -= $heal->fromCarried;
+                $player->stashed -= $heal->fromStash;
                 $totals['heals']++;
                 $totals['healCost'] += $heal->cost;
             }
         }
 
-        $this->keepReserve($carried, $stashed);
-
-        return $health;
+        $this->keepReserve($player);
     }
 
     /**
      * Stash what is carried above the bandage reserve, or take out what it is short, as far as
      * the stash goes.
      */
-    private function keepReserve(int &$carried, int &$stashed): void
+    private function keepReserve(SimulatedPlayer $player): void
     {
-        $toStash = $carried - $this->reserve();
+        $toStash = $player->carried - $this->reserve();
         if ($toStash < 0) {
-            $toStash = -min(-$toStash, $stashed);
+            $toStash = -min(-$toStash, $player->stashed);
         }
 
-        $carried -= $toStash;
-        $stashed += $toStash;
+        $player->carried -= $toStash;
+        $player->stashed += $toStash;
     }
 
     /**
@@ -239,6 +322,7 @@ final class DaySimulator
         $rules = $this->combat->rules();
         $low = $rules->lowHealth($player->maxHealth);
         $result = new MoveResult($this->combat->start($enemy, $player, 0), $player);
+        $totals['firstMoves'] += $result->fight->firstMove ? 1 : 0;
         $bandaged = false;
 
         while ($result->fight->isOpen()) {
@@ -253,6 +337,7 @@ final class DaySimulator
             $totals['bandages'] += $bandage ? 1 : 0;
             $totals['bandageCost'] += $bandage ? $now->supplies - $result->player->supplies : 0;
         }
+        $totals['rounds'] += $result->fight->round;
 
         return $result;
     }

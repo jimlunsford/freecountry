@@ -1,0 +1,22 @@
+{
+  "id": "gunrunner",
+  "note": "Placeholder. The real lines are in the private content repo.",
+  "speaker": "Sample enemy (gunrunner)",
+  "name_in_line": "the sample enemy (gunrunner)",
+  "lines": {
+    "card": [
+      "Placeholder card line."
+    ],
+    "contact": [
+      "Placeholder contact line one.",
+      "Placeholder contact line two."
+    ],
+    "attack": [
+      "Placeholder attack line one ({dmg}).",
+      "Placeholder attack line two ({dmg})."
+    ],
+    "down": [
+      "Placeholder down line."
+    ]
+  }
+}

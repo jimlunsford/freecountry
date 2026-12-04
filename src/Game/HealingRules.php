@@ -12,18 +12,20 @@ use FreeCountry\Support\SettingsException;
  *
  * Natural healing brings health back at a steady rate: empty to full in healing.natural_minutes_to_full.
  * PlayerStates works it out from the time since health last changed, whenever the game looks.
- * The aid station heals to full, or as far as the player's supplies reach, at
- * healing.aid_station_supplies_per_health, carried supplies first, then stashed ones.
+ * The aid station heals to full, or as far as the player's supplies reach, carried supplies first,
+ * then stashed ones. A heal from empty to full costs healing.aid_station_full_heal at every level,
+ * and a part heal its share, so the price keeps pace as full health grows. The nurse's bonus heals
+ * more for the same supplies.
  */
 final class HealingRules
 {
     public function __construct(
-        public readonly int $aidStationSuppliesPerHealth,
+        public readonly int $aidStationFullHeal,
         public readonly int $naturalMinutesToFull,
     ) {
         $problems = [];
-        if ($aidStationSuppliesPerHealth < 0 || $aidStationSuppliesPerHealth > 1000) {
-            $problems[] = sprintf('healing.aid_station_supplies_per_health is %d. It must be 0 to 1000.', $aidStationSuppliesPerHealth);
+        if ($aidStationFullHeal < 0 || $aidStationFullHeal > 100000) {
+            $problems[] = sprintf('healing.aid_station_full_heal is %d. It must be 0 to 100000.', $aidStationFullHeal);
         }
         if ($naturalMinutesToFull < 1 || $naturalMinutesToFull > 10080) {
             $problems[] = sprintf('healing.natural_minutes_to_full is %d. It must be 1 to 10080 (a week).', $naturalMinutesToFull);
@@ -37,17 +39,25 @@ final class HealingRules
     public static function fromBalance(Balance $balance): self
     {
         return new self(
-            $balance->int('healing.aid_station_supplies_per_health'),
+            $balance->int('healing.aid_station_full_heal'),
             $balance->int('healing.natural_minutes_to_full'),
         );
     }
 
     /**
-     * What the aid station charges, in supplies, to heal this much health.
+     * What the aid station charges, in supplies, to heal this much health for a player whose full
+     * health is $maxHealth: its share of a full heal, rounded up.
+     *
+     * @param int $bonusPercent How much more the station heals for the same supplies: the nurse's bonus.
      */
-    public function aidStationPrice(int $health): int
+    public function aidStationPrice(int $health, int $maxHealth, int $bonusPercent = 0): int
     {
-        return max(0, $health) * $this->aidStationSuppliesPerHealth;
+        if ($health <= 0 || $maxHealth <= 0) {
+            return 0;
+        }
+        $bottom = $maxHealth * (100 + max(0, $bonusPercent));
+
+        return intdiv($health * $this->aidStationFullHeal * 100 + $bottom - 1, $bottom);
     }
 
     /**
@@ -55,15 +65,17 @@ final class HealingRules
      * reach together. It pays from carried supplies first, then from the stash.
      *
      * @param int $missing Health missing.
+     * @param int $bonusPercent How much more the station heals for the same supplies: the nurse's bonus.
      */
-    public function aidStationHeal(int $missing, int $carried, int $stashed): Heal
+    public function aidStationHeal(int $missing, int $maxHealth, int $carried, int $stashed, int $bonusPercent = 0): Heal
     {
         $missing = max(0, $missing);
         $carried = max(0, $carried);
-        $price = $this->aidStationSuppliesPerHealth;
-        $affordable = $price === 0 ? $missing : intdiv($carried + max(0, $stashed), $price);
+        $affordable = $this->aidStationFullHeal === 0
+            ? $missing
+            : intdiv(($carried + max(0, $stashed)) * max(0, $maxHealth) * (100 + max(0, $bonusPercent)), $this->aidStationFullHeal * 100);
         $health = min($missing, $affordable);
-        $cost = $this->aidStationPrice($health);
+        $cost = $this->aidStationPrice($health, $maxHealth, $bonusPercent);
         $fromCarried = min($carried, $cost);
 
         return new Heal($health, $missing, $cost, $fromCarried, $cost - $fromCarried);

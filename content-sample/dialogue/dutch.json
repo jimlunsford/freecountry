@@ -1,0 +1,32 @@
+{
+  "id": "dutch",
+  "note": "Placeholder. The real lines are in the private content repo. The scavenger shows them in Phase 3, prompt 3.",
+  "speaker": "Sample scavenger",
+  "lines": {
+    "walk_in": [
+      "Placeholder walk in line one.",
+      "Placeholder walk in line two."
+    ],
+    "walk_in_mechanic": [
+      "Placeholder mechanic walk in line."
+    ],
+    "buy": [
+      "Placeholder buy line ({cost})."
+    ],
+    "sell": [
+      "Placeholder sell line ({supplies})."
+    ],
+    "cant_afford": [
+      "Placeholder cannot afford line ({cost})."
+    ],
+    "level_locked": [
+      "Placeholder level locked line."
+    ],
+    "pack_full": [
+      "Placeholder pack full line."
+    ],
+    "new_stock": [
+      "Placeholder new stock line."
+    ]
+  }
+}

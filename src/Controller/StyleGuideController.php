@@ -7,9 +7,11 @@ namespace FreeCountry\Controller;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
+use FreeCountry\View\PatrolText;
 use FreeCountry\View\View;
 
 /**
@@ -45,6 +47,7 @@ final class StyleGuideController
         private readonly View $view,
         private readonly ContentLoader $content,
         private readonly GameClock $clock,
+        private readonly PlayerRules $players,
         private readonly string $cssFile,
         private readonly bool $testErrorButton = false,
     ) {
@@ -73,7 +76,10 @@ final class StyleGuideController
             'event' => $this->content->event('checkpoint'),
             'dialogue' => $this->content->dialogue('sample-contact'),
             'harlan' => $this->content->dialogue('harlan'),
-            'sampleState' => new PlayerState(0, $this->clock->day($now), 0, 1, 64, 100, 50, 9, 15, false),
+            'sampleState' => $this->sampleState($now),
+            'topState' => $this->topState($now),
+            'levelUpLine' => $this->content->dialogueLines(PatrolText::LEVEL_UP, 'banner')[0],
+            'levelUpGrowth' => $this->players->gained(3, 4, null),
             'resetTime' => $this->clock->dailyReset(),
             'resetZone' => $this->clock->zoneLabel($nextReset),
             'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
@@ -83,6 +89,29 @@ final class StyleGuideController
             'testErrorButton' => $this->testErrorButton,
             'activeTab' => 'town',
         ]));
+    }
+
+    /**
+     * A made-up player for the HUD samples: level 3, partway to level 4, a little hurt.
+     */
+    private function sampleState(\DateTimeImmutable $now): PlayerState
+    {
+        $levels = $this->players->levels();
+        $stats = $this->players->stats(3, null);
+        $xp = intdiv($levels->mark(3) + $levels->mark(4), 2);
+
+        return new PlayerState(0, $this->clock->day($now), 0, $stats, intdiv(2 * $stats->maxHealth, 3), 50, 9, 15, false, $xp);
+    }
+
+    /**
+     * A made-up player at the top level, for the level meter's top-level sample.
+     */
+    private function topState(\DateTimeImmutable $now): PlayerState
+    {
+        $levels = $this->players->levels();
+        $stats = $this->players->stats($levels->maxLevel, null);
+
+        return new PlayerState(0, $this->clock->day($now), 0, $stats, $stats->maxHealth, 50, 15, 15, false, $levels->mark($levels->maxLevel) + 250);
     }
 
     /**

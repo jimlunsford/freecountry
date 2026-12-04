@@ -897,3 +897,494 @@ Earned is from wins and events, before anything is spent. Lost is what events an
 - **Every simulator target holds.** The latest results are under Phase 2, prompt 3.
 - **Quiet met its 1 day in 10 target without softening its fights,** because the stash lets a careful
   player afford to heal.
+
+## Phase 3, prompt 1: levels and growth
+
+### Phase 3 decisions (Dec 4, 2026)
+
+Prompts 2 and 3 build to these. Each number goes in config/balance.php when the code that uses it is
+built.
+
+- **Level pace: a fast start, then a slower finish.** A careful Patrol player reaches level 2 on day one,
+  level 4 by the end of the first week and level 10 around day 25, leaving the last days of Columbus for
+  the bosses. A hunter gets there in about half the time.
+- **Quiet pays half per day.** A careful player's full day on Quiet earns about half a Patrol day's XP
+  (it was about 41%), so freeing Columbus on Quiet takes about 2 months. Quiet stays the safe road, about
+  1 day in 10.
+- **A level adds health plus a small bump to Attack and Defense, automatically.** Gear adds more on top.
+  The best gear matters about as much as level.
+- **Enemies grow with the player's level, but slower than the player does.** The Phase 2 targets hold
+  for a careful player wearing the gear Dutch sells at their level. Hunt keeps the real challenge.
+- **Gear comes in five tiers across Columbus.** Dutch gets a new weapon and armor every 2 levels: levels
+  1, 3, 5, 7 and 9. Drops come in the same tiers with faction names and are a little better than
+  Dutch's. Kit items (scope, trauma kit, plate carrier insert, radio) come in two or three grades.
+- **Gear keeps pace.** A careful player can afford each new tier, weapon and armor, around the day they
+  reach its level, on every risk. Quiet's supply pay is tuned so a Quiet player can afford gear on
+  Quiet's slower schedule. Exact prices come from the simulator.
+- **Drops are rare.** On Patrol about one per tier (one every five days or so), about three per tier on
+  Hunt, almost none on Quiet. Dutch stays the main way to gear up, and extra gear sells to him for
+  supplies.
+- **Faction mix in Columbus.** About two-thirds of fights are Russia and El Corredor, and one-third are
+  the other four factions (China, North Korea, Iran's cells, La Llave). Each outsider faction turns up
+  about once a day on Patrol.
+- **Gear names tell the story.** Early gear is what a Columbus local has, climbing to captured and
+  military gear. Drops carry their faction's real designations. No brand names anywhere.
+- **Background bonuses are small tweaks,** and no background should be the obvious pick. Mechanic:
+  better trades with Dutch. Nurse: heals more at the aid station. Hunter: more supplies. Cop: spots
+  ambushes. Veteran: hits harder. Farmer: more health. Firefighter: takes a little less damage.
+  Decision 43 replaced the cop's: they see trouble first, and in some fights move first. See Phase 3,
+  prompt 1 fixes.
+
+### Content: format 3
+
+- **gear/ is a new content type,** for gear names and card lines. There is one file for each key in
+  config/gear.php: Dutch's weapons, Dutch's armor, each kind of kit, and each faction's drops. A file
+  lists its items in config/gear.php's order, each with an id, a name and a card. A card on the file
+  serves every item without its own: the batch gives each faction one drop card line. content.json says
+  format 3, and a folder without gear/ is refused.
+- **The background cards needed no format change.** dialogue/backgrounds.json holds each background's
+  card under the background's id, and its bonus in plain words under `<id>_bonus`.
+- **New lists:** dialogue/dutch.json for Dutch's garage lines, dialogue/level-up.json (`banner`),
+  dialogue/safehouse.json (`walk_in`), and aid-station.json's `patrol_open` and `partial_heal`. The 16
+  new enemies have dialogue files like the eight.
+- **Placeholders:** Dutch's `buy` and `cant_afford` lines take {cost}, and `sell` takes {supplies}. The
+  partial heal takes {heal} and {cost}. Every other new list takes none. bin/content-check allows each
+  list only its own placeholders.
+- **config/gear.php is a stand-in for gear logic.** It names each gear file's item ids, in order, and
+  nothing else, so bin/content-check can match gear/ against the game. Phase 3, prompt 2 replaces it
+  with real gear: slots, tiers, level requirements, prices and drops.
+- **The 16 new enemies are in config/enemies.php** with the faction and role the batch gives each. The
+  four new factions weigh 0 in patrol.factions, so patrols still meet only Russia and El Corredor until
+  prompt 2 sets the mix.
+- **content-sample/ has a placeholder for every new id and list,** and the tests check that the logic
+  and content-sample/ name the same ids. docs/content-format.md has the format; the content repo's
+  FORMAT.md is a copy of it.
+
+### Levels
+
+- **The XP table is levels.xp:** 0, 100, 400, 1,000, 1,600, 2,200, 2,850, 3,500, 4,150 and 4,800 for
+  levels 1 to 10. player.max_level stays the cap. Past it XP keeps counting, so nothing is lost when a
+  later chapter raises the cap.
+- **A level adds levels.health (10), levels.attack (1) and levels.defense (1).** Full health rises, and
+  current health rises by the same amount. A level-up is not a full heal.
+- **The base is lower:** player.attack 5 and player.defense 3. With tier 1 gear (7 and 3) a level 1
+  player has Phase 2's 12 and 6, so the Phase 2 targets hold at level 1.
+- **The stored level follows the XP.** player_state.level is brought in line with the XP the first time
+  the game sees a player, on any page, quietly. Existing players keep their XP and get the level it
+  earns, with no banner, and their health rises with their full health. Two pages opened at once grow it
+  once.
+- **A win that crosses a mark levels the player up on the spot,** in the same transaction as the win.
+  The patrol stores the level before and after (patrols.level_from and level_to) for the result screen.
+  A win that crosses two marks is one level-up, to the higher level. A fight that came from an event is
+  a patrol fight, so it levels up the same way. With today's numbers no win can cross two marks: a win
+  pays at most 60 XP, and the smallest gap is 100.
+
+### The level-up banner
+
+- **It shows on the result screen of the win that crossed a mark:** the words "Level up", the new level,
+  one line from level-up.json, and what the level added, each a number with its sign: health (with the
+  farmer's share), Attack and Defense. Only that win's result has it.
+- **It shows the level's growth, not gear.** At levels 3, 5, 7 and 9 the gear stand-in also moves the
+  player to Dutch's next tier, which adds 1 more Attack and 1 more Defense. From prompt 2 gear comes from
+  Dutch, not from the level, so the banner counts only what the level adds.
+- **The lines rotate.** The line is (player id + new level) modulo the number of lines, so each level-up
+  takes the next line, from a place that depends on the player. A win that crossed as many marks as
+  there are lines would land back on the line before it, so it takes the line before that instead. With
+  8 lines, two level-ups in a row never share a line.
+- **The win's result says how close the next level is:** "290 XP to level 3.", or "Top level. Your XP
+  keeps counting." The status strip shows the level with an XP bar to the next one.
+
+### Enemy growth
+
+- **The fixes below replaced this prompt's enemy growth** with one table of percents for every role.
+  This prompt gave each role a step for every level the player has above 1: health, Attack and
+  Defense. Gear comes every 2 levels and the steps came every level, so the level before each new tier
+  ran harder than level 1.
+- **A fight builds the enemy at the player's level when it starts and keeps those numbers.**
+- **XP and supplies a win stay flat at every level.** That was the simplest way to hit the targets: the
+  XP table sets the pace, and flat supplies keep a full heal at about 2 Patrol wins at every level.
+- **"Slower than the player" is about the fight, not each number.** An enemy's Attack works against the
+  player's Defense and full health together, and both grow, so enemy Attack has to climb faster than
+  the player's numbers for a hit to keep its share of health. Days lost still drift down a little as
+  levels climb: the player pulls ahead.
+
+### What grows with level and what stays flat
+
+- **XP a win:** flat. Quiet now pays 60% of the XP (risks.quiet.xp_percent) and still 50% of the
+  supplies (pay_percent), so a Quiet day earns about half a Patrol day's XP. Prompt 3 tunes the supply
+  side.
+- **Supplies a win:** flat. The hunter gets 10% more.
+- **Bandage:** heals 15% of full health (combat.bandage_heal_percent), 15 at level 1 and 29 at level 10.
+  It still costs a flat 20 supplies, because supplies a win stay flat.
+- **Event supplies:** flat, like a win's.
+- **Event health:** already a share of full health. No change.
+- **The aid station:** a heal from empty to full costs healing.aid_station_full_heal, 100 supplies, at
+  every level, and a part heal its share, rounded up. A full heal still costs about 2 Patrol wins at
+  every level. It replaces aid_station_supplies_per_health.
+- **Natural healing and the low-health line:** already shares of full health. No change.
+
+### The gear stand-in and the gear budget
+
+- **gear.tiers holds the budget:** for each of the five tiers, the level it comes in at, the Attack the
+  weapon adds and the Defense the armor adds. Tier 5 adds 11 and 7, 18 together, the same as the levels
+  from 1 to 10 add (9 and 9).
+- **Until prompt 2, every player fights as if wearing Dutch's tier for their level.** One place decides
+  what a player wears: GearStandIn::loadout(), which PlayerRules::stats() calls. Prompt 2 swaps it for
+  the gear the player actually has on. The simulators use the same budget.
+- **Between tiers the difficulty climbed, then dropped, until the fixes below.** Gear comes every 2
+  levels and enemies grew by the same step every level, so the level before a new tier was the hardest
+  and the level with it the easiest: 25.5% of days lost on Patrol at level 2, 17.4% at level 3. Enemy
+  growth now follows the tiers level by level, and no level runs harder than level 1. Each tier adds 1
+  Attack and 1 Defense to the one before. Prompt 3's prices decide when a player can buy each tier; the
+  stand-in assumes the day they reach its level.
+- **No gear is not playable.** At levels 5 and 10 a player with no weapon and no armor loses almost
+  every day (table below). Prompt 2 must give every player tier 1 gear, existing players included.
+
+### Background bonuses
+
+Each is a small named number in config/balance.php's backgrounds section.
+
+| Background | Bonus | Number | Where it works |
+| --- | --- | ---: | --- |
+| Mechanic | Better trades with Dutch | 10% | Recorded now. Prompt 3 wires it into Dutch's prices. |
+| Nurse | The aid station heals more for the same supplies | 20% | A full heal costs a nurse 84 supplies instead of 100. |
+| Hunter | More supplies from every win | 10% | Wins only, at every risk. |
+| Cop | Moves first (decision 43) | 15% | In 15% of fights, patrol fights and fights from events alike, the cop moves first: the enemy doesn't act in round one. It's rolled when the fight starts and kept with it. The cop's line follows the contact line. |
+| Veteran | Hits harder | 2% | Every hit's damage. |
+| Farmer | More full health | 2% | At every level: 102 at level 1, 194 at level 10. |
+| Firefighter | Takes a little less damage | 2% | Every hit on them. |
+
+- **The fight bonuses are the smallest** because a fight edge cuts days lost fast: 10% more damage would
+  cut them by about 2 in 5.
+- **The cop's first bonus came up too rarely.** It spotted ambushes: when an event's "sometimes" result
+  was a fight, a cop dodged it 75% of the time and got the "usually" result instead. Few choices have a
+  fight as their "sometimes" result, so it fired about once every 12 or 13 days on Quiet and every 17
+  on Patrol. Decision 43 replaced it in the fixes below.
+- **Sign-up shows each background's card from the content,** then its bonus in plain words, also from
+  the content.
+
+### The three missing lines
+
+- **The safehouse opens with its walk-in line,** before the two lines on how the stash works. With more
+  than one line in the list, it picks one a game day.
+- **Reyes's patrol_open line** shows while a fight or an event is open. It replaces Phase 2's plain
+  notice; the button still says why.
+- **Reyes's partial_heal line** shows when the supplies pay for only part of the missing health: with
+  the heal on offer, and again after a heal like that. It replaces Phase 2's "Your supplies reach"
+  sentence. Out until 0400, the notice with the countdown stays.
+
+### Dev tools
+
+- **Set your level** sets XP to the level's mark and applies its growth, with no banner.
+- **Set your XP** sets XP, and the level follows with its growth, with no banner. To see the banner, set
+  XP just under a mark and win a fight.
+- The page shows Attack, Defense and the gear tier as well.
+
+### The database
+
+- **Migration 0014** adds patrols.level_from and level_to, both empty unless a win crossed a mark. The
+  previous release never names them, and its inserts leave them empty, so a rollback keeps working.
+
+### The simulators
+
+- **The day simulator plays every level from 1 to 10,** wearing the tier for the level, against enemies
+  grown to it, on Quiet, Patrol and Hunt, and for each background at levels 1, 5 and 10.
+- **The career simulator plays a careful player day after day from level 1,** up to 365 days. A win that
+  crosses a mark levels them up on the spot, and they wear the tier for their level. It reports the
+  day each level is reached.
+- **The targets and margins** are in src/Game/Simulation/Targets.php. SimulatorTest holds them with
+  fixed seeds:
+  - At every level, wearing the tier: days lost 4% to 13% on Quiet, 13% to 25% on Patrol and 36% to 60%
+    for the hunter, with the Phase 2 margins at level 1. Fights of 3 to 5 rounds. This prompt had
+    widened the hard side to 14%, 28% and 63%; the fixes below put it back to Phase 2's.
+  - No level above 1 harder than level 1: days lost on each risk at most level 1's plus 2 points.
+  - Level 10 a little easier than level 1, but not much: days lost lower, by less than 40%.
+  - Patrol: level 2 by day 1.3 on average, level 4 by day 7, level 10 between days 22 and 28.
+  - Hunt: level 10 in 40% to 60% of the Patrol time.
+  - Quiet: a day's XP 45% to 55% of a Patrol day's, level 10 between days 45 and 75.
+  - A full heal 1.6 to 2.4 Patrol wins at levels 1, 5 and 10.
+  - Backgrounds: from fewest days lost to most, at most 3 points on Quiet, 4 on Patrol and 7 for the
+    hunter. The most XP a day at most 8% over the least. The most supplies kept a day at most 25% over
+    the least, on Patrol and for the hunter.
+
+### Results
+
+From `bin/simulate` (seed 1), with the fixes below: the new enemy growth and the cop's first move. The
+player wears Dutch's tier for their level. Enemies are health, Attack and Defense against a player of
+that level.
+
+| Level | XP | Health | Attack | Defense | Tier | Scout | Rifleman | Specialist | Heavy |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 100 | 12 | 6 | 1 | 24, 8, 2 | 30, 13, 3 | 32, 15, 4 | 36, 20, 5 |
+| 2 | 100 | 110 | 13 | 7 | 1 | 28, 9, 2 | 35, 14, 3 | 37, 17, 4 | 41, 22, 5 |
+| 3 | 400 | 120 | 15 | 9 | 2 | 31, 11, 2 | 39, 18, 3 | 42, 20, 4 | 47, 27, 5 |
+| 4 | 1,000 | 130 | 16 | 10 | 2 | 34, 12, 2 | 43, 20, 3 | 45, 23, 4 | 51, 30, 5 |
+| 5 | 1,600 | 140 | 18 | 12 | 3 | 37, 14, 2 | 47, 22, 3 | 50, 26, 4 | 56, 35, 5 |
+| 6 | 2,200 | 150 | 19 | 13 | 3 | 39, 16, 2 | 49, 25, 3 | 52, 29, 4 | 59, 39, 5 |
+| 7 | 2,850 | 160 | 21 | 15 | 4 | 42, 18, 2 | 53, 28, 3 | 57, 33, 4 | 64, 44, 5 |
+| 8 | 3,500 | 170 | 22 | 16 | 4 | 46, 19, 2 | 57, 31, 3 | 61, 36, 4 | 69, 48, 5 |
+| 9 | 4,150 | 180 | 24 | 18 | 5 | 50, 21, 2 | 62, 34, 3 | 66, 40, 4 | 75, 53, 5 |
+| 10 | 4,800 | 190 | 25 | 19 | 5 | 53, 23, 2 | 66, 37, 3 | 70, 43, 4 | 79, 57, 5 |
+
+Enemy growth: against a player of each level, every enemy's health and Attack as a percent of its level
+1 numbers. Defense stays. Then the gear budget.
+
+| Level | Health | Attack |
+| ---: | ---: | ---: |
+| 1 | 100% | 100% |
+| 2 | 115% | 111% |
+| 3 | 131% | 135% |
+| 4 | 142% | 150% |
+| 5 | 155% | 173% |
+| 6 | 164% | 194% |
+| 7 | 177% | 219% |
+| 8 | 191% | 238% |
+| 9 | 207% | 264% |
+| 10 | 220% | 285% |
+
+| Tier | From level | Weapon Attack | Armor Defense |
+| ---: | ---: | ---: | ---: |
+| 1 | 1 | 7 | 3 |
+| 2 | 3 | 8 | 4 |
+| 3 | 5 | 9 | 5 |
+| 4 | 7 | 10 | 6 |
+| 5 | 9 | 11 | 7 |
+
+The careers: 200 a player, from level 1. The day each level is reached, on average. Day 1 is the first
+day.
+
+| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 95 | 6.7% | 1.6 | 4.8 | 11.1 | 17.4 | 23.8 | 30.6 | 37.4 | 44.2 | 51.0 |
+| Patrol player | 197 | 16.6% | 1.1 | 2.6 | 5.6 | 8.7 | 11.7 | 15.0 | 18.3 | 21.6 | 24.9 |
+| Hunter | 400 | 43.3% | 1.1 | 1.5 | 3.0 | 4.7 | 6.1 | 7.8 | 9.4 | 11.0 | 12.6 |
+
+The days by level: 3,000 days a player at each level, in one sitting. Supplies kept is what a day
+earned, less what heals, Bandages, events and losses took.
+
+| Level | Tier | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Rounds: Q, P, H |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 8.2%, 18.1%, 47.2% | 94, 195, 385 | 37, 250, 621 | 3.41, 3.85, 4.42 |
+| 2 | 1 | 6.5%, 15.8%, 44.4% | 96, 197, 396 | 25, 237, 630 | 3.63, 4.08, 4.61 |
+| 3 | 2 | 6.6%, 17.2%, 44.0% | 95, 197, 401 | 21, 233, 639 | 3.51, 3.93, 4.42 |
+| 4 | 2 | 6.0%, 16.5%, 44.0% | 96, 197, 398 | 11, 216, 623 | 3.60, 4.05, 4.52 |
+| 5 | 3 | 6.1%, 15.5%, 42.6% | 96, 197, 403 | 23, 236, 645 | 3.51, 3.93, 4.39 |
+| 6 | 3 | 5.8%, 17.1%, 44.4% | 96, 197, 398 | 20, 235, 634 | 3.48, 3.89, 4.39 |
+| 7 | 4 | 5.8%, 15.3%, 41.1% | 96, 199, 411 | 25, 244, 661 | 3.41, 3.82, 4.32 |
+| 8 | 4 | 6.2%, 17.2%, 45.2% | 96, 195, 398 | 16, 227, 626 | 3.54, 3.93, 4.44 |
+| 9 | 5 | 6.3%, 17.1%, 41.4% | 96, 195, 408 | 22, 234, 649 | 3.52, 3.92, 4.41 |
+| 10 | 5 | 6.1%, 15.5%, 42.6% | 95, 198, 403 | 14, 229, 635 | 3.57, 3.99, 4.50 |
+
+Each risk's fights at every level, each enemy weighed by how often a patrol at that risk meets it.
+Health lost is a share of full health.
+
+| Level | Win rate: Q, P, H | Rounds: Q, P, H | Health lost: Q, P, H | Supplies a win: Q, P, H |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 100.0%, 99.9%, 99.6% | 3.32, 3.70, 4.23 | 18.4%, 27.0%, 40.7% | 19.9, 48.0, 119.4 |
+| 2 | 100.0%, 99.9%, 99.7% | 3.52, 3.90, 4.40 | 19.2%, 27.9%, 41.4% | 19.9, 48.0, 119.4 |
+| 3 | 100.0%, 100.0%, 99.9% | 3.40, 3.75, 4.21 | 19.5%, 28.1%, 40.8% | 19.9, 48.0, 119.5 |
+| 4 | 100.0%, 100.0%, 99.9% | 3.49, 3.85, 4.29 | 20.3%, 29.4%, 42.0% | 19.9, 48.0, 119.5 |
+| 5 | 100.0%, 100.0%, 99.9% | 3.41, 3.76, 4.20 | 19.4%, 28.0%, 40.8% | 19.9, 48.0, 119.5 |
+| 6 | 100.0%, 100.0%, 99.9% | 3.38, 3.72, 4.17 | 19.7%, 28.2%, 40.9% | 19.9, 48.0, 119.5 |
+| 7 | 100.0%, 100.0%, 99.8% | 3.31, 3.65, 4.11 | 19.1%, 27.5%, 40.1% | 19.9, 48.0, 119.5 |
+| 8 | 100.0%, 100.0%, 99.9% | 3.43, 3.77, 4.23 | 19.8%, 28.6%, 41.6% | 19.9, 48.0, 119.5 |
+| 9 | 100.0%, 100.0%, 99.9% | 3.41, 3.75, 4.21 | 19.5%, 28.0%, 41.0% | 19.9, 48.0, 119.5 |
+| 10 | 100.0%, 100.0%, 99.9% | 3.48, 3.82, 4.27 | 20.3%, 28.8%, 41.5% | 19.9, 48.0, 119.5 |
+
+The backgrounds: 3,000 days a player at each of levels 1, 5 and 10, added up. The day simulator never
+visits Dutch, so the mechanic's row is the game with no bonus. Moved first is fights the cop moved first
+in, a day.
+
+| Background | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Moved first: Q, P, H |
+| --- | ---: | ---: | ---: | ---: |
+| Mechanic | 6.8%, 16.4%, 44.2% | 95, 197, 397 | 25, 238, 634 | 0.00, 0.00, 0.00 |
+| Nurse | 6.9%, 16.4%, 44.2% | 95, 197, 397 | 55, 282, 685 | 0.00, 0.00, 0.00 |
+| Hunter | 6.9%, 16.4%, 44.2% | 95, 197, 397 | 50, 296, 736 | 0.00, 0.00, 0.00 |
+| Cop | 5.8%, 15.7%, 40.7% | 96, 197, 411 | 39, 258, 677 | 1.75, 1.76, 1.56 |
+| Veteran | 6.2%, 15.5%, 41.9% | 96, 197, 406 | 31, 248, 655 | 0.00, 0.00, 0.00 |
+| Farmer | 6.0%, 15.6%, 41.5% | 96, 198, 407 | 29, 246, 656 | 0.00, 0.00, 0.00 |
+| Firefighter | 5.6%, 14.5%, 40.9% | 96, 200, 409 | 30, 249, 661 | 0.00, 0.00, 0.00 |
+
+No gear at all, at levels 5 and 10. No target checks it.
+
+| Level | Health | Attack | Defense | Days lost: Q, P, H | XP a day: Q, P, H |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 140 | 9 | 7 | 100.0%, 100.0%, 100.0% | 13, 18, 22 |
+| 10 | 190 | 14 | 12 | 100.0%, 99.9%, 100.0% | 17, 31, 38 |
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet, every level | 3 to 5 | 3.31 to 3.52 | Yes |
+| Rounds a fight, Patrol, every level | 3 to 5 | 3.65 to 3.90 | Yes |
+| Rounds a fight, Hunt, every level | 3 to 5 | 4.11 to 4.40 | Yes |
+| Supplies against Patrol | Quiet half, Hunt double | Quiet 51%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 8.2% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 18.1% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 47.2% | Yes |
+| Days lost, Quiet player, every level | 4.0% to 13.0%, and 7.0% to 13.0% at level 1 | 5.8% (level 6) to 8.2% (level 1) | Yes |
+| No level harder than level 1, Quiet player | At most 10.2% (level 1 plus 2 points) | Highest 6.6% (level 3) | Yes |
+| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | 15.3% (level 7) to 18.1% (level 1) | Yes |
+| No level harder than level 1, Patrol player | At most 20.1% (level 1 plus 2 points) | Highest 17.2% (level 8) | Yes |
+| Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 41.1% (level 7) to 47.2% (level 1) | Yes |
+| No level harder than level 1, Hunter | At most 49.2% (level 1 plus 2 points) | Highest 45.2% (level 8) | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.1 | Yes |
+| Patrol player, level 4 | By day 7 | day 5.6 | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.9 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 50.6% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 48.2% | Yes |
+| Quiet player, level 10 | About 2 months (day 45 to 75) | day 51.0 | Yes |
+| Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 1.3 points | Yes |
+| Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.9% | Yes |
+| Backgrounds, days lost, Patrol player | Fewest to most, at most 4.0 points | 1.9 points | Yes |
+| Backgrounds, XP a day, Patrol player | Most at most 8.0% over least | 1.5% | Yes |
+| Backgrounds, supplies kept a day, Patrol player | Most at most 25.0% over least | 24.4% | Yes |
+| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | 3.4 points | Yes |
+| Backgrounds, XP a day, Hunter | Most at most 8.0% over least | 3.5% | Yes |
+| Backgrounds, supplies kept a day, Hunter | Most at most 25.0% over least | 16.1% | Yes |
+
+- **Level 1 plays as Phase 2 did,** except Quiet's XP: 94 a day, up from 80, from Quiet's XP split.
+  The small changes in days lost from Phase 2's table are sampling: bin/simulate now plays 3,000 days a
+  player by default, down from 10,000, and 2,000 fights an enemy, down from 5,000, because it also plays
+  every level, every background and the careers. It takes about a minute.
+- **The pace holds:** Patrol reaches level 10 on day 24.9, the hunter on day 12.6 and Quiet on day 51.0.
+  A Quiet day earns 48.2% of a Patrol day's XP.
+- **The fight bonuses lose the fewest days:** the firefighter, the veteran, the farmer and the cop, 0.7
+  to 1.9 points under the rest on Patrol. The nurse and the hunter keep the most supplies, which prompt 3's
+  prices will turn into gear sooner. No background is far ahead on everything.
+
+### Screens
+
+- **The status strip** shows the level with an XP bar to the next level, under health.
+- **The win result** shows the XP to the next level, and the level-up banner when the win crossed a mark.
+- **Sign-up** shows each background's card and its bonus.
+- **The safehouse** opens with its walk-in line. **The aid station** uses Reyes's two new lines.
+- **The style guide** shows the level meter at the top level and the level-up banner.
+- **The banner's olive edge** is a new non-text pair, `color-player` next to `color-surface`, 8.19:1.
+
+### Tests
+
+- **Levels:** the XP table, the level from XP, the cap at 10 with XP still counting, and each level's
+  growth.
+- **Level-ups:** current health rising by the growth, one level-up for a win that crosses two marks, no
+  banner for levels earned before this deploy, and the banner, its line and its numbers on the result
+  screen. The line rotation.
+- **Enemy growth by level,** and the enemy keeping its numbers for the fight.
+- **The gear stand-in** and the gear budget.
+- **Each background bonus.** The cop's ambush check is gone: the fixes below test the cop's first move
+  instead.
+- **The simulator targets at every level, and the career pace.**
+- **The content check** for every new list, the gear files and their placeholders.
+
+## Phase 3, prompt 1 fixes: no level harder than level 1, and the cop moves first
+
+Two fixes before pull request #9 and content #4 merge. The tables under Phase 3, prompt 1's Results are
+the new ones.
+
+### No level harder than level 1
+
+- **The problem.** Gear steps every 2 levels, and each role's enemies grew by the same step every level,
+  so the level just before each new tier ran harder than level 1. Level 2 lost 11.3% of days on Quiet,
+  25.5% on Patrol and 59.0% on Hunt, against 8.2%, 18.1% and 47.2% at level 1, and levels 4 and 6 were
+  close behind. A careful Patrol player reaches level 2 on day one, so new players got the hardest days
+  in the game. The level windows had been widened on the hard side to let it pass.
+- **The fix: one table of percents.** enemy_growth gives each level from 2 to player.max_level two
+  numbers: the percent of its level 1 health and Attack that every enemy has against a player of that
+  level, rounded to the nearest whole number, halves up. One table serves every role. Defense, XP and
+  supplies stay at their level 1 numbers. Each level's two numbers were tuned with the simulator. The
+  game refuses a table that skips a level, stops short of player.max_level or lets a number drop.
+- **Why a table of percents.** Each level gets the growth it needs, so the table follows the gear steps
+  one level at a time instead of through a formula. A percent keeps each role's place at every level:
+  a heavy stays the hardest, by the same proportion. A role's level 1 numbers stay in one place, the
+  enemies section, and every level follows them.
+- **What didn't work:**
+  - **Enemy growth that steps with the tiers:** a small step every level and a bigger one when a tier
+    comes in. Straight-line steps couldn't hold both ends. Steps small enough for the early levels left
+    level 10 too easy: about 34% of days lost on Hunt, under the 36% floor, and about 11% on Patrol,
+    under 13%. The player's toughness grows faster than a straight line, so the enemies fall behind by
+    the top levels.
+  - **Tier steps that grow with each tier:** big enough to keep level 10 in its window, they put level 2
+    and the top levels above level 1 again.
+  - **A bigger level step between tiers,** for the player instead of the enemies. Not tried: the level-up
+    banner shows what each level adds, and uneven steps, like 2 Attack at one level and none at the next,
+    would look like a mistake.
+- **Why enemy Attack climbs faster than the player's numbers.** Each hit on the player takes Attack x 20
+  / (20 + Defense) of their health, so their health and Defense multiply each other. By level 10 a
+  player has 1.9 times the health and 19 Defense instead of 6, so an enemy needs about 2.85 times its
+  level 1 Attack for a hit to take the same share of health. The table's Attack reaches 285% at level
+  10, with bigger steps at the tier levels (3, 5, 7 and 9), where gear adds 1 more Attack and 1 more
+  Defense. Health reaches 220%, a little more than the player's Attack grows, so fights stay at 3 to 5
+  rounds.
+- **The heavies decide most lost days, and small changes move them.** A heavy's chance to hit is at the
+  95% cap from level 1, so only its damage grows, and one point of a heavy's Attack moves days lost by
+  about a sixth.
+- **The enemy numbers grow faster, but the fight grows slower.** Days lost drift down a little as levels
+  climb: the player pulls ahead, as the Phase 3 decisions ask.
+- **The level windows are back to Phase 2's on the hard side.** At every level from 2 to 10, days lost
+  are at most 13% on Quiet, 25% on Patrol and 60% for the hunter. The easy side stays wider, 4%, 13% and
+  36%, for the pull-ahead.
+- **A new target: no level harder than level 1.** At every level from 2 to 10, days lost on each risk
+  are at most level 1's plus 2 points (Targets::LEVEL_ONE_MARGIN). That's the room left for sampling
+  noise with 3,000 days a level. bin/simulate and SimulatorTest both check it.
+- **Everything else holds:** fights of 3 to 5 rounds at every level, a full heal at about 2 Patrol wins,
+  tier 5 gear adding what the levels add, and the pace. Patrol reaches level 2 on day 1.1, level 4 on
+  day 5.6 and level 10 on day 24.9.
+
+Days lost by level, before and after the fix, in one sitting (seed 1, 3,000 days a player at each
+level):
+
+| Level | Before: Q, P, H | After: Q, P, H |
+| ---: | ---: | ---: |
+| 1 | 8.2%, 18.1%, 47.2% | 8.2%, 18.1%, 47.2% |
+| 2 | 11.3%, 25.5%, 59.0% | 6.5%, 15.8%, 44.4% |
+| 3 | 6.9%, 17.4%, 46.6% | 6.6%, 17.2%, 44.0% |
+| 4 | 10.6%, 24.3%, 55.3% | 6.0%, 16.5%, 44.0% |
+| 5 | 7.8%, 18.4%, 46.3% | 6.1%, 15.5%, 42.6% |
+| 6 | 9.8%, 23.8%, 53.2% | 5.8%, 17.1%, 44.4% |
+| 7 | 7.9%, 17.5%, 46.2% | 5.8%, 15.3%, 41.1% |
+| 8 | 8.4%, 20.1%, 47.4% | 6.2%, 17.2%, 45.2% |
+| 9 | 6.1%, 15.0%, 39.8% | 6.3%, 17.1%, 41.4% |
+| 10 | 7.0%, 16.1%, 40.5% | 6.1%, 15.5%, 42.6% |
+
+The hardest level after level 1 is now level 3 on Quiet (6.6%) and level 8 on Patrol (17.2%) and Hunt
+(45.2%), each under level 1.
+
+### Decision 43 (Dec 4, 2026): the cop sees trouble first
+
+- **It replaces the ambush dodge.** In backgrounds.cop.first_move_percent of fights, the cop moves first:
+  the enemy doesn't act in round one, whatever the cop's move. An Attack, an Aim or a Bandage gets no
+  answer, and Take cover takes no hit. A fall back gets away without a roll, because only the enemy's
+  hit stops one.
+- **Every fight counts,** patrol fights and fights that start from events alike.
+- **It's decided when the fight starts, with the shared dice, and stored with the fight,** so a reload
+  never rolls it again. The roll comes right after the seed, and only for a player who can move first,
+  so no one else's dice change. A fight stored before this deploy has no first_move and reads as no.
+- **The log shows the cop's line at the start of round one,** right after the contact line: the new
+  cop_first list in dialogue/combat-log.json. It may use {enemy} and {hp}, like most lines, and needs
+  neither.
+- **The line itself isn't stored, only the first move.** The page adds the cop's line to the log it
+  shows (Fight::shownLog()). The previous release refuses a stored log line it doesn't know, so a
+  stored cop line would break the patrol pages of any cop who moved first after a rollback. It ignores
+  the stored first move instead, so after a rollback an open fight simply loses it.
+- **The share is 15%, about 1 fight in 7.** That's about 1.75 fights a day on Quiet and on Patrol, and
+  1.56 for the hunter, at levels 1, 5 and 10. At 1 in 4 the cop lost the fewest days of any background,
+  by a clear margin on Hunt: 38.0% against the firefighter's 40.9%. At 15% the cop lands with the
+  veteran and the firefighter. Averaged over seeds 1 to 3, the cop loses 5.9%, 15.5% and 40.4% of
+  days, the firefighter 5.8%, 14.7% and 40.5%, and the veteran 6.1%, 15.6% and 41.9%.
+- **spot_percent and the event-dodge code are gone.** An event's "sometimes" fight comes to a cop as to
+  anyone else, and the cop may move first in it. The patrol log line says whether the player moved
+  first (first_move), in place of spotted.
+
+### Tests
+
+- **The enemy growth table:** each level's percents from the balance file, the rounding, the last level
+  holding above the table, and the refusals: a gap, a drop, a number out of range, and a table that
+  stops short of player.max_level.
+- **The cop's first move:** the roll after the seed, only for a cop, the cop's line after the contact
+  line and never stored, the enemy waiting in round one for every move, a fall back getting away, Fight
+  it out, the first move kept through a reload and a stored fight, and a fight stored before this
+  deploy.
+- **On the server:** a cop's patrol fight and a fight from an event, the reload, the enemy waiting in
+  round one, and the cop's line on the fight page.
+- **The simulator targets** with the restored windows and the new level check.

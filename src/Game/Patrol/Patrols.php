@@ -30,7 +30,8 @@ use FreeCountry\Support\Time;
  */
 final class Patrols
 {
-    private const COLUMNS = 'player_id, serial, risk, status, event_id, choice_id, sometimes, fight, xp, supplies, health, started_at, updated_at';
+    private const COLUMNS = 'player_id, serial, risk, status, event_id, choice_id, sometimes, fight, xp, supplies, health, level_from, level_to,'
+        . ' started_at, updated_at';
 
     public function __construct(
         private readonly Database $db,
@@ -88,7 +89,7 @@ final class Patrols
      */
     public function fighter(PlayerState $state): Fighter
     {
-        return $this->combat->rules()->fighter($state->health, $state->maxHealth, $state->supplies);
+        return $state->fighter();
     }
 
     /**
@@ -202,18 +203,19 @@ final class Patrols
             $state = $state->with(health: $result->player->health, supplies: $result->player->supplies);
             $healthChange = $state->health - self::healthAtStart($fight);
 
-            [$status, $changes, $state] = match ($fight->status) {
-                FightStatus::Open => [PatrolStatus::Fight, new Changes(), $state],
+            [$status, $changes, $state, $levelUp] = match ($fight->status) {
+                FightStatus::Open => [PatrolStatus::Fight, new Changes(), $state, null],
                 FightStatus::Won => $this->won($fight, $patrol->risk, $state, $healthChange),
                 FightStatus::Lost => [
                     PatrolStatus::Lost,
                     new Changes(0, -$state->supplies, $healthChange),
                     $state->with(health: 0, supplies: 0, outUntilReset: true),
+                    null,
                 ],
-                FightStatus::FellBack => [PatrolStatus::FellBack, new Changes(0, 0, $healthChange), $state],
+                FightStatus::FellBack => [PatrolStatus::FellBack, new Changes(0, 0, $healthChange), $state, null],
             };
 
-            $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes);
+            $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes, levelUp: $levelUp);
             $this->states->save($state, $now);
             $this->store($next);
             if (!$next->isOpen()) {
@@ -225,17 +227,28 @@ final class Patrols
     }
 
     /**
-     * @return array{PatrolStatus, Changes, PlayerState}
+     * What a win pays, the hunter's bonus included, and the level-up when the XP crosses a mark.
+     * A level-up raises full health, and current health by the same amount. A win that crosses two
+     * marks is one level-up, to the higher level.
+     *
+     * @return array{PatrolStatus, Changes, PlayerState, LevelUp|null}
      */
     private function won(Fight $fight, Risk $risk, PlayerState $state, int $healthChange): array
     {
-        $reward = $this->rules->reward($fight->enemy, $risk);
+        $rules = $this->states->rules();
+        $reward = $this->rules->reward($fight->enemy, $risk, $rules->bonuses()->suppliesPercent($state->background()));
+        $xp = min(PlayerStates::MAX_XP, $state->xp + $reward->xp);
+        $state = $state->with(xp: $xp, supplies: $state->supplies + $reward->supplies);
 
-        return [
-            PatrolStatus::Won,
-            new Changes($reward->xp, $reward->supplies, $healthChange),
-            $state->with(xp: $state->xp + $reward->xp, supplies: $state->supplies + $reward->supplies),
-        ];
+        $level = $rules->levels()->level($xp);
+        $levelUp = null;
+        if ($level > $state->level) {
+            $stats = $this->states->stats($state->playerId, $level);
+            $levelUp = new LevelUp($state->level, $level);
+            $state = $state->with(health: min($stats->maxHealth, $state->health + $stats->maxHealth - $state->maxHealth), stats: $stats);
+        }
+
+        return [PatrolStatus::Won, new Changes($reward->xp, $reward->supplies, $healthChange), $state, $levelUp];
     }
 
     /**
@@ -254,6 +267,7 @@ final class Patrols
         ?bool $sometimes = null,
         ?Fight $fight = null,
         ?Changes $changes = null,
+        ?LevelUp $levelUp = null,
     ): Patrol {
         return new Patrol(
             $patrol->playerId,
@@ -267,6 +281,7 @@ final class Patrols
             $changes ?? $patrol->changes,
             $patrol->startedAt,
             $now,
+            $levelUp ?? $patrol->levelUp,
         );
     }
 
@@ -284,11 +299,11 @@ final class Patrols
     private function store(Patrol $patrol): void
     {
         $this->db->execute(
-            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             . ' ON DUPLICATE KEY UPDATE serial = VALUES(serial), risk = VALUES(risk), status = VALUES(status),'
             . ' event_id = VALUES(event_id), choice_id = VALUES(choice_id), sometimes = VALUES(sometimes), fight = VALUES(fight),'
-            . ' xp = VALUES(xp), supplies = VALUES(supplies), health = VALUES(health), started_at = VALUES(started_at),'
-            . ' updated_at = VALUES(updated_at)',
+            . ' xp = VALUES(xp), supplies = VALUES(supplies), health = VALUES(health), level_from = VALUES(level_from),'
+            . ' level_to = VALUES(level_to), started_at = VALUES(started_at), updated_at = VALUES(updated_at)',
             [
                 $patrol->playerId,
                 $patrol->serial,
@@ -301,6 +316,8 @@ final class Patrols
                 $patrol->changes->xp,
                 $patrol->changes->supplies,
                 $patrol->changes->health,
+                $patrol->levelUp?->from,
+                $patrol->levelUp?->to,
                 Time::db($patrol->startedAt),
                 Time::db($patrol->updatedAt),
             ],
@@ -314,6 +331,7 @@ final class Patrols
     {
         $this->logger->info('Patrol finished', [
             'player_id' => $patrol->playerId,
+            'level' => $state->level,
             'serial' => $patrol->serial,
             'risk' => $patrol->risk->value,
             'event' => $patrol->eventId,
@@ -326,6 +344,8 @@ final class Patrols
             'health' => $patrol->changes->health,
             'health_left' => $state->health,
             'patrols_left' => $state->patrolsLeft,
+            'level_up' => $patrol->levelUp?->to,
+            'first_move' => $patrol->fight?->firstMove,
         ]);
     }
 
@@ -340,6 +360,8 @@ final class Patrols
             throw new \UnexpectedValueException('A stored patrol has an unknown risk or status.');
         }
         $fight = Row::nullableString($row, 'fight');
+        $levelFrom = Row::nullableInt($row, 'level_from');
+        $levelTo = Row::nullableInt($row, 'level_to');
 
         return new Patrol(
             Row::int($row, 'player_id'),
@@ -353,6 +375,7 @@ final class Patrols
             new Changes(Row::int($row, 'xp'), Row::int($row, 'supplies'), Row::int($row, 'health')),
             Row::time($row, 'started_at'),
             Row::time($row, 'updated_at'),
+            $levelFrom !== null && $levelTo !== null && $levelTo > $levelFrom ? new LevelUp($levelFrom, $levelTo) : null,
         );
     }
 }

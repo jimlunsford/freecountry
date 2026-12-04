@@ -6,7 +6,9 @@ namespace FreeCountry\Tests\Unit\Game\Combat;
 
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\EnemyGrowth;
 use FreeCountry\Game\Combat\EnemyStats;
+use FreeCountry\Game\Combat\Fighter;
 use FreeCountry\Game\Role;
 use FreeCountry\Support\SettingsException;
 use PHPUnit\Framework\TestCase;
@@ -22,12 +24,77 @@ final class CombatRulesTest extends TestCase
     {
         $rules = self::balance();
 
-        self::assertSame(12, $rules->playerAttack);
-        self::assertSame(6, $rules->playerDefense);
         self::assertSame([75, 125], $rules->swingRange());
         foreach (Role::cases() as $role) {
             self::assertGreaterThan(0, $rules->enemy($role)->health, $role->value);
         }
+    }
+
+    public function testEnemiesGrowToTheLevelsPercentOfTheirLevelOneNumbers(): void
+    {
+        $rules = self::balance();
+        $balance = Balance::load(self::BALANCE);
+
+        self::assertEquals(new EnemyGrowth(), $rules->growth(1), 'No growth at level 1.');
+        foreach (Role::cases() as $role) {
+            $first = $rules->enemy($role);
+            self::assertSame($balance->int('enemies.' . $role->value . '.health'), $first->health, 'Level 1 is the enemies section.');
+            self::assertSame($balance->int('enemies.' . $role->value . '.attack'), $first->attack);
+            foreach ([2, 5, 10] as $level) {
+                $growth = $rules->growth($level);
+                self::assertSame($balance->int('enemy_growth.' . $level . '.health'), $growth->healthPercent);
+                self::assertSame($balance->int('enemy_growth.' . $level . '.attack'), $growth->attackPercent);
+
+                $grown = $rules->enemy($role, $level);
+                self::assertSame((int) round($first->health * $growth->healthPercent / 100), $grown->health, $role->value . ' at level ' . $level);
+                self::assertSame((int) round($first->attack * $growth->attackPercent / 100), $grown->attack, $role->value . ' at level ' . $level);
+                self::assertSame($first->defense, $grown->defense, 'Defense stays put.');
+                self::assertSame($first->xp, $grown->xp, 'XP a win stays put.');
+                self::assertSame($first->supplies, $grown->supplies, 'Supplies a win stay put.');
+            }
+        }
+    }
+
+    public function testGrowthRoundsToTheNearestWholeNumberHalvesUp(): void
+    {
+        // Every role is 30 health and 13 Attack here.
+        $rules = self::small([2 => new EnemyGrowth(101, 104), 3 => new EnemyGrowth(105, 150)], new EnemyStats(30, 13, 0, 10, 30));
+
+        // 30 x 1.01 = 30.3 rounds down, and 13 x 1.04 = 13.52 rounds up.
+        self::assertSame([30, 14], [$rules->enemy(Role::Scout, 2)->health, $rules->enemy(Role::Scout, 2)->attack]);
+        // 30 x 1.05 = 31.5 and 13 x 1.5 = 19.5: halves round up.
+        self::assertSame([32, 20], [$rules->enemy(Role::Scout, 3)->health, $rules->enemy(Role::Scout, 3)->attack]);
+    }
+
+    public function testTheHeavyHitsAboutAsHardForItsShareOfHealthAtEveryLevel(): void
+    {
+        $rules = self::balance();
+
+        // The heavy's hit, through the player's Defense, as a share of their full health, wearing
+        // Dutch's tier: 20 x 20 / 26 = 15.4 of 100 at level 1, 57 x 20 / 39 = 29.2 of 190 at level 10.
+        self::assertSame(15, $rules->damage($rules->enemy(Role::Heavy)->attack, 6, 100));
+        self::assertSame(29, $rules->damage($rules->enemy(Role::Heavy, 10)->attack, 19, 100));
+    }
+
+    public function testAboveTheTablesLastLevelTheLastLevelsGrowthHolds(): void
+    {
+        $rules = self::small([2 => new EnemyGrowth(150, 200)]);
+
+        self::assertSame([30, 16], [$rules->enemy(Role::Scout, 2)->health, $rules->enemy(Role::Scout, 2)->attack]);
+        self::assertSame([30, 16], [$rules->enemy(Role::Scout, 255)->health, $rules->enemy(Role::Scout, 255)->attack]);
+        self::assertSame([20, 8], [$rules->enemy(Role::Scout, 1)->health, $rules->enemy(Role::Scout, 1)->attack]);
+        self::assertSame(20, $rules->enemy(Role::Scout, 0)->health, 'Below 1 is level 1.');
+        self::assertSame(20, self::small()->enemy(Role::Scout, 10)->health, 'With no table, enemies never grow.');
+    }
+
+    public function testABandageHealsAShareOfFullHealthRoundedAndAtLeastOne(): void
+    {
+        $rules = self::small();
+
+        // bandage_heal_percent 15.
+        self::assertSame(15, $rules->bandageHeal(100));
+        self::assertSame(29, $rules->bandageHeal(190), '28.5 rounds up.');
+        self::assertSame(1, $rules->bandageHeal(2), '0.3 rounds down, and a bandage heals at least 1.');
     }
 
     public function testTheChanceToHitGrowsWithAttackOverDefense(): void
@@ -86,7 +153,7 @@ final class CombatRulesTest extends TestCase
         $stats = new EnemyStats(0, 5, 2, 10, 30);
 
         try {
-            new CombatRules(0, 5, 70, 2, 60, 50, 120, 20, 30, 50, 10, 15, 20, 60, 30, ['scout' => $stats]);
+            new CombatRules(70, 2, 60, 50, 120, 20, 30, 50, 10, 0, 20, 60, 30, ['scout' => $stats], [2 => new EnemyGrowth(-1)]);
             self::fail('Bad numbers must be refused.');
         } catch (SettingsException $exception) {
             $message = $exception->getMessage();
@@ -94,7 +161,8 @@ final class CombatRulesTest extends TestCase
 
         foreach ([
             "The fight numbers in the balance file don't work:",
-            'player.attack is 0. It must be 1 to 1000.',
+            'combat.bandage_heal_percent is 0. It must be 1 to 100.',
+            'enemy_growth.2.health is -1. It must be 100 to 1000.',
             'combat.max_hit_percent is 50. It must be 60 to 100.',
             'combat.damage_spread_percent is 120. It must be 0 to 99.',
             'enemies.scout.health is 0. It must be 1 to 100000.',
@@ -105,16 +173,66 @@ final class CombatRulesTest extends TestCase
         }
     }
 
-    public static function small(): CombatRules
+    public function testTheGrowthTableRunsFromLevelTwoInOrderAndNeverDrops(): void
     {
-        $stats = new EnemyStats(20, 8, 0, 10, 30);
+        $messages = [];
+        foreach ([
+            [2 => new EnemyGrowth(120, 110), 3 => new EnemyGrowth(115, 1001)],
+            [3 => new EnemyGrowth(120, 110)],
+            [2 => new EnemyGrowth(99, 100)],
+        ] as $growth) {
+            try {
+                self::small($growth);
+                self::fail('A bad growth table must be refused.');
+            } catch (SettingsException $exception) {
+                $messages[] = $exception->getMessage();
+            }
+        }
 
-        return new CombatRules(10, 5, 70, 2, 40, 95, 20, 20, 30, 50, 10, 15, 20, 60, 30, [
+        self::assertStringContainsString('enemy_growth.3.health is 115. It must be 120 to 1000.', $messages[0], 'Enemies never get weaker.');
+        self::assertStringContainsString('enemy_growth.3.attack is 1001. It must be 110 to 1000.', $messages[0]);
+        self::assertStringContainsString('enemy_growth must give each level from 2 up, in order, with no gaps.', $messages[1]);
+        self::assertStringContainsString('enemy_growth.2.health is 99. It must be 100 to 1000.', $messages[2], 'Never below level 1.');
+    }
+
+    public function testTheBalanceFilesGrowthTableMustGiveEveryLevelUpToTheTop(): void
+    {
+        $data = require self::BALANCE;
+        self::assertIsArray($data);
+        $player = $data['player'];
+        self::assertIsArray($player);
+        $player['max_level'] = 11;
+        $data['player'] = $player;
+
+        $this->expectException(SettingsException::class);
+        $this->expectExceptionMessage('enemy_growth must give each level from 2 to player.max_level (11), in order.');
+        CombatRules::fromBalance(new Balance($data));
+    }
+
+    /**
+     * Small made-up numbers: every role is 20 health, 8 Attack and 0 Defense, or $stats, and grows
+     * by $growth.
+     *
+     * @param array<int, EnemyGrowth> $growth Keyed by level, from 2 up. Empty for no growth.
+     */
+    public static function small(array $growth = [], ?EnemyStats $stats = null): CombatRules
+    {
+        $stats ??= new EnemyStats(20, 8, 0, 10, 30);
+
+        return new CombatRules(70, 2, 40, 95, 20, 20, 30, 50, 10, 15, 20, 60, 30, [
             'scout' => $stats,
             'rifleman' => $stats,
             'specialist' => $stats,
             'heavy' => $stats,
-        ]);
+        ], $growth);
+    }
+
+    /**
+     * The player for small(): 10 Attack and 5 Defense at level 1.
+     */
+    public static function smallPlayer(int $health = 100, int $supplies = 0, int $maxHealth = 100): Fighter
+    {
+        return new Fighter($health, $maxHealth, $supplies, 10, 5);
     }
 
     private static function balance(): CombatRules

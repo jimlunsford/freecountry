@@ -160,6 +160,7 @@ final class StashTest extends AccountTestCase
             '<h1 class="scene__title">Safehouse</h1>',
             'href="/safehouse" aria-current="page"',
             'scene-safehouse.svg',
+            '<p>Placeholder safehouse walk in line.</p>',
             'What you stash stays here. A loss takes only what you carry.',
             'Supplies carried',
             '050',
@@ -176,6 +177,11 @@ final class StashTest extends AccountTestCase
             self::assertStringContainsString($expected, $page->body);
         }
         self::assertStringContainsString('action="/safehouse/take-out"', $page->body, 'The form is there, with its button off.');
+        self::assertLessThan(
+            strpos($page->body, 'What you stash stays here.'),
+            strpos($page->body, 'Placeholder safehouse walk in line.'),
+            'The walk-in line comes first.',
+        );
     }
 
     public function testStashingAndTakingOutThroughTheForms(): void

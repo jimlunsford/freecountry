@@ -8,7 +8,7 @@ use FreeCountry\Config\Config;
 use FreeCountry\Support\Files;
 
 /**
- * Reads story, dialogue, events and filter lists from a content folder.
+ * Reads story, dialogue, events, gear and filter lists from a content folder.
  *
  * The folder is the private content repo on the server, or content-sample/ everywhere else.
  * Both use the same layout and JSON format, documented in docs/content-format.md:
@@ -17,6 +17,7 @@ use FreeCountry\Support\Files;
  *   story/<id>.json       Story passages.
  *   dialogue/<id>.json    Lines a character can say.
  *   events/<id>.json      Things that happen on patrol, with choices.
+ *   gear/<id>.json        Gear names and card lines, a group to a file.
  *   filters/<id>.json     Word lists, such as the slur filter.
  *
  * Every file is checked against the format when it loads. bin/content-check checks a
@@ -25,11 +26,11 @@ use FreeCountry\Support\Files;
 final class ContentLoader
 {
     /** The format version this code understands. content.json must match. */
-    public const FORMAT = 2;
+    public const FORMAT = 3;
 
     public const MANIFEST = 'content.json';
 
-    public const TYPES = ['story', 'dialogue', 'events', 'filters'];
+    public const TYPES = ['story', 'dialogue', 'events', 'gear', 'filters'];
 
     /** File ids: lowercase letters and digits, words joined by hyphens. */
     public const ID = '/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/';
@@ -43,11 +44,15 @@ final class ContentLoader
     /** Fields a choice may hold. "text" and "sometimes" are optional. */
     private const CHOICE_FIELDS = ['id', 'label', 'text', 'sometimes'];
 
+    /** Fields a gear item may hold. "card" is optional when the file has one for every item. */
+    private const ITEM_FIELDS = ['id', 'name', 'card'];
+
     /** Every file may carry a "note" for writers. The game ignores it. */
     private const FIELDS = [
         'story' => ['id', 'note', 'title', 'paragraphs'],
         'dialogue' => ['id', 'note', 'speaker', 'name_in_line', 'lines'],
         'events' => ['id', 'note', 'title', 'text', 'choices'],
+        'gear' => ['id', 'note', 'card', 'items'],
         'filters' => ['id', 'note', 'contains', 'whole_word'],
     ];
 
@@ -157,6 +162,32 @@ final class ContentLoader
             'text' => self::lines($data['text'] ?? null),
             'choices' => $choices,
         ];
+    }
+
+    /**
+     * A gear file: a group of items, each with its name and card line. An item with no card of
+     * its own shows the file's "card", so each item here comes with the card it shows.
+     *
+     * @return array{id: string, items: list<array{id: string, name: string, card: string}>}
+     */
+    public function gear(string $id): array
+    {
+        $data = $this->get('gear', $id);
+        $card = self::text($data['card'] ?? null);
+
+        $items = [];
+        $list = $data['items'] ?? null;
+        foreach (is_array($list) ? $list : [] as $item) {
+            if (is_array($item)) {
+                $items[] = [
+                    'id' => self::text($item['id'] ?? null),
+                    'name' => self::text($item['name'] ?? null),
+                    'card' => self::text($item['card'] ?? $card),
+                ];
+            }
+        }
+
+        return ['id' => $id, 'items' => $items];
     }
 
     /**
@@ -385,6 +416,13 @@ final class ContentLoader
                 self::checkChoices($data['choices'] ?? null, $file, $problems);
                 break;
 
+            case 'gear':
+                if (array_key_exists('card', $data)) {
+                    self::requireText($data, 'card', $file, $problems);
+                }
+                self::checkItems($data['items'] ?? null, array_key_exists('card', $data), $file, $problems);
+                break;
+
             case 'filters':
                 foreach (['contains', 'whole_word'] as $field) {
                     self::requireTerms($data, $field, $file, $problems);
@@ -434,6 +472,52 @@ final class ContentLoader
                 if (array_key_exists($field, $choice)) {
                     self::requireLines($choice, $field, $where, $problems);
                 }
+            }
+        }
+    }
+
+    /**
+     * A gear file's items. Each needs an id, used once in the file, a name, and a card line: its
+     * own, or the file's when it has none.
+     *
+     * @param list<string> $problems
+     */
+    private static function checkItems(mixed $items, bool $fileHasCard, string $file, array &$problems): void
+    {
+        if (!is_array($items) || $items === [] || !array_is_list($items)) {
+            $problems[] = sprintf('%s: "items" must be a list of items.', $file);
+
+            return;
+        }
+
+        $seen = [];
+        foreach ($items as $number => $item) {
+            $where = sprintf('%s item %d', $file, $number + 1);
+            if (!is_array($item) || array_is_list($item)) {
+                $problems[] = sprintf('%s: must be an object.', $where);
+                continue;
+            }
+
+            foreach (array_keys($item) as $key) {
+                if (!in_array($key, self::ITEM_FIELDS, true)) {
+                    $problems[] = sprintf('%s: unknown field "%s".', $where, $key);
+                }
+            }
+
+            $itemId = $item['id'] ?? null;
+            if (!is_string($itemId) || preg_match(self::ID, $itemId) !== 1) {
+                $problems[] = sprintf('%s: "id" must be lowercase words joined by hyphens.', $where);
+            } elseif (isset($seen[$itemId])) {
+                $problems[] = sprintf('%s: the id "%s" is used twice.', $where, $itemId);
+            } else {
+                $seen[$itemId] = true;
+            }
+
+            self::requireText($item, 'name', $where, $problems);
+            if (array_key_exists('card', $item)) {
+                self::requireText($item, 'card', $where, $problems);
+            } elseif (!$fileHasCard) {
+                $problems[] = sprintf('%s: no "card". Give the item one, or give the file a "card" for every item.', $where);
             }
         }
     }

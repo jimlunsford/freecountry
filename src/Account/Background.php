@@ -7,8 +7,9 @@ namespace FreeCountry\Account;
 /**
  * The seven backgrounds. A player picks one at sign-up, and it never changes.
  *
- * Only the choice is stored now. The bonuses arrive in later phases, with their numbers
- * in the balance file.
+ * Each gives a small bonus, with its number in the backgrounds section of config/balance.php
+ * (see FreeCountry\Game\BackgroundBonuses). Sign-up shows each one's card from the content, in
+ * dialogue/backgrounds.json: who the player was, then the bonus in plain words.
  */
 enum Background: string
 {
@@ -23,21 +24,5 @@ enum Background: string
     public function label(): string
     {
         return ucfirst($this->value);
-    }
-
-    /**
-     * What the background is good for, in one line.
-     */
-    public function line(): string
-    {
-        return match ($this) {
-            self::Mechanic => 'Better trades at the scavenger.',
-            self::Nurse => 'Heals more at the aid station.',
-            self::Hunter => 'Finds more supplies on patrol.',
-            self::Cop => 'Spots ambushes more often on patrol.',
-            self::Veteran => 'Hits a little harder in fights.',
-            self::Farmer => 'A little more health.',
-            self::Firefighter => 'Takes a little less damage.',
-        };
     }
 }

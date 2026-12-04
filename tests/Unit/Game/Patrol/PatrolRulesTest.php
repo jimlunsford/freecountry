@@ -43,7 +43,11 @@ final class PatrolRulesTest extends TestCase
         arsort($hunt);
         self::assertSame('scout', array_key_first($quiet));
         self::assertSame('heavy', array_key_first($hunt));
-        self::assertSame(['russia' => 50, 'el-corredor' => 50], $rules->factionWeights());
+        self::assertSame(
+            ['russia' => 50, 'el-corredor' => 50, 'china' => 0, 'north-korea' => 0, 'iran-cells' => 0, 'la-llave' => 0],
+            $rules->factionWeights(),
+            'The other four sides stay off patrol until Phase 3, prompt 2.',
+        );
 
         $catalog = Catalog::load(self::CONFIG);
         foreach (Risk::cases() as $risk) {
@@ -175,17 +179,39 @@ final class PatrolRulesTest extends TestCase
         $quiet = $rules->reward($rifleman, Risk::Quiet);
         $hunt = $rules->reward($rifleman, Risk::Hunt);
 
-        self::assertSame([8, 23], [$quiet->xp, $quiet->supplies], 'Half, with halves rounded up.');
+        self::assertSame([9, 23], [$quiet->xp, $quiet->supplies], 'XP at 60 percent, supplies at half, with halves rounded up.');
         self::assertSame([15, 45], [$rules->reward($rifleman, Risk::Patrol)->xp, $rules->reward($rifleman, Risk::Patrol)->supplies]);
         self::assertSame([30, 90], [$hunt->xp, $hunt->supplies]);
         self::assertSame(0, $quiet->health);
+    }
+
+    public function testAHuntersWinPaysMoreSuppliesButNoMoreXp(): void
+    {
+        $rules = self::rules();
+        $rifleman = new EnemyStats(30, 13, 3, 15, 45);
+
+        // 10 percent more on the risk's pay: 45 + 4.5, rounded up to 50. Hunt: 90 + 9 = 99.
+        self::assertSame([15, 50], [$rules->reward($rifleman, Risk::Patrol, 10)->xp, $rules->reward($rifleman, Risk::Patrol, 10)->supplies]);
+        self::assertSame([30, 99], [$rules->reward($rifleman, Risk::Hunt, 10)->xp, $rules->reward($rifleman, Risk::Hunt, 10)->supplies]);
+    }
+
+    public function testQuietsXpPaySplitsFromItsSupplyPay(): void
+    {
+        $rules = self::rules();
+
+        self::assertSame(50, $rules->payPercent(Risk::Quiet));
+        self::assertSame(60, $rules->xpPercent(Risk::Quiet), 'A Quiet day earns about half a Patrol day\'s XP.');
+        self::assertSame(100, $rules->xpPercent(Risk::Patrol));
+        self::assertSame(200, $rules->xpPercent(Risk::Hunt));
+        self::assertSame(18, $rules->xp(Risk::Quiet, 30));
+        self::assertSame(15, $rules->pay(Risk::Quiet, 30));
     }
 
     public function testEveryBadNumberIsNamed(): void
     {
         try {
             new PatrolRules(
-                ['quiet' => ['event' => 120, 'pay' => 50, 'roles' => ['scout' => 0, 'rifleman' => 0, 'specialist' => 0, 'heavy' => 0]]],
+                ['quiet' => ['event' => 120, 'pay' => 50, 'xp' => 1001, 'roles' => ['scout' => 0, 'rifleman' => 0, 'specialist' => 0, 'heavy' => 0]]],
                 ['russia' => 50],
                 25,
                 ['small' => 5, 'medium' => 12],
@@ -199,10 +225,11 @@ final class PatrolRulesTest extends TestCase
         foreach ([
             "The patrol numbers in the balance file don't work:",
             'patrol.risks.quiet.event_percent is 120. It must be 0 to 100.',
+            'patrol.risks.quiet.xp_percent is 1001. It must be 0 to 1000.',
             'patrol.risks.patrol is missing.',
             'patrol.risks.hunt is missing.',
             'patrol.risks.quiet.roles: at least one weight must be above 0.',
-            'patrol.factions must give a weight to each of: el-corredor, russia.',
+            'patrol.factions must give a weight to each of: china, el-corredor, iran-cells, la-llave, north-korea, russia.',
             'events.health_percent.medium is 250. It must be 0 to 100.',
         ] as $expected) {
             self::assertStringContainsString($expected, $message);

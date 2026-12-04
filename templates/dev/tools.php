@@ -27,6 +27,11 @@ $patrolNow = match (true) {
     default => sprintf('Last one: %s', $patrol->status->value),
 };
 
+$loadout = $state->stats->loadout;
+$gearNow = $loadout === null || $loadout->tier === 0
+    ? 'None'
+    : sprintf('Tier %d: %+d Attack, %+d Defense', $loadout->tier, $loadout->attack, $loadout->defense);
+
 $healingNow = match (true) {
     $state->outUntilReset, $fightOpen => 'Paused',
     $state->health >= $state->maxHealth => 'Full',
@@ -78,8 +83,17 @@ $numberTools = [
         'tool' => 'level',
         'title' => 'Set your level',
         'label' => 'Level',
-        'help' => sprintf('1 to %d. Now %d. Stored now, used from Phase 3.', $maxLevel, $state->level),
+        'help' => sprintf('1 to %d. Now %d. XP goes to the level\'s mark and the level\'s growth comes with it: full health, Attack and Defense. Health moves by as much as full health does. No banner.', $maxLevel, $state->level),
         'button' => 'Set level',
+    ],
+    [
+        'tool' => 'xp',
+        'title' => 'Set your XP',
+        'label' => 'XP',
+        'help' => $state->isTopLevel()
+            ? sprintf('0 or more. Now %d, at the top level. The level follows the XP, with its growth. No banner. To see the banner, set XP just under a mark and win a fight.', $state->xp)
+            : sprintf('0 or more. Now %d. Level %d starts at %d XP. The level follows the XP, with its growth. No banner. To see the banner, set XP just under a mark and win a fight.', $state->xp, $state->level + 1, $state->stats->nextMark ?? 0),
+        'button' => 'Set XP',
     ],
 ];
 ?>
@@ -101,6 +115,9 @@ $numberTools = [
           <div class="stat"><dt class="label">Supplies stashed</dt><dd class="readout text-loot"><?= e(Hud::pad($state->stashed)) ?></dd></div>
           <div class="stat"><dt class="label">Level</dt><dd class="readout"><?= e(Hud::pad($state->level, 2)) ?></dd></div>
           <div class="stat"><dt class="label">XP</dt><dd class="readout"><?= e($state->xp) ?></dd></div>
+          <div class="stat"><dt class="label">Attack</dt><dd class="readout"><?= e($state->stats->attack) ?></dd></div>
+          <div class="stat"><dt class="label">Defense</dt><dd class="readout"><?= e($state->stats->defense) ?></dd></div>
+          <div class="stat stat--wide"><dt class="label">Gear</dt><dd class="readout"><?= e($gearNow) ?></dd></div>
           <div class="stat"><dt class="label">Out until <?= e($resetTime) ?></dt><dd class="readout"><?= e($state->outUntilReset ? 'Yes' : 'No') ?></dd></div>
           <div class="stat"><dt class="label">Natural healing</dt><dd class="readout"><?= e($healingNow) ?></dd></div>
           <div class="stat stat--wide"><dt class="label">Patrol</dt><dd class="readout"><?= e($patrolNow) ?></dd></div>

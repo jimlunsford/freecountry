@@ -63,8 +63,12 @@ final class AccountFlowTest extends AccountTestCase
         $this->assertRedirect('/enlist', $browser->post('/enlist', ['step' => 'age', 'month' => '4', 'year' => '2001']));
 
         $backgrounds = $browser->get('/enlist');
-        foreach (['Mechanic', 'Nurse', 'Hunter', 'Cop', 'Veteran', 'Farmer', 'Firefighter', 'Finds more supplies on patrol.', 'You can\'t change it later.'] as $expected) {
+        foreach (['Mechanic', 'Nurse', 'Hunter', 'Cop', 'Veteran', 'Farmer', 'Firefighter', 'You can\'t change it later.'] as $expected) {
             self::assertStringContainsString($expected, $backgrounds->body);
+        }
+        foreach (['mechanic', 'nurse', 'hunter', 'cop', 'veteran', 'farmer', 'firefighter'] as $background) {
+            self::assertStringContainsString('<span class="choice__line">Placeholder ' . $background . ' card.</span>', $backgrounds->body, 'Each background shows its card from the content.');
+            self::assertStringContainsString('<span class="choice__bonus">Placeholder ' . $background . ' bonus.</span>', $backgrounds->body, 'And its bonus in plain words.');
         }
 
         self::assertSame(0, $this->rows('players'), 'Nothing is stored until the last step.');

@@ -106,8 +106,8 @@ final class App
     private ?Stash $stash = null;
 
     /**
-     * Tests pass their own session, clock, HTTP client, mailer and dice. The real ones are built
-     * from the config when first needed.
+     * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
+     * ones are built from the config and config/balance.php when first needed.
      */
     public function __construct(
         private readonly string $root,
@@ -118,12 +118,14 @@ final class App
         ?HttpClient $http = null,
         ?Mailer $mailer = null,
         ?Dice $dice = null,
+        ?Balance $balance = null,
     ) {
         $this->session = $session ?? new NativeSession($config->secureCookies());
         $this->clock = $clock;
         $this->http = $http;
         $this->mailer = $mailer;
         $this->dice = $dice;
+        $this->balance = $balance;
         $this->errors = new ErrorHandler(
             $logger,
             function (string $reference): void {

@@ -9,27 +9,37 @@ use FreeCountry\Game\Role;
 use FreeCountry\Support\SettingsException;
 
 /**
- * The fight numbers from config/balance.php, and the two formulas built on them.
+ * The fight numbers from config/balance.php, and the two formulas built on them. The player's
+ * Attack and Defense come with the fighter: PlayerRules works them out.
  *
  * Chance to hit, in percent:
  *   hit_percent + hit_per_point x (Attack - Defense) + any aim bonus,
  *   kept between min_hit_percent and max_hit_percent.
  *
  * Damage of a hit:
- *   Attack x a random swing of up to damage_spread_percent either way x any aim bonus
+ *   Attack x a random swing of up to damage_spread_percent either way x any bonus
  *   x armor / (armor + Defense), rounded to the nearest whole number, and at least 1.
+ *   The player's bonus is an aimed shot's plus the veteran's. A hit on a firefighter has their
+ *   bonus taken off.
+ *
+ * Enemies grow with the player's level by one table, enemy_growth: against a player of each level
+ * from 2 up, every enemy has that level's percent of its level 1 health and Attack, rounded to the
+ * nearest whole number, halves up. Defense, XP and supplies stay the same.
  *
  * Every number is checked when the rules load, so a typo in the balance file stops the game
  * loudly instead of breaking a fight.
  */
 final class CombatRules
 {
+    /** The most an enemy grows: ten times its level 1 numbers. */
+    private const MAX_GROWTH_PERCENT = 1000;
+
     /**
-     * @param array<string, EnemyStats> $enemies Each role's numbers, keyed by role.
+     * @param array<string, EnemyStats> $enemies Each role's numbers against a level 1 player, keyed by role.
+     * @param array<int, EnemyGrowth> $growth Enemy growth against a player of each level from 2
+     *     up, keyed by level, in order and with no gaps. Above the last level, the last one holds.
      */
     public function __construct(
-        public readonly int $playerAttack,
-        public readonly int $playerDefense,
         public readonly int $hitPercent,
         public readonly int $hitPerPoint,
         public readonly int $minHitPercent,
@@ -39,15 +49,14 @@ final class CombatRules
         public readonly int $aimHitBonus,
         public readonly int $aimDamagePercent,
         public readonly int $coverDefense,
-        public readonly int $bandageHeal,
+        public readonly int $bandageHealPercent,
         public readonly int $bandageCost,
         public readonly int $fallBackPercent,
         public readonly int $lowHealthPercent,
         private readonly array $enemies,
+        private readonly array $growth = [],
     ) {
         $problems = [];
-        self::check($problems, 'player.attack', $playerAttack, 1, 1000);
-        self::check($problems, 'player.defense', $playerDefense, 0, 1000);
         self::check($problems, 'combat.hit_percent', $hitPercent, 0, 100);
         self::check($problems, 'combat.hit_per_point', $hitPerPoint, 0, 100);
         self::check($problems, 'combat.min_hit_percent', $minHitPercent, 1, 100);
@@ -57,7 +66,7 @@ final class CombatRules
         self::check($problems, 'combat.aim_hit_bonus', $aimHitBonus, 0, 100);
         self::check($problems, 'combat.aim_damage_percent', $aimDamagePercent, 0, 1000);
         self::check($problems, 'combat.cover_defense', $coverDefense, 0, 1000);
-        self::check($problems, 'combat.bandage_heal', $bandageHeal, 1, 1000);
+        self::check($problems, 'combat.bandage_heal_percent', $bandageHealPercent, 1, 100);
         self::check($problems, 'combat.bandage_cost', $bandageCost, 0, 100000);
         self::check($problems, 'combat.fall_back_percent', $fallBackPercent, 0, 100);
         self::check($problems, 'combat.low_health_percent', $lowHealthPercent, 0, 99);
@@ -74,6 +83,17 @@ final class CombatRules
             self::check($problems, $at . 'defense', $stats->defense, 0, 1000);
             self::check($problems, $at . 'xp', $stats->xp, 0, 100000);
             self::check($problems, $at . 'supplies', $stats->supplies, 0, 100000);
+        }
+
+        if ($growth !== [] && array_keys($growth) !== range(2, count($growth) + 1)) {
+            $problems[] = 'enemy_growth must give each level from 2 up, in order, with no gaps.';
+        }
+        $before = new EnemyGrowth();
+        foreach ($growth as $level => $percent) {
+            // Enemies never get weaker as the player climbs.
+            self::check($problems, 'enemy_growth.' . $level . '.health', $percent->healthPercent, $before->healthPercent, self::MAX_GROWTH_PERCENT);
+            self::check($problems, 'enemy_growth.' . $level . '.attack', $percent->attackPercent, $before->attackPercent, self::MAX_GROWTH_PERCENT);
+            $before = $percent;
         }
 
         if ($problems !== []) {
@@ -95,9 +115,24 @@ final class CombatRules
             );
         }
 
+        // The table runs from level 2 to the top level, so every level a player can reach has its row.
+        $maxLevel = $balance->int('player.max_level');
+        $levels = $maxLevel > 1 ? range(2, $maxLevel) : [];
+        if (array_keys($balance->array('enemy_growth')) !== $levels) {
+            throw new SettingsException(sprintf(
+                "The fight numbers in the balance file don't work:\nenemy_growth must give each level from 2 to player.max_level (%d), in order.",
+                $maxLevel,
+            ));
+        }
+        $growth = [];
+        foreach ($levels as $level) {
+            $growth[$level] = new EnemyGrowth(
+                $balance->int('enemy_growth.' . $level . '.health'),
+                $balance->int('enemy_growth.' . $level . '.attack'),
+            );
+        }
+
         return new self(
-            $balance->int('player.attack'),
-            $balance->int('player.defense'),
             $balance->int('combat.hit_percent'),
             $balance->int('combat.hit_per_point'),
             $balance->int('combat.min_hit_percent'),
@@ -107,25 +142,54 @@ final class CombatRules
             $balance->int('combat.aim_hit_bonus'),
             $balance->int('combat.aim_damage_percent'),
             $balance->int('combat.cover_defense'),
-            $balance->int('combat.bandage_heal'),
+            $balance->int('combat.bandage_heal_percent'),
             $balance->int('combat.bandage_cost'),
             $balance->int('combat.fall_back_percent'),
             $balance->int('combat.low_health_percent'),
             $enemies,
+            $growth,
         );
     }
 
-    public function enemy(Role $role): EnemyStats
+    /**
+     * A role's numbers against a player of this level: its level 1 health and Attack times the
+     * level's growth, rounded to the nearest whole number, halves up. Defense, XP and supplies stay.
+     */
+    public function enemy(Role $role, int $level = 1): EnemyStats
     {
-        return $this->enemies[$role->value] ?? throw new \LogicException(sprintf('No numbers for role %s.', $role->value));
+        $stats = $this->enemies[$role->value] ?? throw new \LogicException(sprintf('No numbers for role %s.', $role->value));
+        $growth = $this->growth($level);
+
+        return new EnemyStats(
+            self::percentOf($stats->health, $growth->healthPercent),
+            self::percentOf($stats->attack, $growth->attackPercent),
+            $stats->defense,
+            $stats->xp,
+            $stats->supplies,
+        );
     }
 
     /**
-     * The player's side of a fight, with the base Attack and Defense.
+     * Enemy growth against a player of this level: none at level 1, and above the last level in
+     * the table, the last one's.
      */
-    public function fighter(int $health, int $maxHealth, int $supplies): Fighter
+    public function growth(int $level): EnemyGrowth
     {
-        return new Fighter($health, $maxHealth, $supplies, $this->playerAttack, $this->playerDefense);
+        $last = array_key_last($this->growth);
+        if ($level < 2 || $last === null) {
+            return new EnemyGrowth();
+        }
+
+        return $this->growth[min($level, $last)] ?? new EnemyGrowth();
+    }
+
+    /**
+     * The health a Bandage brings back for a player whose full health is $maxHealth: its share of
+     * full health, rounded to the nearest whole number, halves up, and at least 1.
+     */
+    public function bandageHeal(int $maxHealth): int
+    {
+        return max(1, intdiv(2 * $maxHealth * $this->bandageHealPercent + 100, 200));
     }
 
     /**
@@ -169,6 +233,14 @@ final class CombatRules
     public function lowHealth(int $maxHealth): int
     {
         return intdiv($maxHealth * $this->lowHealthPercent + 99, 100);
+    }
+
+    /**
+     * A percent of an amount, rounded to the nearest whole number, halves up.
+     */
+    private static function percentOf(int $amount, int $percent): int
+    {
+        return intdiv(2 * $amount * $percent + 100, 200);
     }
 
     /**

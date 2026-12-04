@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Unit\Game\Simulation;
 
+use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\RandomDice;
+use FreeCountry\Game\Simulation\CareerSimulator;
+use FreeCountry\Game\Simulation\DayResults;
 use FreeCountry\Game\Simulation\DaySimulator;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
@@ -18,9 +22,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Phase 2 targets, held with fixed seeds and the numbers in config/balance.php. A change to
- * the balance file that moves the game off a target fails here. docs/decisions.md has the targets
- * and the margins.
+ * The Phase 2 and Phase 3 targets, held with fixed seeds and the numbers in config/balance.php. A
+ * change to the balance file that moves the game off a target fails here. docs/decisions.md has
+ * the targets and the margins.
  */
 final class SimulatorTest extends TestCase
 {
@@ -29,6 +33,13 @@ final class SimulatorTest extends TestCase
     private const FIGHTS = 1000;
 
     private const DAYS = 5000;
+
+    /** Days at each level from 2 to 10, and for each background at each of its levels. */
+    private const LEVEL_DAYS = 1500;
+
+    private const BACKGROUND_DAYS = 1000;
+
+    private const CAREERS = 60;
 
     /**
      * @return array<string, array{int}>
@@ -50,7 +61,19 @@ final class SimulatorTest extends TestCase
         }
     }
 
-    public function testQuietPaysHalfAndHuntDouble(): void
+    public function testFightsAverageThreeToFiveRoundsAtEveryLevel(): void
+    {
+        $simulator = self::fights(1);
+        foreach (range(2, 10) as $level) {
+            $enemies = $simulator->enemies(300, $level);
+            foreach (Risk::cases() as $risk) {
+                $check = Targets::rounds($simulator->risk($risk, $enemies), $level);
+                self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+            }
+        }
+    }
+
+    public function testQuietPaysHalfTheSuppliesAndHuntDouble(): void
     {
         $simulator = self::fights(1);
         $check = Targets::pay($simulator->patrolRules(), $simulator->enemies(1));
@@ -60,14 +83,119 @@ final class SimulatorTest extends TestCase
     }
 
     #[DataProvider('seeds')]
-    public function testAFullHealCostsAboutTwoPatrolWins(int $seed): void
+    public function testAFullHealCostsAboutTwoPatrolWinsAtEveryLevel(int $seed): void
     {
         $simulator = self::fights($seed);
-        $patrol = $simulator->risk(Risk::Patrol, $simulator->enemies(self::FIGHTS));
-        $fullHeal = HealingRules::fromBalance(self::balance())->aidStationPrice(self::balance()->int('player.max_health'));
+        $healing = HealingRules::fromBalance(self::balance());
+        foreach ([1, 5, 10] as $level) {
+            $patrol = $simulator->risk(Risk::Patrol, $simulator->enemies(self::FIGHTS, $level));
+            $maxHealth = $simulator->players()->maxHealth($level, null);
 
-        $check = Targets::fullHeal($fullHeal, $patrol);
-        self::assertTrue($check->holds, $check->result);
+            $check = Targets::fullHeal($healing->aidStationPrice($maxHealth, $maxHealth), $patrol, $level);
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+    }
+
+    /**
+     * Level 1 is Phase 2's game, held by the tests above. Above it, the level window, and no level
+     * harder than level 1 beyond the sampling margin.
+     */
+    public function testTheDaysLostTargetsHoldAtEveryLevelWearingTheTierForIt(): void
+    {
+        foreach (PlayStyle::cases() as $style) {
+            $byLevel = [];
+            foreach (range(1, 10) as $level) {
+                $days = self::days(1)->run($style, self::LEVEL_DAYS, Sittings::One, $level);
+                $byLevel[$level] = $days;
+                self::assertSame($level, $days->level);
+                self::assertSame(self::days(1)->players()->gear()->tier($level), $days->tier);
+                if ($level === 1) {
+                    continue;
+                }
+
+                $check = Targets::daysLost($days);
+                self::assertNotNull($check);
+                self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+            }
+
+            $check = Targets::noHarderThanLevelOne($style, $byLevel);
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+    }
+
+    public function testThePlayerPullsALittleAheadAsLevelsClimb(): void
+    {
+        foreach (PlayStyle::cases() as $style) {
+            $first = self::days(4)->run($style, self::LEVEL_DAYS)->lossRate();
+            $top = self::days(4)->run($style, self::LEVEL_DAYS, Sittings::One, 10)->lossRate();
+
+            self::assertLessThan($first, $top, $style->label() . ': level 10 is a little easier than level 1.');
+            self::assertGreaterThan($first * 0.6, $top, $style->label() . ': but only a little.');
+        }
+    }
+
+    public function testTheCareerPaceHolds(): void
+    {
+        $careers = [];
+        foreach (PlayStyle::cases() as $style) {
+            $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))->run($style, self::CAREERS);
+        }
+
+        foreach (Targets::career($careers) as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+        foreach ($careers as $career) {
+            self::assertTrue($career->allReached(10), $career->style->label() . ' reaches level 10 in every career.');
+            for ($level = 3; $level <= 10; $level++) {
+                self::assertGreaterThan($career->day($level - 1), $career->day($level), 'Levels come in order.');
+            }
+        }
+    }
+
+    public function testNoBackgroundIsTheObviousPick(): void
+    {
+        foreach (PlayStyle::cases() as $style) {
+            $results = [];
+            foreach (Background::cases() as $background) {
+                $results[] = DayResults::combine([
+                    self::days(1)->run($style, self::BACKGROUND_DAYS, Sittings::One, 1, $background),
+                    self::days(1)->run($style, self::BACKGROUND_DAYS, Sittings::One, 10, $background),
+                ]);
+            }
+
+            foreach (Targets::backgrounds($style, $results) as $check) {
+                self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+            }
+        }
+    }
+
+    public function testEachBackgroundsBonusShowsWhereTheGameCountsIt(): void
+    {
+        $run = static fn (?Background $background): DayResults => self::days(2)->run(PlayStyle::Patrol, 600, Sittings::One, 5, $background);
+        $none = $run(null);
+
+        self::assertEquals($none->lossRate(), $run(Background::Mechanic)->lossRate(), 'The mechanic trades with Dutch, which no day plays.');
+        $nurse = $run(Background::Nurse);
+        self::assertSame($none->daysLost, $nurse->daysLost, 'Heals cost the nurse less, and change nothing else.');
+        self::assertLessThan($none->healCost, $nurse->healCost);
+        $hunter = $run(Background::Hunter);
+        self::assertGreaterThan($none->suppliesEarned, $hunter->suppliesEarned);
+        self::assertSame($none->xp, $hunter->xp);
+        $cop = $run(Background::Cop);
+        $share = self::balance()->int('backgrounds.cop.first_move_percent') / 100;
+        self::assertEqualsWithDelta($share, $cop->firstMoves / $cop->fights, 0.02, 'The cop moves first in their share of fights.');
+        self::assertSame(0, $none->firstMoves);
+        // The veteran's, farmer's and firefighter's edges are a couple of points of days lost, less
+        // than the noise of a short run. CombatTest and PlayerRulesTest hold each one exactly.
+    }
+
+    public function testWithNoGearAPlayerLosesFarMoreDays(): void
+    {
+        $geared = self::days(1)->run(PlayStyle::Patrol, 300, Sittings::One, 5);
+        $bare = self::days(1)->run(PlayStyle::Patrol, 300, Sittings::One, 5, null, Loadout::none());
+
+        self::assertSame(0, $bare->tier);
+        self::assertGreaterThan(2 * $geared->lossRate(), $bare->lossRate());
     }
 
     #[DataProvider('seeds')]
@@ -202,12 +330,17 @@ final class SimulatorTest extends TestCase
 
     private static function fights(int $seed): FightSimulator
     {
-        return FightSimulator::fromBalance(self::balance(), Catalog::load(self::ROOT . '/config'), RandomDice::seeded($seed));
+        return FightSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded($seed));
     }
 
     private static function days(int $seed): DaySimulator
     {
-        return DaySimulator::fromBalance(self::balance(), Catalog::load(self::ROOT . '/config'), RandomDice::seeded($seed));
+        return DaySimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded($seed));
+    }
+
+    private static function catalog(): Catalog
+    {
+        return Catalog::load(self::ROOT . '/config');
     }
 
     private static function balance(): Balance

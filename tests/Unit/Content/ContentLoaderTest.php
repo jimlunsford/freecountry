@@ -147,7 +147,7 @@ final class ContentLoaderTest extends TestCase
     {
         $dir = $this->content(['content.json' => '{"format": 1}']);
 
-        self::assertStringContainsString('"format" must be 2', implode(' ', (new ContentLoader($dir))->validate()));
+        self::assertStringContainsString('"format" must be 3', implode(' ', (new ContentLoader($dir))->validate()));
     }
 
     public function testReportsEveryKindOfMistake(): void
@@ -186,6 +186,77 @@ final class ContentLoaderTest extends TestCase
         }
     }
 
+    public function testLoadsGearWithEachItemsCard(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+
+        $dutch = $content->gear('dutch-weapons');
+        self::assertSame('farm-shotgun', $dutch['items'][0]['id']);
+        self::assertSame('Sample gear (farm-shotgun)', $dutch['items'][0]['name']);
+        self::assertSame('Placeholder card line.', $dutch['items'][0]['card']);
+
+        $drops = $content->gear('drops-russia');
+        self::assertCount(10, $drops['items']);
+        foreach ($drops['items'] as $item) {
+            self::assertSame('Placeholder drop card line.', $item['card'], 'An item with no card of its own shows the file\'s.');
+        }
+    }
+
+    public function testAnItemCardOverridesTheFilesCard(): void
+    {
+        $dir = $this->content(['gear/mixed.json' => (string) json_encode([
+            'id' => 'mixed',
+            'card' => 'For every item.',
+            'items' => [['id' => 'plain', 'name' => 'Plain'], ['id' => 'special', 'name' => 'Special', 'card' => 'Its own.']],
+        ])]);
+        $content = new ContentLoader($dir);
+
+        self::assertSame([], $content->validate());
+        self::assertSame(['For every item.', 'Its own.'], array_column($content->gear('mixed')['items'], 'card'));
+    }
+
+    public function testReportsEveryKindOfGearMistake(): void
+    {
+        $dir = $this->content([
+            'gear/no-cards.json' => '{"id": "no-cards", "items": [{"id": "rifle", "name": "Rifle"}]}',
+            'gear/no-items.json' => '{"id": "no-items", "card": "C", "items": []}',
+            'gear/bad-items.json' => (string) json_encode([
+                'id' => 'bad-items',
+                'card' => 'C',
+                'items' => [
+                    ['id' => 'Rifle', 'name' => 'R'],
+                    ['id' => 'vest', 'name' => ' '],
+                    ['id' => 'vest', 'name' => 'V', 'tier' => 2],
+                    'helmet',
+                ],
+            ]),
+            'gear/blank-card.json' => '{"id": "blank-card", "card": "", "items": [{"id": "coat", "name": "Coat"}]}',
+        ]);
+
+        $problems = (new ContentLoader($dir))->validate();
+
+        foreach ([
+            'gear/no-cards.json item 1: no "card". Give the item one, or give the file a "card" for every item.',
+            'gear/no-items.json: "items" must be a list of items.',
+            'gear/bad-items.json item 1: "id" must be lowercase words joined by hyphens.',
+            'gear/bad-items.json item 2: "name" must be text and not empty.',
+            'gear/bad-items.json item 3: the id "vest" is used twice.',
+            'gear/bad-items.json item 3: unknown field "tier".',
+            'gear/bad-items.json item 4: must be an object.',
+            'gear/blank-card.json: "card" must be text and not empty.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+    }
+
+    public function testAFolderWithoutGearIsRefused(): void
+    {
+        $dir = $this->content([]);
+        rmdir($dir . '/gear');
+
+        self::assertSame(['Missing folder gear/.'], (new ContentLoader($dir))->validate());
+    }
+
     public function testFourChoicesIsTheLimit(): void
     {
         $dir = $this->content(['events/four.json' => self::event('four', 4)]);
@@ -202,14 +273,14 @@ final class ContentLoaderTest extends TestCase
     }
 
     /**
-     * A content folder with a valid manifest, the four type folders and the given files.
+     * A content folder with a valid manifest, the five type folders and the given files.
      *
      * @param array<string, string> $files
      */
     private function content(array $files): string
     {
         $dir = $this->makeTempDirectory();
-        $files += ['content.json' => '{"format": 2}'];
+        $files += ['content.json' => '{"format": 3}'];
         foreach (ContentLoader::TYPES as $type) {
             mkdir($dir . '/' . $type);
         }

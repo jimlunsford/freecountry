@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * The status strip at the top of the game screens: health, patrols left, supplies carried and
- * stashed, and the time to the next daily reset. Health is health as it stands now, natural
- * healing included.
+ * The status strip at the top of the game screens: health, the level with its XP bar, patrols
+ * left, supplies carried and stashed, and the time to the next daily reset. Health is health as
+ * it stands now, natural healing included.
  *
  * The countdown is right when the page loads, with no JavaScript. app.js keeps it ticking and
  * reloads the page once the new day has started.
@@ -21,6 +21,7 @@ use FreeCountry\View\Hud;
 ?>
 <section class="status" aria-label="Your day">
   <?= $view->render('partials/meter', ['label' => 'Health', 'value' => $state->health, 'max' => $state->maxHealth, 'kind' => 'player']) ?>
+  <?= $view->render('partials/level', ['state' => $state]) ?>
   <?= $view->render('partials/meter', ['label' => 'Patrols left', 'value' => $state->patrolsLeft, 'max' => $state->patrolsPerDay, 'kind' => 'neutral']) ?>
   <dl class="stats stats--two">
     <div class="stat">

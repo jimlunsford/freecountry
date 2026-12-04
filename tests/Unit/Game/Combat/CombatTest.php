@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Tests\Unit\Game\Combat;
 
 use FreeCountry\Game\Combat\Combat;
+use FreeCountry\Game\Combat\EnemyGrowth;
 use FreeCountry\Game\Combat\Fight;
 use FreeCountry\Game\Combat\Fighter;
 use FreeCountry\Game\Combat\FightStatus;
@@ -59,6 +60,120 @@ final class CombatTest extends TestCase
         self::assertSame(1, $result->fight->round);
         self::assertSame([[LogLine::AttackHit, 1, 100, 10], [LogLine::EnemyAttack, 1, 94, 6]], self::lines($result->fight, 1));
         self::assertSame([[1, 100], [80, 120], [1, 100], [80, 120]], $dice->asked, 'To hit, swing, then the same for the enemy.');
+    }
+
+    public function testAVeteransHitsDoALittleMoreDamage(): void
+    {
+        // 10 percent more: 10 at a swing of 100 becomes 11, and 12 at 120 becomes 13.2, so 13.
+        $veteran = new Fighter(100, 100, 0, 10, 5, 1, 10);
+
+        self::assertSame(9, $this->play(new ScriptedDice(90, 100, 77), Move::Attack, $veteran)->fight->enemyHealth);
+        self::assertSame(7, $this->play(new ScriptedDice(90, 120, 77), Move::Attack, $veteran)->fight->enemyHealth);
+        self::assertSame(10, $this->play(new ScriptedDice(90, 100, 77), Move::Attack)->fight->enemyHealth, 'Anyone else hits for 10.');
+    }
+
+    public function testAFirefighterTakesALittleLessDamage(): void
+    {
+        // 25 percent less: the enemy's 6 at a swing of 100 (6.4) becomes 4.8, so 5.
+        $firefighter = new Fighter(100, 100, 0, 10, 5, 1, 0, 25);
+
+        self::assertSame(95, $this->play(new ScriptedDice(91, 76, 100), Move::Attack, $firefighter)->player->health);
+        self::assertSame(94, $this->play(new ScriptedDice(91, 76, 100), Move::Attack)->player->health, 'Anyone else takes 6.');
+    }
+
+    public function testTheEnemyGrowsToThePlayersLevelAndKeepsItsNumbersForTheFight(): void
+    {
+        $combat = new Combat(CombatRulesTest::small([2 => new EnemyGrowth(125, 125), 3 => new EnemyGrowth(150, 150)]), new ScriptedDice(1234));
+        $player = new Fighter(100, 100, 0, 10, 5, 3);
+        $fight = $combat->start(self::grunt(), $player, self::AT);
+
+        self::assertSame(30, $fight->enemyHealth, '20, grown to 150 percent at level 3.');
+        self::assertSame([30, 12, 0], [$fight->enemy->health, $fight->enemy->attack, $fight->enemy->defense], 'Defense stays put.');
+
+        $stored = Fight::fromJson($fight->toJson());
+        self::assertSame([30, 12, 0], [$stored->enemy->health, $stored->enemy->attack, $stored->enemy->defense], 'A level-up mid-fight changes nothing.');
+    }
+
+    public function testACopRollsToMoveFirstWhenTheFightStarts(): void
+    {
+        // The cop's share is 25 here: 25 or less moves first.
+        $dice = new ScriptedDice(1234, 25);
+        $first = $this->combat($dice)->start(self::grunt(), self::cop(), self::AT);
+
+        self::assertTrue($first->firstMove);
+        self::assertSame([[LogLine::Contact, 0, 100], [LogLine::CopFirst, 0, 100]], self::lines($first), "The cop's line follows the contact line.");
+        self::assertSame([[0, Combat::SEED_MAX], [1, 100]], $dice->asked, 'The seed, then the roll to move first.');
+        self::assertCount(1, $first->log, "Only the first move is stored, not the cop's line.");
+        self::assertStringNotContainsString('cop_first', $first->toJson(), "So a release that doesn't know the line can still read the fight.");
+
+        $not = $this->combat(new ScriptedDice(1234, 26))->start(self::grunt(), self::cop(), self::AT);
+        self::assertFalse($not->firstMove);
+        self::assertSame([[LogLine::Contact, 0, 100]], self::lines($not));
+    }
+
+    public function testOnlyACopRollsToMoveFirst(): void
+    {
+        $dice = new ScriptedDice(1234);
+        $fight = $this->combat($dice)->start(self::grunt(), self::player(), self::AT);
+
+        self::assertFalse($fight->firstMove);
+        self::assertSame(0, $dice->left(), 'No roll to move first.');
+    }
+
+    public function testWhenTheCopMovesFirstTheEnemyDoesNotActInRoundOne(): void
+    {
+        // Round 1: the cop hits for 10 and the enemy waits. Round 2: the enemy answers as always.
+        $dice = new ScriptedDice(90, 100, 91, 76, 100);
+        $combat = $this->combat($dice);
+        $first = $combat->play(self::copFight(), Move::Attack, self::cop(), self::AT);
+
+        self::assertSame(10, $first->fight->enemyHealth);
+        self::assertSame(100, $first->player->health);
+        self::assertSame([[LogLine::AttackHit, 1, 100, 10]], self::lines($first->fight, 1), 'No answer from the enemy.');
+
+        $second = $combat->play($first->fight, Move::Attack, $first->player, self::AT);
+        self::assertSame(94, $second->player->health);
+        self::assertSame([[LogLine::AttackMiss, 2, 100], [LogLine::EnemyAttack, 2, 94, 6]], self::lines($second->fight, 2));
+        self::assertSame(0, $dice->left());
+    }
+
+    public function testWhenTheCopMovesFirstEveryMoveGetsRoundOneFree(): void
+    {
+        $aim = $this->combat(new ScriptedDice())->play(self::copFight(), Move::Aim, self::cop(), self::AT);
+        self::assertSame([[LogLine::Aim, 1, 100]], self::lines($aim->fight, 1));
+        self::assertTrue($aim->fight->aimed);
+
+        $cover = $this->combat(new ScriptedDice())->play(self::copFight(), Move::TakeCover, self::cop(), self::AT);
+        self::assertSame([[LogLine::TakeCover, 1, 100]], self::lines($cover->fight, 1));
+
+        $bandage = $this->combat(new ScriptedDice())->play(self::copFight(self::cop(50, 30)), Move::Bandage, self::cop(50, 30), self::AT);
+        self::assertSame(65, $bandage->player->health, 'Healed, and not hit.');
+        self::assertSame([[LogLine::Bandage, 1, 65]], self::lines($bandage->fight, 1));
+    }
+
+    public function testWhenTheCopMovesFirstAFallBackGetsAwayWithoutARoll(): void
+    {
+        // Only the enemy's hit stops a fall back, and it doesn't act in round one.
+        $result = $this->combat(new ScriptedDice())->play(self::copFight(), Move::FallBack, self::cop(), self::AT);
+
+        self::assertSame(FightStatus::FellBack, $result->fight->status);
+        self::assertSame([[LogLine::FallBack, 1, 100]], self::lines($result->fight, 1));
+    }
+
+    public function testWhenTheCopMovesFirstFightItOutStartsWithAFreeRound(): void
+    {
+        // Round 1: hit for 10, no answer. Round 2: hit for 10, and it is down.
+        $result = $this->combat(new ScriptedDice(1, 100, 1, 100))->play(self::copFight(), Move::FightItOut, self::cop(), self::AT);
+
+        self::assertSame(FightStatus::Won, $result->fight->status);
+        self::assertSame(100, $result->player->health);
+        self::assertSame([
+            [LogLine::FightItOut, 1, 100],
+            [LogLine::AttackHit, 1, 100, 10],
+            [LogLine::AttackHit, 2, 100, 10],
+            [LogLine::Down, 2, 100],
+            [LogLine::Win, 2, 100],
+        ], self::lines($result->fight, 1));
     }
 
     public function testAttackCanMissAndSoCanTheEnemy(): void
@@ -265,10 +380,43 @@ final class CombatTest extends TestCase
         self::assertTrue($copy->aimed);
     }
 
+    public function testTheFirstMoveIsKeptWithTheFight(): void
+    {
+        $fight = self::copFight();
+        $copy = Fight::fromJson($fight->toJson());
+
+        self::assertTrue($copy->firstMove, 'A reload never rolls again.');
+        self::assertSame($fight->toArray(), $copy->toArray());
+
+        $dice = new ScriptedDice(91);
+        $played = $this->combat($dice)->play($copy, Move::Attack, self::cop(), self::AT);
+        self::assertTrue($played->fight->firstMove, 'It stays with the fight after round one.');
+        self::assertSame([[LogLine::AttackMiss, 1, 100]], self::lines($played->fight, 1), 'The enemy still waits in round one.');
+        self::assertSame(0, $dice->left());
+    }
+
+    public function testAFightStoredBeforeTheFirstMoveExistedHasNone(): void
+    {
+        $data = self::fight()->toArray();
+        unset($data['first_move']);
+        $json = json_encode($data, JSON_THROW_ON_ERROR);
+
+        self::assertFalse(Fight::fromJson($json)->firstMove);
+    }
+
     public function testAFightWithBrokenStoredDataIsRefused(): void
     {
         $this->expectException(\UnexpectedValueException::class);
         Fight::fromJson('{"enemy": "grunt", "round": "two"}');
+    }
+
+    public function testAFightWithABrokenFirstMoveIsRefused(): void
+    {
+        $data = self::fight()->toArray();
+        $data['first_move'] = 'yes';
+
+        $this->expectException(\UnexpectedValueException::class);
+        Fight::fromJson(json_encode($data, JSON_THROW_ON_ERROR));
     }
 
     private function combat(ScriptedDice $dice): Combat
@@ -293,7 +441,23 @@ final class CombatTest extends TestCase
 
     private static function player(int $health = 100, int $supplies = 0): Fighter
     {
-        return CombatRulesTest::small()->fighter($health, 100, $supplies);
+        return CombatRulesTest::smallPlayer($health, $supplies);
+    }
+
+    /**
+     * The player for small() as a cop who moves first in 25 percent of fights.
+     */
+    private static function cop(int $health = 100, int $supplies = 0): Fighter
+    {
+        return new Fighter($health, 100, $supplies, 10, 5, 1, 0, 0, 25);
+    }
+
+    /**
+     * A fresh fight the cop moves first in.
+     */
+    private static function copFight(?Fighter $cop = null): Fight
+    {
+        return (new Combat(CombatRulesTest::small(), new ScriptedDice(1234, 1)))->start(self::grunt(), $cop ?? self::cop(), self::AT);
     }
 
     private static function grunt(): Enemy
@@ -302,14 +466,14 @@ final class CombatTest extends TestCase
     }
 
     /**
-     * The log as [line, round, hp] or [line, round, hp, dmg], from round $from on.
+     * The log the player reads as [line, round, hp] or [line, round, hp, dmg], from round $from on.
      *
      * @return list<array<int, LogLine|int>>
      */
     private static function lines(Fight $fight, int $from = 0): array
     {
         $lines = [];
-        foreach ($fight->log as $entry) {
+        foreach ($fight->shownLog() as $entry) {
             if ($entry->round >= $from) {
                 $lines[] = self::line($entry);
             }
