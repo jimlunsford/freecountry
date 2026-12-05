@@ -13,14 +13,20 @@ use FreeCountry\Support\SettingsException;
  * Attack and Defense come with the fighter: PlayerRules works them out.
  *
  * Chance to hit, in percent:
- *   hit_percent + hit_per_point x (Attack - Defense) + any aim bonus,
+ *   hit_percent + hit_per_point x (Attack - Defense) + any setup's bonus,
  *   kept between min_hit_percent and max_hit_percent.
  *
  * Damage of a hit:
  *   Attack x a random swing of up to damage_spread_percent either way x any bonus
  *   x armor / (armor + Defense), rounded to the nearest whole number, and at least 1.
- *   The player's bonus is an aimed shot's plus the veteran's. A hit on a firefighter has their
- *   bonus taken off.
+ *   The player's bonus is an aimed or steady shot's plus the veteran's. A hit on a firefighter
+ *   has their bonus taken off.
+ *
+ * The setups (decision 46): Aim gives the next Attack aim_hit_bonus to hit and aim_damage_percent
+ * more damage, and a scope adds to the damage. Take cover adds cover_defense to the player's
+ * Defense against the enemy's answer that round, and gives the next Attack steady_hit_bonus to hit
+ * and steady_damage_percent more damage. Each of cover's bonuses is smaller than Aim's: Aim is the
+ * risky setup, cover the safe one.
  *
  * Enemies grow with the player's level by one table, enemy_growth: against a player of each level
  * from 2 up, every enemy has that level's percent of its level 1 health and Attack, rounded to the
@@ -49,6 +55,8 @@ final class CombatRules
         public readonly int $aimHitBonus,
         public readonly int $aimDamagePercent,
         public readonly int $coverDefense,
+        public readonly int $steadyHitBonus,
+        public readonly int $steadyDamagePercent,
         public readonly int $bandageHealPercent,
         public readonly int $bandageCost,
         public readonly int $fallBackPercent,
@@ -66,6 +74,11 @@ final class CombatRules
         self::check($problems, 'combat.aim_hit_bonus', $aimHitBonus, 0, 100);
         self::check($problems, 'combat.aim_damage_percent', $aimDamagePercent, 0, 1000);
         self::check($problems, 'combat.cover_defense', $coverDefense, 0, 1000);
+        self::check($problems, 'combat.steady_hit_bonus', $steadyHitBonus, 0, 100);
+        self::check($problems, 'combat.steady_damage_percent', $steadyDamagePercent, 0, 1000);
+        // Cover is the safe setup and Aim the risky one, so cover's bonuses are the smaller.
+        self::smaller($problems, 'combat.steady_hit_bonus', $steadyHitBonus, 'combat.aim_hit_bonus', $aimHitBonus);
+        self::smaller($problems, 'combat.steady_damage_percent', $steadyDamagePercent, 'combat.aim_damage_percent', $aimDamagePercent);
         self::check($problems, 'combat.bandage_heal_percent', $bandageHealPercent, 1, 100);
         self::check($problems, 'combat.bandage_cost', $bandageCost, 0, 100000);
         self::check($problems, 'combat.fall_back_percent', $fallBackPercent, 0, 100);
@@ -142,6 +155,8 @@ final class CombatRules
             $balance->int('combat.aim_hit_bonus'),
             $balance->int('combat.aim_damage_percent'),
             $balance->int('combat.cover_defense'),
+            $balance->int('combat.steady_hit_bonus'),
+            $balance->int('combat.steady_damage_percent'),
             $balance->int('combat.bandage_heal_percent'),
             $balance->int('combat.bandage_cost'),
             $balance->int('combat.fall_back_percent'),
@@ -193,6 +208,31 @@ final class CombatRules
         $percent = min(100, $this->bandageHealPercent + max(0, $bonusPercent));
 
         return max(1, intdiv(2 * $maxHealth * $percent + 100, 200));
+    }
+
+    /**
+     * What a setup adds to the next Attack's chance to hit.
+     */
+    public function hitBonus(Setup $setup): int
+    {
+        return match ($setup) {
+            Setup::None => 0,
+            Setup::Aimed => $this->aimHitBonus,
+            Setup::Steady => $this->steadyHitBonus,
+        };
+    }
+
+    /**
+     * What a setup adds to the next Attack's damage, in percent. A scope adds $scopePercent to an
+     * aimed shot's, and nothing to a steady one's.
+     */
+    public function damageBonus(Setup $setup, int $scopePercent = 0): int
+    {
+        return match ($setup) {
+            Setup::None => 0,
+            Setup::Aimed => $this->aimDamagePercent + $scopePercent,
+            Setup::Steady => $this->steadyDamagePercent,
+        };
     }
 
     /**
@@ -253,6 +293,16 @@ final class CombatRules
     {
         if ($value < $min || $value > $max) {
             $problems[] = sprintf('%s is %d. It must be %d to %d.', $key, $value, $min, $max);
+        }
+    }
+
+    /**
+     * @param list<string> $problems
+     */
+    private static function smaller(array &$problems, string $key, int $value, string $thanKey, int $than): void
+    {
+        if ($value >= $than) {
+            $problems[] = sprintf('%s is %d. It must be smaller than %s, %d.', $key, $value, $thanKey, $than);
         }
     }
 }

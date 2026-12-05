@@ -27,7 +27,8 @@ use FreeCountry\View\PatrolText;
  *
  * Every fight here is with the motor rifleman (health 30), on a Patrol unless a test says not.
  * The player hits 93 percent of the time, for 10 at a swing of 100 and 13 at 125. It hits back
- * 89 percent of the time, for 10 at a swing of 100.
+ * 89 percent of the time, for 10 at a swing of 100. Against cover it hits 40 percent of the time,
+ * for 4, and the steady shot after cover hits 95 percent of the time, for 11.
  */
 final class PatrolFlowTest extends AccountTestCase
 {
@@ -139,6 +140,31 @@ final class PatrolFlowTest extends AccountTestCase
         self::assertStringContainsString('<input type="hidden" name="round" value="1">', $again);
         self::assertSame(90, $this->state()->health);
         self::assertSame(0, $this->dice->left(), 'Nothing was rolled for the refused form.');
+    }
+
+    public function testTakingCoverShowsALighterHitAndASteadyShot(): void
+    {
+        $browser = $this->loggedIn();
+        $this->startFight($browser);
+        self::assertStringContainsString('Blocks most of a hit, steadies next attack', $browser->get('/patrol')->body);
+
+        // Under cover the rifleman needs 40 or less, and hits for 4 at a swing of 100, not 10.
+        $this->dice->then(1, 100);
+        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'take-cover']));
+        $covered = $browser->get('/patrol')->body;
+        self::assertSame(96, $this->state()->health);
+        foreach (['Placeholder cover line.', 'Placeholder hit in cover line (4).', '-4 HP', 'Steady shot'] as $expected) {
+            self::assertStringContainsString($expected, $covered);
+        }
+
+        // The steady shot: 94 hits, where a plain one needs 93 or less, for 11 at a swing of 100,
+        // not 10. It logs as a hit. Then the rifleman misses.
+        $this->dice->then(94, 100, 90);
+        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '1', 'move' => 'attack']));
+        $shot = $browser->get('/patrol')->body;
+        self::assertStringContainsString('Placeholder hit line (11).', $shot);
+        self::assertStringNotContainsString('Steady shot', $shot, 'The bonus is spent.');
+        self::assertSame(0, $this->dice->left());
     }
 
     public function testAWinShowsWhatItPaid(): void

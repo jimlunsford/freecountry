@@ -14,6 +14,7 @@ use FreeCountry\Game\Combat\Fighter;
 use FreeCountry\Game\Combat\FightStatus;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
+use FreeCountry\Game\Combat\Setup;
 use FreeCountry\Game\Dice;
 use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Gear\Armory;
@@ -55,14 +56,14 @@ use FreeCountry\Game\Shop\ShopRules;
  *   full, or as far as their supplies reach, paying from what they carry first, then the stash.
  * - Back in town, they keep a bandage reserve on hand: they stash what they carry above it, and
  *   take out what they need to make it up, as far as the stash goes. At the end of the day too.
- * - In a fight they Attack, and Bandage instead when health is under the low-health line and
- *   they carry a bandage's cost. Never twice in a row: a bandage heals less than most hits, so
- *   bandaging every round only spends supplies and puts off the end.
- * - Wearing a scope, they Aim when it ends the fight after fewer enemy attacks, on average, than
- *   shooting now (AimPlan), and then take the aimed shot, even under the low-health line: a
- *   Bandage would lose the aim. Without a scope they never aim.
- * - They never take cover: it trades their shot for a weaker enemy hit, and the fight then lasts a
- *   round longer, so it never pays.
+ * - In a fight they Bandage when health is under the low-health line and they carry a bandage's
+ *   cost. Never twice in a row: a bandage heals less than most hits, so bandaging every round only
+ *   spends supplies and puts off the end. And never once set up: a Bandage would lose the setup.
+ * - Otherwise they Attack, Aim or Take cover by the fight plan (FightPlan, decision 46): the move
+ *   that leaves them the most health on average, with a loss counted as worse than any health.
+ *   Aim pays when the aimed shot saves a round and the enemy's full answer can't end the fight.
+ *   Cover pays when they are hurt: it blocks most of the answer and steadies the next shot. Once
+ *   set up, they take the shot, even under the low-health line. Without a scope they never aim.
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
  *
@@ -90,11 +91,15 @@ final class DaySimulator
     private const TOTALS = [
         'lost' => 0, 'patrols' => 0, 'fights' => 0, 'wins' => 0, 'events' => 0, 'xp' => 0, 'earned' => 0, 'heals' => 0,
         'healCost' => 0, 'bandages' => 0, 'bandageCost' => 0, 'suppliesLost' => 0, 'carriedAtEnd' => 0, 'stashGrowth' => 0,
-        'rounds' => 0, 'firstMoves' => 0,
+        'rounds' => 0, 'firstMoves' => 0, 'aims' => 0, 'covers' => 0, 'coverFights' => 0, 'coverHealth' => 0,
+        'coversHurt' => 0, 'planned' => 0, 'plannedHurt' => 0,
     ];
 
-    /** @var array<string, AimPlan> Aim plans by fight numbers, worked out once each. */
-    private array $aimPlans = [];
+    /** @var array<string, FightPlan> Fight plans by fight numbers, worked out once each. */
+    private array $plans = [];
+
+    /** False when the careful player never takes cover: to see what cover saves. */
+    private bool $covers = true;
 
     public function __construct(
         private readonly Combat $combat,
@@ -134,6 +139,19 @@ final class DaySimulator
     public function players(): PlayerRules
     {
         return $this->players;
+    }
+
+    /**
+     * The same simulator, with a careful player who never takes cover: their fight plan picks only
+     * Attack and Aim. What cover saves is the difference.
+     */
+    public function withoutCover(): self
+    {
+        $copy = clone $this;
+        $copy->covers = false;
+        $copy->plans = [];
+
+        return $copy;
     }
 
     public function armory(): Armory
@@ -211,6 +229,13 @@ final class DaySimulator
             $totals['rounds'],
             $totals['firstMoves'],
             array_sum($player->drops),
+            $totals['aims'],
+            $totals['covers'],
+            $totals['coverFights'],
+            $totals['coverHealth'],
+            $totals['coversHurt'],
+            $totals['planned'],
+            $totals['plannedHurt'],
         );
     }
 
@@ -531,8 +556,9 @@ final class DaySimulator
         $low = $rules->lowHealth($player->maxHealth);
         $result = new MoveResult($this->combat->start($enemy, $player, 0), $player);
         $totals['firstMoves'] += $result->fight->firstMove ? 1 : 0;
-        $plan = $this->aimPlan($player, $result->fight->enemy);
+        $plan = $this->plan($player, $result->fight->enemy);
         $bandaged = false;
+        $covered = false;
 
         while ($result->fight->isOpen()) {
             if ($result->fight->round >= self::ROUND_LIMIT) {
@@ -540,41 +566,54 @@ final class DaySimulator
             }
 
             $now = $result->player;
-            // Once aimed, they take the shot: a Bandage would lose the aim.
-            $bandage = !$result->fight->aimed && !$bandaged && $now->health < $low && $now->supplies >= $rules->bandageCost;
-            $move = match (true) {
-                $bandage => Move::Bandage,
-                $plan !== null && !$result->fight->aimed && $plan->aimsAt($result->fight->enemyHealth) => Move::Aim,
-                default => Move::Attack,
-            };
+            $setup = $result->fight->setup;
+            // Once set up, they take the shot: a Bandage would lose the setup.
+            $bandage = $setup === Setup::None && !$bandaged && $now->health < $low && $now->supplies >= $rules->bandageCost;
+            $move = $bandage ? Move::Bandage : $plan->move($now->health, $result->fight->enemyHealth, $setup);
+            $hurt = 2 * $now->health < $now->maxHealth;
+            if (!$bandage) {
+                $totals['planned']++;
+                $totals['plannedHurt'] += $hurt ? 1 : 0;
+            }
+            if ($move === Move::TakeCover) {
+                $totals['covers']++;
+                $totals['coverHealth'] += intdiv(100 * $now->health, $now->maxHealth);
+                $totals['coversHurt'] += $hurt ? 1 : 0;
+                $covered = true;
+            }
+            $totals['aims'] += $move === Move::Aim ? 1 : 0;
             $result = $this->combat->play($result->fight, $move, $now, 0);
             $bandaged = $bandage;
             $totals['bandages'] += $bandage ? 1 : 0;
             $totals['bandageCost'] += $bandage ? $now->supplies - $result->player->supplies : 0;
         }
         $totals['rounds'] += $result->fight->round;
+        $totals['coverFights'] += $covered ? 1 : 0;
 
         return $result;
     }
 
     /**
-     * The aim plan for a player wearing a scope against an enemy, or null without a scope. Worked
-     * out once for each set of fight numbers.
+     * The fight plan for a player against an enemy: they aim only with a scope, and take cover
+     * unless told never to. Worked out once for each set of fight numbers.
      */
-    private function aimPlan(Fighter $player, EnemyStats $enemy): ?AimPlan
+    private function plan(Fighter $player, EnemyStats $enemy): FightPlan
     {
-        if ($player->aimDamageBonus <= 0) {
-            return null;
-        }
-        $key = implode(':', [$player->attack, $player->damagePercent, $player->aimDamageBonus, $enemy->defense, $enemy->health]);
-
-        return $this->aimPlans[$key] ??= AimPlan::for(
-            $this->combat->rules(),
+        $aims = $player->aimDamageBonus > 0;
+        $key = implode(':', [
             $player->attack,
+            $player->defense,
+            $player->maxHealth,
             $player->damagePercent,
+            $player->damageTakenPercent,
             $player->aimDamageBonus,
+            $enemy->attack,
             $enemy->defense,
             $enemy->health,
-        );
+            $aims ? 1 : 0,
+            $this->covers ? 1 : 0,
+        ]);
+
+        return $this->plans[$key] ??= FightPlan::for($this->combat->rules(), $player, $enemy, $aims, $this->covers);
     }
 }

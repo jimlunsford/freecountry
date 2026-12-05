@@ -168,7 +168,7 @@ final class PatrolRulesTest extends TestCase
         $encounter = self::rules()->encounter(Risk::Quiet, $catalog, new ScriptedDice(100, 1, 12, 0));
 
         self::assertSame('grunt', $encounter->enemy?->id);
-        self::assertEqualsWithDelta(0.55, self::rules()->enemyChances(Risk::Quiet, $catalog)['grunt'], 1e-9);
+        self::assertEqualsWithDelta(0.54, self::rules()->enemyChances(Risk::Quiet, $catalog)['grunt'], 1e-9);
     }
 
     public function testAChoiceWithOneResultNeedsNoRoll(): void

@@ -163,7 +163,8 @@ All of them are on the style guide page.
 - **Moves** (templates/partials/moves.php). One form with a big button for each move. Attack leads
   across the top, Aim, Take cover, Bandage and Fall back share two columns, and Fight it out sits apart
   under a rule. A move that can't be played now is disabled and says why, like "Health is full".
-  Bandage shows its cost.
+  Bandage shows its cost. Each button says what its move does in a short note. After Aim, Attack's
+  says "Aimed shot", and after Take cover, "Steady shot" (decision 46).
 - **Combat log** (templates/partials/log.php). Monospace lines with a 24-hour timestamp. Values carry a
   sign and a unit: -10 HP, +15 HP, -20 supplies.
 - **Notices.** A colored edge plus a word up front: Done, Alert, Loot, Note.
@@ -279,3 +280,5 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
 - Phase 3, prompt 3: Dutch's shop for a mechanic at level 5 (shop-phone.png): his line, the captured
   piece, the shelf with its arrows and the mechanic's prices, Later, and a pack item to sell, on a phone,
   with content-sample/.
+- Phase 3 close-out: a fight just after Take cover (fight-cover-phone.png): a heavy's hit through cover
+  for 5, Attack's "Steady shot" and Take cover's new note, on a phone, with content-sample/.

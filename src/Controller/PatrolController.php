@@ -8,6 +8,7 @@ use FreeCountry\Account\Auth;
 use FreeCountry\Account\Player;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Game\Combat\Move;
+use FreeCountry\Game\Combat\Setup;
 use FreeCountry\Game\Gear\GearItem;
 use FreeCountry\Game\Gear\OwnedItem;
 use FreeCountry\Game\Patrol\DropStatus;
@@ -287,9 +288,13 @@ final class PatrolController
                 'move' => $move,
                 'allowed' => $this->patrols->combat()->allows($fight, $move, $fighter),
                 'note' => match ($move) {
-                    Move::Attack => $fight->aimed ? 'Aimed shot' : '',
+                    Move::Attack => match ($fight->setup) {
+                        Setup::Aimed => 'Aimed shot',
+                        Setup::Steady => 'Steady shot',
+                        Setup::None => '',
+                    },
                     Move::Aim => 'Next attack hits harder',
-                    Move::TakeCover => 'Less damage this round',
+                    Move::TakeCover => 'Blocks most of a hit, steadies next attack',
                     Move::Bandage => match (true) {
                         $state->health >= $state->maxHealth => 'Health is full',
                         $state->supplies < $rules->bandageCost => sprintf('Costs %d supplies. You carry %d.', $rules->bandageCost, $state->supplies),

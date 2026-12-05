@@ -9,12 +9,12 @@ level up and work toward freeing the town. The game day resets once, at 0400 Eas
 It follows the tradition of Legend of the Green Dragon: short daily turns, a story told in text, and a
 town you come back to every day.
 
-**Status: in development.** Phase 1 (Foundation) and Phase 2 (Core loop) are done. The game isn't open
-to players yet. The dev site has the landing page, invite-only sign-up, login, password reset and the
-core loop: the town, patrols and fights, the aid station, natural healing and the stash. Phase 3 is
-adding levels, gear and Dutch's shop: levels, gear and drops are in. The story comes after. The game
-will live at [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
-[dev.freecountrygame.com](https://dev.freecountrygame.com).
+**Status: in development.** Phase 1 (Foundation), Phase 2 (Core loop) and Phase 3 (Gear and growth)
+are done. The game isn't open to players yet. The dev site has the landing page, invite-only sign-up,
+login and password reset, the core loop (the town, patrols and fights, the aid station, natural healing
+and the stash), and gear and growth: levels to 10, weapons, armor and kit, drops, and Dutch's shop. The
+story, Phase 4, is next. The game will live at [freecountrygame.com](https://freecountrygame.com). The
+work in progress runs at [dev.freecountrygame.com](https://dev.freecountrygame.com).
 
 ## How it's built
 

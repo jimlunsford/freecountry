@@ -537,7 +537,8 @@ The numbers are in config/balance.php, under `player`, `combat` and `enemies`.
 - **Attack** shoots once.
 - **Aim** shoots nothing. The next Attack gets +30 to hit and does 50 percent more. Any other move loses
   the bonus.
-- **Take cover** adds 10 Defense against the enemy's answer that round.
+- **Take cover** adds 10 Defense against the enemy's answer that round. Decision 46, in the Phase 3
+  close-out, replaced this: cover adds 45 Defense and steadies the next Attack.
 - **Bandage** heals 15, up to full, for 20 carried supplies. The button shows the cost. With fewer than
   20 carried it heals nothing, the empty-bandage line shows, and the enemy still answers. It can't be
   played at full health.
@@ -804,7 +805,7 @@ The day simulator now plays the careful player of the Dec 4 decisions, day after
 - Over 80,000 days a player (seeds 11 to 14, 20,000 days each), one sitting: Quiet 7.9%, Patrol 19.2%,
   hunter 47.9%. Two sittings: Quiet 7.3%, Patrol 17.9%, hunter 45.2%.
 - "Starter" in config/balance.php now marks only the numbers no target checks: Aim, Take cover, Fall
-  back and the starting supplies.
+  back and the starting supplies. The Phase 3 close-out took Take cover off the list.
 
 Results, from `bin/simulate` (seed 1, 5,000 fights an enemy, 10,000 days a player). Each enemy's fight
 results are as in prompt 2: no fight number changed.
@@ -897,6 +898,40 @@ Earned is from wins and events, before anything is spent. Lost is what events an
 - **Every simulator target holds.** The latest results are under Phase 2, prompt 3.
 - **Quiet met its 1 day in 10 target without softening its fights,** because the stash lets a careful
   player afford to heal.
+
+## Phase 3: summary
+
+- **Phase 3 (Gear and growth) is done, Dec 5, 2026.** It took four pull requests: levels and growth
+  (#9), gear, drops and the other 16 enemies (#10), Dutch's shop and the balance pass (#11), and the
+  close-out, with Take cover (#12). The sections below have each one's decisions. The close-out's
+  results are the latest.
+- **What was built:** XP and levels to 10, with the level-up banner. A level adds health, Attack and
+  Defense, and enemies grow with the player's level. Background bonuses, with each background's card at
+  sign-up. Gear in five tiers: weapons and armor, kit in two or three grades, a 10-item pack and the gear
+  screen. Drops, and all six factions on patrol. Dutch's shop: his own gear, a captured piece a day, and
+  a buyer for the pack. And a Take cover worth taking.
+- **The targets:** a careful player in Dutch's gear and the best kit for their level (decision 44), who
+  takes cover when it pays (decision 46), loses about 1 day in 10 on Quiet, 1 in 5 on Patrol and 1 in 2
+  hunting, at every level, with no level harder than level 1. Fights run 3 to 5 rounds, and a full heal
+  costs about 2 Patrol wins. A Patrol player reaches level 10 around day 25, a hunter in about half the
+  time, and a Quiet player in about 2 months. Each tier's gear is affordable around the day its level
+  comes, on every risk. Drops: about one a tier on Patrol, three hunting, almost none on Quiet. No
+  background is the obvious pick.
+- **Where they landed,** from bin/simulate (seed 1) after the close-out. Every target holds:
+  - Days lost at level 1: Quiet 7.8%, Patrol 17.7% and hunting 43.2%. Over 40,000 days a player: 8.5%,
+    17.7% and 43.8%. At every level: 6.5% to 7.8%, 15.1% to 17.7% and 39.0% to 43.2%, and no level
+    harder than level 1.
+  - Fights: 3.32 to 3.53 rounds on Quiet, 3.65 to 3.89 on Patrol and 4.10 to 4.39 hunting. A full heal:
+    2.09 Patrol wins, and 2.08 at level 10.
+  - Pace: a Patrol player reaches level 2 on day 1.1, level 4 on day 5.8 and level 10 on day 24.8. A
+    hunter takes 50.2% of the Patrol time. A Quiet day earns 48.7% of a Patrol day's XP, and level 10
+    comes on day 50.4.
+  - Gear: each tier's weapon and armor is worn within 0.7 days of its level, and the best kit within 1.5,
+    on every risk. Dutch's gear takes 75%, 86% and 67% of what a Quiet, Patrol and hunting career keeps
+    and sells. The captured piece costs 4.1 to 13.8 days of Patrol savings.
+  - Drops: 1.09 a tier on Patrol, one every 4.8 days, 3.02 a tier hunting and 0.25 on Quiet.
+  - Backgrounds: days lost from fewest to most within 0.8, 3.0 and 3.8 points on Quiet, Patrol and Hunt
+    (limits 3, 4 and 7), XP a day within 2.4% and supplies kept within 22.7% (limits 8% and 25%).
 
 ## Phase 3, prompt 1: levels and growth
 
@@ -1557,6 +1592,7 @@ grade's level and number are in gear.kit.
   kit, then once for each change: a drop weapon, a drop armor, both, and each kit grade the level can
   wear. With a scope the player aims when aiming, then shooting, ends the fight after fewer enemy
   attacks, on average, than shooting now (src/Game/Simulation/AimPlan.php). They never take cover.
+  Decision 46 replaced the aim plan with a fight plan that also takes cover when it pays.
 - **The career simulator counts drops per tier.** Every win adds its drop chance, so the counts are
   averages without rolling. A tier's count runs while the player's level is in it. Tier 5 counts only
   until level 10, where a career ends.
@@ -1908,7 +1944,7 @@ How they were tuned, with careers that buy all their gear from Dutch (decision 4
   added to Take cover, which the careful player never uses, so it did nothing for them. A point of
   Defense is the smallest whole step, the same a drop armor adds. Now it's the best kit at levels 3
   and 4 on every risk, and at level 7 on Quiet and Patrol. Take cover keeps
-  combat.cover_defense, 10.
+  combat.cover_defense, 10. Decision 46 raised it to 45.
 - **The kit, measured at every level.** Days lost, Quiet, Patrol and Hunt, 3,000 days each, wearing
   Dutch's tier and the newest grade of each kind the level can wear. The careful player's pick is in
   bold. It's the best for a careful Patrol player, or within a point of it, at every level. A hunter
@@ -2165,3 +2201,236 @@ Every target. All hold.
   placeholders.
 - **The simulators** (SimulatorTest, CarefulGearTest): every target, the price pace on every risk, the
   careful player's gear, drops in place of purchases, and a drop and every kit cutting days lost.
+
+## Phase 3: close-out
+
+Take cover now pays: it blocks most of the enemy's hit and steadies the next Attack (decision 46). The
+careful player takes cover when it pays, every Phase 3 target holds, and Phase 3 is done. No content
+change: the log uses the cover and attack lines the content already has.
+
+### Decision 46 (Dec 5, 2026): Take cover
+
+Prompt 3's balance pass found that Take cover never paid. The player gave up a shot, the enemy still hit,
+and the fight ran a round longer. Decision 46 makes cover set up the next shot:
+
+- **Take cover blocks most of the enemy's hit that round.** Its Defense is a named number,
+  combat.cover_defense, raised from 10 to 45.
+- **It also steadies the player's next Attack:** combat.steady_hit_bonus adds 15 to the chance to hit,
+  and combat.steady_damage_percent does 10 percent more damage. Each is smaller than Aim's, 30 and 50.
+  CombatRules refuses a balance file where either isn't.
+- **The steady bonus is lost if the next move isn't Attack.** Fight it out's first Attack counts as an
+  Attack, as it does for an aimed shot.
+- **Aim and cover don't stack.** A new setup replaces the old one: Take cover after Aim leaves a steady
+  shot, and Aim after cover an aimed one.
+- **The fight screen shows a steady shot the way it shows an aimed one.** Attack's note says "Steady
+  shot", as it says "Aimed shot" after Aim. The Take cover button says "Blocks most of a hit, steadies
+  next attack". It said "Less damage this round".
+- **The log uses the lines it has.** The enemy's answer to cover logs cover_hit, or enemy_miss when it
+  misses. A steady shot logs attack_hit or attack_miss, like any Attack. No new line.
+- **Aim is the risky setup and cover the safe one.** Aim takes the enemy's answer in full for a big
+  bonus. Cover blocks most of the answer for a small one, and pays most when the player is hurt.
+
+### The fight engine
+
+- **src/Game/Combat/Setup.php names what the last move set up:** nothing, an aimed shot or a steady one.
+  A fight holds one setup where it held the aimed flag, so two setups can't stack.
+- **A fight is stored with two flags, aimed and steady.** The release before reads aimed and skips
+  steady, so a rollback keeps working: a steady shot it plays is a plain one. A fight stored before
+  this release has no steady flag and isn't steady. A stored fight that is both aimed and steady is
+  refused.
+- **A scope adds only to an aimed shot.** The steady shot's bonus is its own.
+
+### Cover's numbers
+
+- **45 Defense.** In the careful player's gear at each level, a hit that lands under cover does 36 to 47
+  percent of its damage. Most enemies' chance to hit falls from 79 to 95 percent to 40, the floor. A
+  heavy at level 9 still hits 65 percent of the time, and at level 10, 73. All told, cover blocks 64 to
+  85 percent of what the answer would do. At 40, a hit that lands would do just over half its damage at
+  the top levels for a player with 3 more Defense. CombatRulesTest holds 45 at every level, against
+  every role, in the careful player's gear and with 3 more Defense: a hit that lands does under half its
+  damage, never lands more often, and cover blocks more than three fifths of the answer.
+- **The steady shot: 15 more to hit and 10 percent more damage.** Most of a careful player's shots hit
+  90 to 95 percent of the time already, and 95 is the cap, so the damage does the work. With no extra
+  damage, the careful player almost never took cover. At 20 percent, cover took over: at level 1 on
+  Patrol they took cover in 82 percent of fights, nearly stopped aiming, and lost 13.6 percent of days,
+  under Patrol's floor. At 10, cover stays the smaller, safe setup, and Aim the big one.
+
+### The careful player's fight plan
+
+- **src/Game/Simulation/FightPlan.php replaces the aim plan,** and is worked out the same way: once for a
+  fight's numbers, from the bottom up, every swing weighed the same.
+- **It counts health, not the enemy's attacks.** The aim plan picked the move that left the fewest enemy
+  attacks to come. Cover changes how much an attack hurts, not how many come, so a count of attacks
+  can't see what cover buys. For every health of the player's and the enemy's, and each setup, the
+  fight plan works out the health the player can expect to have left when the fight ends, and picks the
+  move worth the most. Ties go to Attack.
+- **A loss counts as full health below nothing** (FightPlan::LOSS_PERCENT, 100), because it ends the day
+  and takes what they carry. So the careful player gives up a little health on average to stay out of a
+  loss. At 200 they took cover more often, and Quiet's level 1 came down further toward its floor.
+- **So cover comes when they are hurt.** The lower their health, the more one hit can end the fight, and
+  the more blocking most of it is worth.
+- **The rest of the careful player is as before.** They bandage under the low-health line, never twice in
+  a row, and now never once set up, because a Bandage would lose the setup. They aim only with a scope,
+  never fall back, and ignore the cop's first move in the plan, as the aim plan did.
+- **Checked against play.** For one fight's numbers, the plan's expected health left matched 200,000
+  simulated fights to within 0.02.
+
+### How often the careful player takes cover, and what it saves
+
+From `bin/simulate levels --days=12000` (seed 1): 12,000 days a player at each level, in Dutch's tier and
+the best kit. Without cover is the same player who never takes cover. Saved is in points. Fights is the
+share of fights they take cover in. Under half and half or more are how often they take cover when they
+pick a move, Bandages aside. Health is their average health when they take cover, in percent of full.
+
+| Level | Days lost: Q, P, H | Without cover | Saved | Fights | Under half | Half or more | Health |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 8.5%, 17.6%, 43.9% | 9.4%, 20.0%, 48.0% | +0.9, +2.3, +4.1 | 21.3%, 34.7%, 40.7% | 16.5%, 18.9%, 19.0% | 6.1%, 9.1%, 9.7% | 58, 58, 54 |
+| 2 | 7.7%, 15.7%, 41.8% | 8.8%, 17.6%, 45.3% | +1.1, +1.9, +3.6 | 14.6%, 25.5%, 33.9% | 10.5%, 12.9%, 15.3% | 3.4%, 5.7%, 7.2% | 55, 55, 51 |
+| 3 | 7.3%, 15.8%, 39.9% | 7.8%, 16.4%, 43.9% | +0.5, +0.6, +3.9 | 22.1%, 26.8%, 29.2% | 10.0%, 11.3%, 12.5% | 5.9%, 6.2%, 5.7% | 65, 60, 53 |
+| 4 | 6.8%, 14.8%, 40.1% | 7.6%, 16.8%, 44.2% | +0.8, +2.0, +4.1 | 26.8%, 34.5%, 37.9% | 12.1%, 13.5%, 14.8% | 6.9%, 7.9%, 7.9% | 64, 60, 54 |
+| 5 | 7.0%, 16.2%, 39.9% | 7.6%, 16.0%, 41.3% | +0.6, -0.3, +1.4 | 11.9%, 19.3%, 20.5% | 6.4%, 6.8%, 5.0% | 3.4%, 5.3%, 5.6% | 61, 62, 62 |
+| 6 | 7.4%, 16.3%, 39.8% | 7.5%, 16.1%, 41.2% | +0.1, -0.2, +1.3 | 7.8%, 12.9%, 14.8% | 4.7%, 5.2%, 4.1% | 2.2%, 3.5%, 3.9% | 60, 60, 60 |
+| 7 | 6.7%, 15.0%, 41.5% | 7.4%, 16.7%, 44.5% | +0.7, +1.7, +3.0 | 13.0%, 15.1%, 14.6% | 5.4%, 5.8%, 5.9% | 3.7%, 3.8%, 3.1% | 65, 61, 54 |
+| 8 | 6.8%, 15.1%, 39.8% | 7.6%, 16.6%, 42.7% | +0.8, +1.5, +2.8 | 10.8%, 17.3%, 15.8% | 5.5%, 6.5%, 6.2% | 2.8%, 4.2%, 3.3% | 60, 60, 54 |
+| 9 | 7.5%, 15.4%, 39.0% | 7.2%, 16.0%, 39.6% | -0.2, +0.5, +0.6 | 4.2%, 7.1%, 6.8% | 2.0%, 2.3%, 2.0% | 1.4%, 2.2%, 1.9% | 62, 62, 59 |
+| 10 | 7.2%, 16.3%, 39.2% | 7.7%, 16.4%, 40.4% | +0.4, +0.1, +1.2 | 4.3%, 6.4%, 4.8% | 2.0%, 2.1%, 1.5% | 1.3%, 1.9%, 1.3% | 62, 62, 59 |
+
+- **At level 1,** over 40,000 days a player (seeds 1 to 8), cover saves 1.0 point of days lost on Quiet
+  (8.5% against 9.5%), 2.1 on Patrol (17.7% against 19.8%) and 4.4 hunting (43.8% against 48.1%). The
+  careful player takes cover in 21% of Quiet fights, 35% on Patrol and 41% hunting.
+- **They take cover two to three times as often when hurt:** at level 1, in 16 to 19 percent of their
+  moves under half health, against 6 to 10 percent at half or more. On average they are at 54 to 58
+  percent of full health when they do.
+- **Where the kit is an insert** (levels 3, 4, 7 and 8), the careful player can't aim, so cover is their
+  only setup: it saves up to 2 points on Patrol and 3 to 4 hunting.
+- **Where the kit is a scope 2 or 3** (levels 5, 6, 9 and 10), an aimed shot does 125 or 140 percent
+  more, so Aim is the better setup. They take cover in 4 to 21 percent of fights, and it saves next to
+  nothing: under the noise of these runs on Quiet and Patrol, about a point hunting.
+- **The kit pick still holds.** With cover, the insert is still the best kit at levels 3, 4 and 7 on every
+  risk, and at level 8 it's within 0.3 points of a scope 2 on Patrol: 8,000 days a player, at each
+  level, with each kind's newest grade.
+
+### Quiet's mix
+
+- **Quiet moves a point from scouts to heavies:** scout 54, rifleman 25, specialist 15, heavy 6, from 55,
+  25, 15 and 5. With cover, Quiet's level 1 came down to 7.3% of days lost over 40,000 days, 0.3 points
+  over the target's 7% floor, and 2 of 8 seeds of 5,000 days fell under it. Now it's 8.5%, and every
+  seed lands between 8.1% and 8.8%.
+- **Why not enemy growth:** growth starts at level 2, and every level above 1 was inside its window with
+  room. Level 1's enemies are the roles' own numbers. Raising the specialist's level 1 Attack by 1 took
+  Quiet's level 1 to 7.9%, but growth carries it to every level, and it made level 10 on Patrol harder
+  than level 1. Raising the scout's Attack or health moved Quiet by a tenth of a point: Quiet's lost days
+  come from its few heavies, not its scouts. One point of heavies is the smallest step, and it changes
+  only Quiet. Quiet's XP a day stays 96.
+- **Enemy growth is unchanged.** Every level's days lost stays inside its window, with none harder than
+  level 1 and level 10 a little easier.
+
+### Results
+
+From `bin/simulate` (seed 1, 3,000 days a player at each level, 200 careers a player). Every target holds.
+
+Days lost at level 1, one sitting, against prompt 3:
+
+| Player | Prompt 3 | Now | Without cover, now |
+| --- | ---: | ---: | ---: |
+| Quiet player | 8.2% | 7.8% | 9.5% |
+| Patrol player | 19.5% | 17.7% | 19.4% |
+| Hunter | 49.0% | 43.2% | 48.0% |
+
+Careers without drops, 200 a player: XP a day, days lost, and the day each level is reached.
+
+| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 96 | 7.1% | 1.6 | 4.7 | 11.0 | 17.2 | 23.5 | 30.2 | 36.9 | 43.7 | 50.4 |
+| Patrol player | 198 | 16.2% | 1.1 | 2.6 | 5.8 | 8.8 | 11.8 | 15.1 | 18.2 | 21.5 | 24.8 |
+| Hunter | 403 | 42.4% | 1.2 | 1.5 | 3.1 | 4.6 | 6.1 | 7.7 | 9.3 | 10.8 | 12.5 |
+
+Every level: 3,000 days a player at each level, in Dutch's tier and the best kit. No level is harder
+than level 1 on any risk.
+
+| Level | Tier | Kit | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Rounds: Q, P, H |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | 1 | Scope 1 | 7.8%, 17.7%, 43.2% | 96, 194, 402 | 151, 253, 661 | 3.54, 4.07, 4.61 |
+| 2 | 1 | Scope 1 | 7.3%, 15.2%, 41.6% | 96, 197, 402 | 142, 248, 654 | 3.67, 4.17, 4.74 |
+| 3 | 2 | Plate carrier insert 1 | 7.8%, 16.3%, 40.1% | 96, 197, 408 | 143, 246, 656 | 3.71, 4.15, 4.67 |
+| 4 | 2 | Plate carrier insert 1 | 6.5%, 15.6%, 39.8% | 97, 199, 414 | 134, 235, 650 | 3.86, 4.32, 4.88 |
+| 5 | 3 | Scope 2 | 6.8%, 16.1%, 41.1% | 97, 198, 409 | 152, 258, 682 | 3.27, 3.73, 4.15 |
+| 6 | 3 | Scope 2 | 7.5%, 15.5%, 39.5% | 96, 197, 414 | 146, 253, 689 | 3.23, 3.65, 4.09 |
+| 7 | 4 | Plate carrier insert 2 | 6.6%, 15.3%, 41.6% | 97, 197, 406 | 139, 238, 647 | 3.54, 3.94, 4.45 |
+| 8 | 4 | Plate carrier insert 2 | 7.8%, 15.1%, 40.4% | 96, 199, 412 | 130, 234, 654 | 3.64, 4.09, 4.57 |
+| 9 | 5 | Scope 3 | 7.2%, 16.3%, 40.3% | 96, 198, 410 | 158, 267, 695 | 3.06, 3.47, 3.87 |
+| 10 | 5 | Scope 3 | 7.0%, 17.0%, 39.0% | 96, 197, 419 | 148, 256, 701 | 3.13, 3.54, 3.91 |
+
+The rounds target counts plain fights, Fight it out from full health, as it has since Phase 2. The
+careful player's own fights, with their Aim, cover and Bandages, run longer, because each of those
+moves takes a round. They run 3.06 to 3.86 rounds on Quiet, 3.47 to 4.32 on Patrol and 3.87 to 4.88
+hunting, at every level (the Rounds column above): inside 3 to 5 too.
+
+Every target. All hold.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet, every level | 3 to 5 | 3.32 to 3.53 | Yes |
+| Rounds a fight, Patrol, every level | 3 to 5 | 3.65 to 3.89 | Yes |
+| Rounds a fight, Hunt, every level | 3 to 5 | 4.10 to 4.39 | Yes |
+| Supplies against Patrol | Hunt double, Quiet set by the price pace | Quiet 76%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.09 (100 supplies, 48.0 a win) | Yes |
+| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 7.8% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 17.7% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 43.2% | Yes |
+| Days lost, Quiet player, every level | 4.0% to 13.0%, and 7.0% to 13.0% at level 1 | 6.5% (level 4) to 7.8% (level 1) | Yes |
+| No level harder than level 1, Quiet player | At most 9.8% (level 1 plus 2 points) | Highest 7.8% (level 3) | Yes |
+| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | 15.1% (level 8) to 17.7% (level 1) | Yes |
+| No level harder than level 1, Patrol player | At most 19.7% (level 1 plus 2 points) | Highest 17.0% (level 10) | Yes |
+| Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 39.0% (level 10) to 43.2% (level 1) | Yes |
+| No level harder than level 1, Hunter | At most 45.2% (level 1 plus 2 points) | Highest 41.6% (level 2) | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.1 | Yes |
+| Patrol player, level 4 | By day 7 | day 5.8 | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.8 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 50.2% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 48.7% | Yes |
+| Quiet player, level 10 | About 2 months (day 45 to 75) | day 50.4 | Yes |
+| Dutch's weapon and armor, Quiet player | Around the level's day (at most 2 days after) | 0.5 days at most (tier 2 armor) | Yes |
+| Best kit, Quiet player | Within a few days of its level (at most 3) | 1.5 days at most (level 1) | Yes |
+| Spent at Dutch's, Quiet player | At least 50.0% of what they keep and sell | 75.2% | Yes |
+| Dutch's weapon and armor, Patrol player | Around the level's day (at most 2 days after) | 0.7 days at most (tier 2 armor) | Yes |
+| Best kit, Patrol player | Within a few days of its level (at most 3) | 1.4 days at most (level 3) | Yes |
+| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | 86.2% | Yes |
+| Dutch's weapon and armor, Hunter | Around the level's day (at most 2 days after) | 0.0 days at most (tier 5 weapon) | Yes |
+| Best kit, Hunter | Within a few days of its level (at most 3) | 1.1 days at most (level 1) | Yes |
+| Spent at Dutch's, Hunter | At least 50.0% of what they keep and sell | 67.3% | Yes |
+| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | 4.1 to 13.8 days | Yes |
+| Drops a tier, Patrol player | About 1 (0.7 to 1.4) | 1.09 | Yes |
+| Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | 0.209 (one every 4.8 days) | Yes |
+| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 3.02 | Yes |
+| Drops a tier, Quiet player | Almost none (at most 0.5) | 0.25 | Yes |
+| Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 0.8 points | Yes |
+| Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.6% | Yes |
+| Backgrounds, days lost, Patrol player | Fewest to most, at most 4.0 points | 3.0 points | Yes |
+| Backgrounds, XP a day, Patrol player | Most at most 8.0% over least | 1.6% | Yes |
+| Backgrounds, supplies kept a day, Patrol player | Most at most 25.0% over least | 22.7% | Yes |
+| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | 3.8 points | Yes |
+| Backgrounds, XP a day, Hunter | Most at most 8.0% over least | 2.4% | Yes |
+| Backgrounds, supplies kept a day, Hunter | Most at most 25.0% over least | 15.4% | Yes |
+
+### Screens
+
+- **The fight:** Attack's note says "Steady shot" after Take cover, and Take cover's button says "Blocks
+  most of a hit, steadies next attack". docs/screenshots/fight-cover-phone.png shows a fight just after
+  Take cover.
+
+### Tests
+
+- **The fight engine** (CombatTest): cover cuts the enemy's hit, under the cover line; it steadies the
+  next Attack, and Fight it out's first Attack; a scope adds nothing to a steady shot; the steady bonus is
+  lost after Bandage or Fall back; cover replaces an aim and Aim replaces a steady shot; a steady shot is
+  kept with the fight; a fight stored before the steady shot isn't steady; and a stored fight both aimed
+  and steady, or with a broken steady flag, is refused.
+- **The numbers** (CombatRulesTest): each setup's bonus, the steady bonus smaller than Aim's, every bad
+  number named, and cover at every level against every role.
+- **Through whole requests** (PatrolFlowTest): Take cover shows the cover line with a lighter hit, and
+  "Steady shot" on Attack. After the steady shot, Attack is plain again.
+- **The simulators** (SimulatorTest, SimulateCommandTest): every target, the careful player taking cover
+  at every level, cover cutting days lost at level 1 on Patrol and hunting, and taking cover more than
+  half again as often when hurt, and the new cover table.

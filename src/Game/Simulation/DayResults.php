@@ -28,6 +28,14 @@ final class DayResults
      * @param int $rounds Rounds played, over every fight.
      * @param int $firstMoves Fights the player moved first in: the cop's bonus.
      * @param float $drops The drops the player would have found: each win's drop chance, added up.
+     * @param int $aims Times the player aimed.
+     * @param int $covers Times the player took cover.
+     * @param int $coverFights Fights the player took cover in, at least once.
+     * @param int $coverHealth The player's health each time they took cover, in percent of full
+     *     health, rounded down, added up.
+     * @param int $coversHurt Times the player took cover under half health.
+     * @param int $planned Moves the player picked by their fight plan: every move but Bandage.
+     * @param int $plannedHurt Moves the player picked by their fight plan under half health.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -53,6 +61,13 @@ final class DayResults
         public readonly int $rounds = 0,
         public readonly int $firstMoves = 0,
         public readonly float $drops = 0.0,
+        public readonly int $aims = 0,
+        public readonly int $covers = 0,
+        public readonly int $coverFights = 0,
+        public readonly int $coverHealth = 0,
+        public readonly int $coversHurt = 0,
+        public readonly int $planned = 0,
+        public readonly int $plannedHurt = 0,
     ) {
     }
 
@@ -92,6 +107,13 @@ final class DayResults
             $sum(static fn (self $run): int => $run->rounds),
             $sum(static fn (self $run): int => $run->firstMoves),
             array_sum(array_map(static fn (self $run): float => $run->drops, $runs)),
+            $sum(static fn (self $run): int => $run->aims),
+            $sum(static fn (self $run): int => $run->covers),
+            $sum(static fn (self $run): int => $run->coverFights),
+            $sum(static fn (self $run): int => $run->coverHealth),
+            $sum(static fn (self $run): int => $run->coversHurt),
+            $sum(static fn (self $run): int => $run->planned),
+            $sum(static fn (self $run): int => $run->plannedHurt),
         );
     }
 
@@ -125,5 +147,50 @@ final class DayResults
     public function roundsPerFight(): float
     {
         return $this->fights > 0 ? $this->rounds / $this->fights : 0.0;
+    }
+
+    /**
+     * The share of fights the player took cover in, at least once, 0 to 1.
+     */
+    public function coverFightShare(): float
+    {
+        return $this->fights > 0 ? $this->coverFights / $this->fights : 0.0;
+    }
+
+    /**
+     * Average times the player took cover a fight.
+     */
+    public function coversPerFight(): float
+    {
+        return $this->fights > 0 ? $this->covers / $this->fights : 0.0;
+    }
+
+    /**
+     * The player's average health when they took cover, in percent of full health, or null when
+     * they never did.
+     */
+    public function coverHealthPercent(): ?float
+    {
+        return $this->covers > 0 ? $this->coverHealth / $this->covers : null;
+    }
+
+    /**
+     * The share of covers taken under half health, 0 to 1, or null when they never took cover.
+     */
+    public function coverHurtShare(): ?float
+    {
+        return $this->covers > 0 ? $this->coversHurt / $this->covers : null;
+    }
+
+    /**
+     * How often the player takes cover when they pick a move by their fight plan under half
+     * health (true) or at half health or more (false), 0 to 1. Bandages aren't counted.
+     */
+    public function coverRate(bool $hurt): float
+    {
+        $covers = $hurt ? $this->coversHurt : $this->covers - $this->coversHurt;
+        $moves = $hurt ? $this->plannedHurt : $this->planned - $this->plannedHurt;
+
+        return $moves > 0 ? $covers / $moves : 0.0;
     }
 }

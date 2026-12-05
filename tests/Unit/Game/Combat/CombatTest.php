@@ -13,6 +13,7 @@ use FreeCountry\Game\Combat\LogEntry;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
+use FreeCountry\Game\Combat\Setup;
 use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Role;
@@ -24,9 +25,10 @@ use PHPUnit\Framework\TestCase;
  *
  *   The player: Attack 10, Defense 5. The enemy: health 20, Attack 8, Defense 0.
  *   The player hits 90 percent of the time, for the swing / 10: 8 to 12. An aimed shot hits
- *   95 percent of the time, for half again as much.
- *   The enemy hits 76 percent of the time, for 6 at a swing of 100. Against cover it hits 56
- *   percent of the time, for 5.
+ *   95 percent of the time, for half again as much: 15 at a swing of 100. A steady shot, after
+ *   taking cover, hits 94 percent of the time, for a fifth more: 12 at a swing of 100.
+ *   The enemy hits 76 percent of the time, for 6 at a swing of 100. Against cover it hits 40
+ *   percent of the time, the least it can, for 3.
  *   Fall back works 60 percent of the time. A bandage heals 15 for 20 supplies.
  *   The low-health line is 30.
  */
@@ -44,7 +46,7 @@ final class CombatTest extends TestCase
         self::assertSame(0, $fight->round);
         self::assertSame(FightStatus::Open, $fight->status);
         self::assertSame(1234, $fight->seed);
-        self::assertFalse($fight->aimed);
+        self::assertSame(Setup::None, $fight->setup);
         self::assertSame([[LogLine::Contact, 0, 100]], self::lines($fight));
         self::assertSame(self::AT, $fight->log[0]->at);
         self::assertSame([[0, Combat::SEED_MAX]], $dice->asked, 'One roll, for the seed.');
@@ -141,10 +143,11 @@ final class CombatTest extends TestCase
     {
         $aim = $this->combat(new ScriptedDice())->play(self::copFight(), Move::Aim, self::cop(), self::AT);
         self::assertSame([[LogLine::Aim, 1, 100]], self::lines($aim->fight, 1));
-        self::assertTrue($aim->fight->aimed);
+        self::assertTrue($aim->fight->aimed());
 
         $cover = $this->combat(new ScriptedDice())->play(self::copFight(), Move::TakeCover, self::cop(), self::AT);
         self::assertSame([[LogLine::TakeCover, 1, 100]], self::lines($cover->fight, 1));
+        self::assertTrue($cover->fight->steady());
 
         $bandage = $this->combat(new ScriptedDice())->play(self::copFight(self::cop(50, 30)), Move::Bandage, self::cop(50, 30), self::AT);
         self::assertSame(65, $bandage->player->health, 'Healed, and not hit.');
@@ -194,14 +197,14 @@ final class CombatTest extends TestCase
         $combat = $this->combat($dice);
         $aimed = $combat->play(self::fight(), Move::Aim, self::player(), self::AT);
 
-        self::assertTrue($aimed->fight->aimed);
+        self::assertTrue($aimed->fight->aimed());
         self::assertSame(20, $aimed->fight->enemyHealth, 'No hit while aiming.');
         self::assertSame([[LogLine::Aim, 1, 100], [LogLine::EnemyMiss, 1, 100]], self::lines($aimed->fight, 1));
 
         $shot = $combat->play($aimed->fight, Move::Attack, $aimed->player, self::AT);
 
         self::assertSame(5, $shot->fight->enemyHealth, '10 and half again: 15.');
-        self::assertFalse($shot->fight->aimed, 'The bonus is spent.');
+        self::assertSame(Setup::None, $shot->fight->setup, 'The bonus is spent.');
         self::assertSame([[LogLine::AimedShotHit, 2, 100, 15], [LogLine::EnemyMiss, 2, 100]], self::lines($shot->fight, 2));
     }
 
@@ -246,33 +249,141 @@ final class CombatTest extends TestCase
         $shot = $combat->play($aimed->fight, Move::Attack, $aimed->player, self::AT);
 
         self::assertSame(LogLine::AimedShotMiss, $shot->fight->log[3]->line);
-        self::assertFalse($shot->fight->aimed);
+        self::assertSame(Setup::None, $shot->fight->setup);
     }
 
     public function testTheAimBonusIsLostIfTheNextMoveIsNotAttack(): void
     {
-        // Aim, then take cover (the enemy misses both), then a plain Attack: 91 misses.
-        $dice = new ScriptedDice(77, 57, 91, 77);
+        // Aim, then bandage (the enemy misses both), then a plain Attack: 91 misses.
+        $dice = new ScriptedDice(77, 77, 91, 77);
+        $combat = $this->combat($dice);
+        $aimed = $combat->play(self::fight(self::player(50, 30)), Move::Aim, self::player(50, 30), self::AT);
+        $bandaged = $combat->play($aimed->fight, Move::Bandage, $aimed->player, self::AT);
+
+        self::assertSame(Setup::None, $bandaged->fight->setup);
+
+        $attack = $combat->play($bandaged->fight, Move::Attack, $bandaged->player, self::AT);
+        self::assertSame(LogLine::AttackMiss, self::lines($attack->fight, 3)[0][0], 'A plain miss, not an aimed one.');
+    }
+
+    public function testTakeCoverBlocksMostOfTheEnemysHit(): void
+    {
+        // Against cover the enemy needs 40 or less, the least it can, and hits for 3 instead of 6.
+        $missed = $this->play(new ScriptedDice(41), Move::TakeCover);
+        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::EnemyMiss, 1, 100]], self::lines($missed->fight, 1));
+
+        $hit = $this->play(new ScriptedDice(40, 100), Move::TakeCover);
+        self::assertSame(97, $hit->player->health);
+        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::CoverHit, 1, 97, 3]], self::lines($hit->fight, 1));
+        self::assertSame(20, $hit->fight->enemyHealth, 'No hit on the enemy while in cover.');
+
+        // The hardest swing: 3 against cover, 8 in the open.
+        self::assertSame(97, $this->play(new ScriptedDice(40, 120), Move::TakeCover)->player->health);
+        self::assertSame(92, $this->play(new ScriptedDice(91, 76, 120), Move::Attack)->player->health);
+    }
+
+    public function testTakeCoverSteadiesTheNextAttack(): void
+    {
+        // Cover: the enemy misses. Then the steady shot: 94 hits (90 would be the plain limit),
+        // for a fifth more, 12. It logs as a plain hit.
+        $dice = new ScriptedDice(41, 94, 100, 77);
+        $combat = $this->combat($dice);
+        $cover = $combat->play(self::fight(), Move::TakeCover, self::player(), self::AT);
+
+        self::assertTrue($cover->fight->steady());
+        self::assertFalse($cover->fight->aimed());
+
+        $shot = $combat->play($cover->fight, Move::Attack, $cover->player, self::AT);
+        self::assertSame(8, $shot->fight->enemyHealth);
+        self::assertSame([[LogLine::AttackHit, 2, 100, 12], [LogLine::EnemyMiss, 2, 100]], self::lines($shot->fight, 2));
+        self::assertSame(Setup::None, $shot->fight->setup, 'The bonus is spent.');
+        self::assertSame(0, $dice->left());
+
+        $plain = $this->play(new ScriptedDice(94, 77), Move::Attack);
+        self::assertSame(LogLine::AttackMiss, $plain->fight->log[1]->line, 'Without cover, 94 misses.');
+    }
+
+    public function testAScopeAddsNothingToASteadyShot(): void
+    {
+        $scoped = new Fighter(100, 100, 0, 10, 5, aimDamageBonus: 50);
+        $combat = $this->combat(new ScriptedDice(41, 1, 100, 77));
+        $cover = $combat->play(self::fight($scoped), Move::TakeCover, $scoped, self::AT);
+        $shot = $combat->play($cover->fight, Move::Attack, $cover->player, self::AT);
+
+        self::assertSame(8, $shot->fight->enemyHealth, 'The steady 12, not more.');
+    }
+
+    public function testTheSteadyBonusIsLostIfTheNextMoveIsNotAttack(): void
+    {
+        // Cover, then bandage (the enemy misses both), then a plain Attack: 91 misses.
+        $dice = new ScriptedDice(41, 77, 91, 77);
+        $combat = $this->combat($dice);
+        $cover = $combat->play(self::fight(self::player(50, 30)), Move::TakeCover, self::player(50, 30), self::AT);
+        $bandaged = $combat->play($cover->fight, Move::Bandage, $cover->player, self::AT);
+
+        self::assertSame(Setup::None, $bandaged->fight->setup);
+        $attack = $combat->play($bandaged->fight, Move::Attack, $bandaged->player, self::AT);
+        self::assertSame(LogLine::AttackMiss, self::lines($attack->fight, 3)[0][0], 'A plain miss: 91 would hit a steady shot.');
+
+        // A failed fall back loses it too.
+        $combat = $this->combat(new ScriptedDice(41, 61, 100));
+        $cover = $combat->play(self::fight(), Move::TakeCover, self::player(), self::AT);
+        self::assertSame(Setup::None, $combat->play($cover->fight, Move::FallBack, $cover->player, self::AT)->fight->setup);
+    }
+
+    public function testCoverReplacesAnAim(): void
+    {
+        // Aim, then take cover (the enemy misses both). The shot is steady, not aimed: 12, not 15.
+        $dice = new ScriptedDice(77, 41, 91, 100, 77);
         $combat = $this->combat($dice);
         $aimed = $combat->play(self::fight(), Move::Aim, self::player(), self::AT);
         $cover = $combat->play($aimed->fight, Move::TakeCover, $aimed->player, self::AT);
 
-        self::assertFalse($cover->fight->aimed);
+        self::assertSame(Setup::Steady, $cover->fight->setup, 'Aim and cover don\'t stack.');
 
-        $attack = $combat->play($cover->fight, Move::Attack, $cover->player, self::AT);
-        self::assertSame(LogLine::AttackMiss, self::lines($attack->fight, 3)[0][0], 'A plain miss, not an aimed one.');
+        $shot = $combat->play($cover->fight, Move::Attack, $cover->player, self::AT);
+        self::assertSame([[LogLine::AttackHit, 3, 100, 12], [LogLine::EnemyMiss, 3, 100]], self::lines($shot->fight, 3));
     }
 
-    public function testTakeCoverMakesTheEnemysHitRarerAndWeaker(): void
+    public function testAimReplacesASteadyShot(): void
     {
-        // Against cover the enemy needs 56 or less, and hits for 5 instead of 6.
-        $missed = $this->play(new ScriptedDice(57), Move::TakeCover);
-        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::EnemyMiss, 1, 100]], self::lines($missed->fight, 1));
+        // Take cover, then aim (the enemy misses both). The shot is aimed: 95 hits, for 15.
+        $dice = new ScriptedDice(41, 77, 95, 100, 77);
+        $combat = $this->combat($dice);
+        $cover = $combat->play(self::fight(), Move::TakeCover, self::player(), self::AT);
+        $aimed = $combat->play($cover->fight, Move::Aim, $cover->player, self::AT);
 
-        $hit = $this->play(new ScriptedDice(56, 100), Move::TakeCover);
-        self::assertSame(95, $hit->player->health);
-        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::CoverHit, 1, 95, 5]], self::lines($hit->fight, 1));
-        self::assertSame(20, $hit->fight->enemyHealth, 'No hit on the enemy while in cover.');
+        self::assertSame(Setup::Aimed, $aimed->fight->setup);
+
+        $shot = $combat->play($aimed->fight, Move::Attack, $aimed->player, self::AT);
+        self::assertSame([[LogLine::AimedShotHit, 3, 100, 15], [LogLine::EnemyMiss, 3, 100]], self::lines($shot->fight, 3));
+    }
+
+    public function testFightItOutsFirstAttackTakesTheSetup(): void
+    {
+        // Take cover, then Fight it out: a steady shot first, 94 hitting for 12, then plain
+        // shots, 1 hitting for 8 at a swing of 80. The grunt's 20 is gone in two.
+        $dice = new ScriptedDice(41, 94, 100, 77, 1, 80);
+        $combat = $this->combat($dice);
+        $cover = $combat->play(self::fight(), Move::TakeCover, self::player(), self::AT);
+        $result = $combat->play($cover->fight, Move::FightItOut, $cover->player, self::AT);
+
+        self::assertSame(FightStatus::Won, $result->fight->status);
+        self::assertSame([
+            [LogLine::FightItOut, 2, 100],
+            [LogLine::AttackHit, 2, 100, 12],
+            [LogLine::EnemyMiss, 2, 100],
+            [LogLine::AttackHit, 3, 100, 8],
+            [LogLine::Down, 3, 100],
+            [LogLine::Win, 3, 100],
+        ], self::lines($result->fight, 2));
+        self::assertSame(0, $dice->left());
+
+        // After Aim, Fight it out's first shot is the aimed one: 95 hits, for 15.
+        $combat = $this->combat(new ScriptedDice(77, 95, 100, 77, 1, 80));
+        $aimed = $combat->play(self::fight(), Move::Aim, self::player(), self::AT);
+        $result = $combat->play($aimed->fight, Move::FightItOut, $aimed->player, self::AT);
+        self::assertSame([LogLine::FightItOut, LogLine::AimedShotHit, LogLine::EnemyMiss, LogLine::AttackHit, LogLine::Down, LogLine::Win], array_column(self::lines($result->fight, 2), 0));
     }
 
     public function testBandageSpendsSuppliesToHealAndTheEnemyStillAnswers(): void
@@ -410,7 +521,48 @@ final class CombatTest extends TestCase
         $copy = Fight::fromJson($second->fight->toJson());
 
         self::assertSame($second->fight->toArray(), $copy->toArray());
-        self::assertTrue($copy->aimed);
+        self::assertTrue($copy->aimed());
+    }
+
+    public function testASteadyShotIsKeptWithTheFight(): void
+    {
+        $cover = $this->combat(new ScriptedDice(41))->play(self::fight(), Move::TakeCover, self::player(), self::AT);
+        $data = $cover->fight->toArray();
+
+        self::assertSame([false, true], [$data['aimed'], $data['steady']], 'Two flags: a release from before the steady shot reads aimed.');
+        $copy = Fight::fromJson($cover->fight->toJson());
+        self::assertSame(Setup::Steady, $copy->setup);
+        self::assertSame($data, $copy->toArray());
+    }
+
+    public function testAFightStoredBeforeTheSteadyShotExistedIsNotSteady(): void
+    {
+        $data = self::fight()->toArray();
+        unset($data['steady']);
+        self::assertSame(Setup::None, Fight::fromJson(json_encode($data, JSON_THROW_ON_ERROR))->setup);
+
+        $data['aimed'] = true;
+        self::assertSame(Setup::Aimed, Fight::fromJson(json_encode($data, JSON_THROW_ON_ERROR))->setup);
+    }
+
+    public function testAFightBothAimedAndSteadyIsRefused(): void
+    {
+        $data = self::fight()->toArray();
+        $data['aimed'] = true;
+        $data['steady'] = true;
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('A stored fight is both aimed and steady.');
+        Fight::fromJson(json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    public function testAFightWithABrokenSteadyIsRefused(): void
+    {
+        $data = self::fight()->toArray();
+        $data['steady'] = 1;
+
+        $this->expectException(\UnexpectedValueException::class);
+        Fight::fromJson(json_encode($data, JSON_THROW_ON_ERROR));
     }
 
     public function testTheFirstMoveIsKeptWithTheFight(): void

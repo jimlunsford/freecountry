@@ -127,7 +127,8 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
                         natural healing and the 0400 reset (PlayerStates), levels from XP (Levels), a
                         player's numbers (PlayerRules), the background bonuses (BackgroundBonuses), the
                         daily lines (DailyLine), the dice (Dice) and the healing numbers (HealingRules).
-    Combat/             The fight engine: moves, hit and damage, the log. Never touches the database.
+    Combat/             The fight engine: moves, the setups Aim and Take cover leave (Setup), hit and
+                        damage, the log. Never touches the database.
     Gear/               Gear: every item with its numbers (Armory, GearRules), what a player owns and wears
                         (Inventories, Inventory, Loadout), and wearing, taking kit off, leaving and drops
                         (PlayerGear), and why each can refuse (GearRefusal).
@@ -135,7 +136,7 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
     Shop/               Dutch's shop: the prices (ShopRules), the day's captured piece (CapturedPiece),
                         buying and selling (Shop), and why each can refuse (ShopRefusal).
     Simulation/         The fight, day and career simulators behind bin/simulate, the careful player's
-                        gear (CarefulGear), and the targets they check.
+                        gear (CarefulGear) and fight plan (FightPlan), and the targets they check.
     Town/               The aid station and the stash, and why each can refuse (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
@@ -185,6 +186,8 @@ docs/                   Build plan, decisions, design, content format, the build
   carries the patrol's serial, and a move's form the round, so nothing plays twice. A form only names a
   risk, a choice or a move; the dice decide the rest. Anything a fight rolls at its start, like the
   log's seed and whether a cop moves first, is stored with the fight, so a reload never rolls again.
+  Aim and Take cover set up the next Attack (`Setup`, decision 46): an aimed shot or a steady one. A
+  fight stores its setup as two flags, aimed and steady, so the release before can still read it.
 - The town: `$app->aidStation()` heals and `$app->stash()` moves supplies between carried and stashed.
   Each action is one transaction that locks the player's day, then their latest patrol, and refuses
   while a fight or an event is open (TownRefusal says why). Every town form carries the supplies the
@@ -223,8 +226,9 @@ docs/                   Build plan, decisions, design, content format, the build
   `player_state.captured_on` allows one a game day.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulators play a
   careful player in Dutch's weapon and armor for their level and the best kit (`CarefulGear`, decision
-  44), and the careers buy it all at Dutch's. The simulator tests hold the Phase 2 and Phase 3 targets,
-  and docs/decisions.md keeps the latest results tables.
+  44), who picks Attack, Aim or Take cover by a fight plan (`FightPlan`, decision 46), and the careers
+  buy it all at Dutch's. The simulator tests hold the Phase 2 and Phase 3 targets, and
+  docs/decisions.md keeps the latest results tables.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
   checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
   reading a new id, add it there and add a placeholder file to content-sample/.
