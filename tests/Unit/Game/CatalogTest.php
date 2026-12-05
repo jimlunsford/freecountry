@@ -16,6 +16,10 @@ use PHPUnit\Framework\TestCase;
 
 final class CatalogTest extends TestCase
 {
+    private const ONE_WAY = ['first' => ['always' => ['gain_supplies' => 'small']]];
+
+    private const TWO_WAY = ['first' => ['always' => []], 'second' => ['usually' => [], 'sometimes' => ['fight' => 'grunt']]];
+
     private const CONFIG = __DIR__ . '/../../../config';
 
     public function testLoadsTheTwentyFourEnemies(): void
@@ -285,6 +289,164 @@ final class CatalogTest extends TestCase
         self::assertSame(Size::Medium, $hide->sometimes?->loseHealth);
         self::assertTrue($hide->sometimes->costs());
         self::assertFalse($hide->sometimes->gives());
+    }
+
+    public function testLoadsTheStoryPath(): void
+    {
+        $catalog = Catalog::load(self::CONFIG);
+        $story = $catalog->story();
+
+        self::assertFalse($story->isEmpty());
+        self::assertSame('set-2', $story->setOf('story-5'));
+        self::assertNull($story->setOf('checkpoint'), 'A patrol event is in no set.');
+        self::assertSame($story->events['story-3'], $catalog->event('story-3'), 'The catalog finds story events by id too.');
+        self::assertArrayNotHasKey('story-3', $catalog->events(), 'But never picks one as a patrol event.');
+        self::assertSame('bakalar', $story->firstRun()?->id);
+        self::assertSame('bakalar-won', $story->firstRun()->wonCards());
+        self::assertNotNull($story->night);
+        self::assertSame('attack', $story->night->line(0));
+        self::assertSame('finish', $story->night->line(4));
+        self::assertNull($story->night->move(5), 'Five steps.');
+        self::assertSame(['contact', 'attack', 'take_cover', 'bandage', 'aim', 'finish', 'win'], $story->night->lineLists());
+    }
+
+    public function testNoStoryFileMeansNoStory(): void
+    {
+        $story = Catalog::fromArrays(['grunt' => ['faction' => 'russia', 'role' => 'scout']], self::oneEvent())->story();
+
+        self::assertTrue($story->isEmpty());
+        self::assertSame([], $story->sets);
+        self::assertNull($story->firstRun());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function storyMistakes(): iterable
+    {
+        $twoEvents = ['tip-off' => self::TWO_WAY, 'last-word' => self::ONE_WAY];
+
+        yield 'a missing key' => [
+            array_diff_key(self::story(), ['closing' => true]),
+            'story.php: must hold events, sets, invasion_night, briefings, runs, boss_gear, closing, bounties, second_wind, in that order',
+        ];
+        yield 'an empty set' => [self::story(sets: ['set-1' => ['tip-off'], 'set-2' => []]), 'story.php: sets: set-2 must be a list of story event ids.'];
+        yield 'an event in two sets' => [self::story(sets: ['set-1' => ['tip-off'], 'set-2' => ['tip-off', 'last-word']]), 'tip-off is in set-1 and set-2. Each event is in one set.'];
+        yield 'an unknown event in a set' => [self::story(sets: ['set-1' => ['tip-off', 'rumor'], 'set-2' => ['last-word']]), 'set-1 holds "rumor", which is not a story event in events.'];
+        yield 'a story event no set holds' => [self::story(events: $twoEvents + ['rumor' => self::ONE_WAY]), 'the story event rumor is in no set, so it would never show.'];
+        yield 'a patrol event id' => [
+            self::story(events: $twoEvents + ['ambush' => self::ONE_WAY], sets: ['set-1' => ['tip-off'], 'set-2' => ['last-word', 'ambush']]),
+            'story.php: ambush is in events.php too. Each event id is used once.',
+        ];
+        yield 'a bad story effect' => [
+            self::story(events: ['tip-off' => ['first' => ['always' => ['fight' => 'dragon']]], 'last-word' => self::ONE_WAY]),
+            'story.php: events: tip-off, first, always: fight must name an enemy',
+        ];
+        yield 'too few briefings for the sets' => [
+            self::story(events: $twoEvents + ['rumor' => self::ONE_WAY], sets: ['set-1' => ['tip-off'], 'set-2' => ['last-word'], 'set-3' => ['rumor']]),
+            'There are 3 sets and 1 briefings.',
+        ];
+        yield 'a fall back step' => [self::story(night: self::night(steps: ['shoot' => 'attack', 'run' => 'fall-back'])), 'step "run" must ask for attack, aim, take-cover or bandage.'];
+        yield 'a step named win' => [self::story(night: self::night(steps: ['win' => 'attack'])), 'step "win" needs a line list name'];
+        yield 'an unknown night enemy' => [self::story(night: self::night(enemy: 'dragon')), 'invasion_night: enemy must name an enemy from config/enemies.php.'];
+        yield 'no card before the fight' => [self::story(night: self::night(fightAfter: 0)), 'fight_after must be a whole number, 1 or more'];
+        yield 'one guard' => [self::story(runs: ['first-run' => self::bossRun(guards: ['grunt'])]), 'runs: first-run: guards must list 2 enemy ids.'];
+        yield 'a boss that is an enemy' => [self::story(runs: ['first-run' => self::bossRun(boss: 'grunt')]), 'the boss grunt is in config/enemies.php.'];
+        yield 'unknown boss gear' => [self::story(runs: ['first-run' => self::bossRun(gear: 'boss-sword')]), 'runs: first-run: gear must name boss gear from boss_gear.'];
+        yield 'boss kit' => [self::story(bossGear: ['boss-rifle' => 'kit']), 'boss_gear: boss-rifle must be a "weapon" or "armor".'];
+        yield 'boss gear config/gear.php has' => [
+            self::story(runs: ['first-run' => self::bossRun(gear: 'farm-shotgun')], bossGear: ['farm-shotgun' => 'weapon']),
+            'boss_gear: config/gear.php has farm-shotgun too.',
+        ];
+        yield 'a bounty twice' => [self::story(bounties: ['wins', 'no-bandage', 'wins']), 'bounties holds wins twice.'];
+        yield 'a bad second wind id' => [self::story(secondWind: 'Second Wind'), 'second_wind must be an id'];
+    }
+
+    /**
+     * @param array<string, mixed> $story
+     */
+    #[DataProvider('storyMistakes')]
+    public function testRefusesStoryMistakes(array $story, string $expected): void
+    {
+        $this->expectException(CatalogException::class);
+        $this->expectExceptionMessage($expected);
+
+        self::storyCatalog($story);
+    }
+
+    public function testASmallStoryLoads(): void
+    {
+        $story = self::storyCatalog(self::story())->story();
+
+        self::assertSame(['set-1', 'set-2'], $story->setIds());
+        self::assertSame(['briefing'], $story->briefings);
+        self::assertSame(['grunt', 'grunt'], $story->runs['first-run']->guards);
+        self::assertSame('warned-strike', $story->runs['first-run']->signature);
+    }
+
+    /**
+     * @param array<string, mixed> $story
+     */
+    private static function storyCatalog(array $story): Catalog
+    {
+        return Catalog::fromArrays(
+            ['grunt' => ['faction' => 'russia', 'role' => 'rifleman']],
+            ['ambush' => ['fight' => ['always' => ['fight' => 'grunt']]]],
+            ['dutch-weapons' => ['farm-shotgun' => ['slot' => 'weapon', 'tier' => 1]]],
+            $story,
+        );
+    }
+
+    /**
+     * A small story: two story events in two sets, one briefing and one run. Each argument
+     * replaces its part.
+     *
+     * @param array<array-key, mixed>|null $events
+     * @param array<array-key, mixed>|null $sets
+     * @param array<array-key, mixed>|null $night
+     * @param array<array-key, mixed>|null $runs
+     * @param array<array-key, mixed>|null $bossGear
+     * @param array<array-key, mixed>|null $bounties
+     * @return array<string, mixed>
+     */
+    private static function story(
+        ?array $events = null,
+        ?array $sets = null,
+        ?array $night = null,
+        ?array $runs = null,
+        ?array $bossGear = null,
+        ?array $bounties = null,
+        string $secondWind = 'wind',
+    ): array {
+        return [
+            'events' => $events ?? ['tip-off' => self::TWO_WAY, 'last-word' => self::ONE_WAY],
+            'sets' => $sets ?? ['set-1' => ['tip-off'], 'set-2' => ['last-word']],
+            'invasion_night' => $night ?? self::night(),
+            'briefings' => ['briefing'],
+            'runs' => $runs ?? ['first-run' => self::bossRun()],
+            'boss_gear' => $bossGear ?? ['boss-rifle' => 'weapon'],
+            'closing' => 'the-end',
+            'bounties' => $bounties ?? ['wins', 'no-bandage'],
+            'second_wind' => $secondWind,
+        ];
+    }
+
+    /**
+     * @param array<array-key, mixed> $steps
+     * @return array<string, mixed>
+     */
+    private static function night(array $steps = ['shoot' => 'attack'], string $enemy = 'grunt', int $fightAfter = 1): array
+    {
+        return ['cards' => 'night', 'fight_after' => $fightAfter, 'enemy' => $enemy, 'lines' => 'night', 'steps' => $steps];
+    }
+
+    /**
+     * @param list<string> $guards
+     * @return array<string, mixed>
+     */
+    private static function bossRun(array $guards = ['grunt', 'grunt'], string $boss = 'big-boss', string $gear = 'boss-rifle'): array
+    {
+        return ['guards' => $guards, 'boss' => $boss, 'signature' => 'warned-strike', 'gear' => $gear];
     }
 
     /**

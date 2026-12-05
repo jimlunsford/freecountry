@@ -1,0 +1,16 @@
+{
+  "id": "boss-gear",
+  "note": "Placeholder. The real names and card lines are in the private content repo. Each item's slot is in config/story.php.",
+  "items": [
+    {
+      "id": "bakalar-weapon",
+      "name": "Sample gear (bakalar-weapon)",
+      "card": "Placeholder card line."
+    },
+    {
+      "id": "city-hall-armor",
+      "name": "Sample gear (city-hall-armor)",
+      "card": "Placeholder card line."
+    }
+  ]
+}

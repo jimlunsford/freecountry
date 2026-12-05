@@ -1,0 +1,12 @@
+{
+  "id": "after-bakalar",
+  "note": "Placeholder. The real lines are in the private content repo. The loudspeaker after the first run, for Phase 4, prompt 3.",
+  "speaker": "Sample occupier",
+  "lines": {
+    "loudspeaker": [
+      "Placeholder loudspeaker line 1, after the first run.",
+      "Placeholder loudspeaker line 2, after the first run.",
+      "Placeholder loudspeaker line 3, after the first run."
+    ]
+  }
+}

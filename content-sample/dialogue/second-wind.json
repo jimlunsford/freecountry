@@ -1,0 +1,25 @@
+{
+  "id": "second-wind",
+  "note": "Placeholder. The real lines are in the private content repo. The second wind, for Phase 4, prompt 2. The speaker is its name.",
+  "speaker": "Sample second wind",
+  "lines": {
+    "card": [
+      "Placeholder second wind line (card)."
+    ],
+    "earned_board": [
+      "Placeholder second wind line (earned_board)."
+    ],
+    "earned_boss": [
+      "Placeholder second wind line (earned_boss)."
+    ],
+    "holding_two": [
+      "Placeholder second wind line (holding_two)."
+    ],
+    "used": [
+      "Placeholder second wind line (used)."
+    ],
+    "already_used": [
+      "Placeholder second wind line (already_used)."
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "invasion-night",
+  "note": "Placeholder. The real lines are in the private content repo. The guided fight on invasion night: the contact line, a line for each step, in order, and the win line.",
+  "speaker": "Sample guided fight",
+  "lines": {
+    "contact": [
+      "Placeholder guided fight line (contact)."
+    ],
+    "attack": [
+      "Placeholder guided fight line (attack)."
+    ],
+    "take_cover": [
+      "Placeholder guided fight line (take_cover)."
+    ],
+    "bandage": [
+      "Placeholder guided fight line (bandage)."
+    ],
+    "aim": [
+      "Placeholder guided fight line (aim)."
+    ],
+    "finish": [
+      "Placeholder guided fight line (finish)."
+    ],
+    "win": [
+      "Placeholder guided fight line (win)."
+    ]
+  }
+}

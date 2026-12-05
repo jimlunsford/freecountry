@@ -1,0 +1,31 @@
+{
+  "id": "bakalar-boss",
+  "note": "Placeholder. The real lines are in the private content repo. A boss, for Phase 4, prompt 3. Its name is written into its lines, so they get no placeholders.",
+  "speaker": "Sample boss (bakalar-boss)",
+  "name_in_line": "the sample boss (bakalar-boss)",
+  "lines": {
+    "contact": [
+      "Placeholder boss contact line."
+    ],
+    "attack": [
+      "Placeholder boss attack line one.",
+      "Placeholder boss attack line two."
+    ],
+    "down": [
+      "Placeholder boss down line."
+    ],
+    "warning": [
+      "Placeholder signature move line (warning)."
+    ],
+    "hit_open": [
+      "Placeholder signature move line (hit_open)."
+    ],
+    "hit_cover": [
+      "Placeholder signature move line (hit_cover)."
+    ],
+    "lose": [
+      "Placeholder loss line one.",
+      "Placeholder loss line two."
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "invasion-night",
+  "note": "Placeholder. The real scene cards are in the private content repo. The guided fight comes after card 3, and the first card shows the line for the player's background.",
+  "cards": [
+    {
+      "paragraphs": [
+        "Placeholder paragraph for invasion-night card 1."
+      ],
+      "backgrounds": {
+        "mechanic": "Placeholder line for the mechanic background.",
+        "nurse": "Placeholder line for the nurse background.",
+        "hunter": "Placeholder line for the hunter background.",
+        "cop": "Placeholder line for the cop background.",
+        "veteran": "Placeholder line for the veteran background.",
+        "farmer": "Placeholder line for the farmer background.",
+        "firefighter": "Placeholder line for the firefighter background."
+      }
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for invasion-night card 2."
+      ]
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for invasion-night card 3."
+      ]
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for invasion-night card 4."
+      ]
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for invasion-night card 5."
+      ]
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for invasion-night card 6."
+      ]
+    }
+  ]
+}

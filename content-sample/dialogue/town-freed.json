@@ -1,0 +1,12 @@
+{
+  "id": "town-freed",
+  "note": "Placeholder. The real lines are in the private content repo. The freed town's lines, for Phase 4, prompt 3.",
+  "speaker": "Sample town",
+  "lines": {
+    "town": [
+      "Placeholder freed town line 1.",
+      "Placeholder freed town line 2.",
+      "Placeholder freed town line 3."
+    ]
+  }
+}

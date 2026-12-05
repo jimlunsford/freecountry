@@ -118,7 +118,104 @@ final class ContentLoaderTest extends TestCase
 
     public function testListsTheIdsOfAType(): void
     {
-        self::assertSame(['intercept', 'intro'], (new ContentLoader(self::SAMPLE))->ids('story'));
+        self::assertSame(
+            ['bakalar', 'bakalar-won', 'briefing-1', 'briefing-2', 'briefing-3', 'briefing-4', 'city-hall', 'city-hall-won', 'closing', 'intercept', 'intro', 'invasion-night'],
+            (new ContentLoader(self::SAMPLE))->ids('story'),
+        );
+    }
+
+    public function testLoadsSceneCards(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+        $night = $content->cards('invasion-night');
+
+        self::assertSame('invasion-night', $night['id']);
+        self::assertCount(6, $night['cards']);
+        self::assertSame(['Placeholder paragraph for invasion-night card 1.'], $night['cards'][0]['paragraphs']);
+        self::assertSame('Placeholder line for the nurse background.', $night['cards'][0]['backgrounds']['nurse']);
+        self::assertCount(7, $night['cards'][0]['backgrounds'], 'One line for each background.');
+        self::assertSame([], $night['cards'][1]['backgrounds']);
+        self::assertNull($night['cards'][0]['label']);
+        self::assertNull($night['order']);
+
+        $briefing = $content->cards('briefing-4');
+        self::assertSame('Placeholder order from briefing 4.', $briefing['order']);
+        self::assertSame([], $briefing['cards'][2]['paragraphs'], 'A card can hold only the background lines.');
+        self::assertCount(7, $briefing['cards'][2]['backgrounds']);
+
+        self::assertSame('Placeholder label.', $content->cards('closing')['cards'][0]['label']);
+    }
+
+    public function testAStoryFileIsAPassageOrSceneCardsNeverBoth(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+
+        try {
+            $content->story('invasion-night');
+            self::fail('Scene cards are not a passage.');
+        } catch (ContentException $exception) {
+            self::assertSame('story/invasion-night.json holds scene cards, not a passage.', $exception->getMessage());
+        }
+
+        $this->expectException(ContentException::class);
+        $this->expectExceptionMessage('story/intercept.json holds a passage, not scene cards.');
+        $content->cards('intercept');
+    }
+
+    public function testReportsEveryKindOfSceneCardMistake(): void
+    {
+        $card = ['paragraphs' => ['P']];
+        $dir = $this->content([
+            'story/both.json' => (string) json_encode(['id' => 'both', 'title' => 'T', 'paragraphs' => ['P'], 'cards' => [$card]]),
+            'story/stray-order.json' => (string) json_encode(['id' => 'stray-order', 'title' => 'T', 'paragraphs' => ['P'], 'order' => 'O']),
+            'story/no-cards.json' => (string) json_encode(['id' => 'no-cards', 'cards' => []]),
+            'story/blank-order.json' => (string) json_encode(['id' => 'blank-order', 'cards' => [$card], 'order' => ' ']),
+            'story/bad-cards.json' => (string) json_encode(['id' => 'bad-cards', 'cards' => [
+                'not a card',
+                ['paragraphs' => ['P'], 'title' => 'Card 2'],
+                ['label' => 'L'],
+                ['backgrounds' => ['N', 'M']],
+                ['backgrounds' => ['Nurse' => 'N', 'cop' => ' ']],
+                ['paragraphs' => [], 'label' => ' '],
+            ]]),
+        ]);
+
+        $problems = implode("\n", (new ContentLoader($dir))->validate());
+
+        foreach ([
+            'story/both.json: a file with "cards" has no "title". Its cards hold the text.',
+            'story/both.json: a file with "cards" has no "paragraphs".',
+            'story/stray-order.json: "order" goes only in a file with "cards".',
+            'story/no-cards.json: "cards" must be a list of cards.',
+            'story/blank-order.json: "order" must be text and not empty.',
+            'story/bad-cards.json card 1: must be an object.',
+            'story/bad-cards.json card 2: unknown field "title".',
+            'story/bad-cards.json card 3: needs "paragraphs", "backgrounds" or both.',
+            'story/bad-cards.json card 4: "backgrounds" must be an object of lines, keyed by background, like "nurse".',
+            'story/bad-cards.json card 5: background "Nurse" must be a lowercase word.',
+            'story/bad-cards.json card 5: the "cop" line must be text and not empty.',
+            'story/bad-cards.json card 6: "paragraphs" must be a list of text lines.',
+            'story/bad-cards.json card 6: "label" must be text and not empty.',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $problems);
+        }
+    }
+
+    public function testAnEventCanEndWithAnIntelLine(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+
+        self::assertSame('Placeholder intel line from story-4.', $content->event('story-4')['intel']);
+        self::assertNull($content->event('checkpoint')['intel']);
+
+        $dir = $this->content(['events/blank.json' => (string) json_encode([
+            'id' => 'blank',
+            'title' => 'T',
+            'text' => ['P'],
+            'choices' => [['id' => 'move-on', 'label' => 'Move on']],
+            'intel' => ' ',
+        ])]);
+        self::assertContains('events/blank.json: "intel" must be text and not empty.', (new ContentLoader($dir))->validate());
     }
 
     public function testRefusesIdsThatCouldLeaveTheFolder(): void
@@ -147,7 +244,7 @@ final class ContentLoaderTest extends TestCase
     {
         $dir = $this->content(['content.json' => '{"format": 1}']);
 
-        self::assertStringContainsString('"format" must be 3', implode(' ', (new ContentLoader($dir))->validate()));
+        self::assertStringContainsString('"format" must be ' . ContentLoader::FORMAT, implode(' ', (new ContentLoader($dir))->validate()));
     }
 
     public function testReportsEveryKindOfMistake(): void
@@ -290,7 +387,7 @@ final class ContentLoaderTest extends TestCase
     private function content(array $files): string
     {
         $dir = $this->makeTempDirectory();
-        $files += ['content.json' => '{"format": 3}'];
+        $files += ['content.json' => '{"format": ' . ContentLoader::FORMAT . '}'];
         foreach (ContentLoader::TYPES as $type) {
             mkdir($dir . '/' . $type);
         }

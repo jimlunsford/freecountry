@@ -1,0 +1,22 @@
+{
+  "id": "briefing-2",
+  "note": "Placeholder. The real scene cards are in the private content repo. The last card shows the new order and the supply drop.",
+  "cards": [
+    {
+      "paragraphs": [
+        "Placeholder paragraph for briefing-2 card 1."
+      ]
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for briefing-2 card 2."
+      ]
+    },
+    {
+      "paragraphs": [
+        "Placeholder paragraph for briefing-2 card 3."
+      ]
+    }
+  ],
+  "order": "Placeholder order from briefing 2."
+}
