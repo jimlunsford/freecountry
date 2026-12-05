@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * The town: the player's day at a glance with Stash all under it, Harlan's standing order and
- * Starikov's loudspeaker line for the game day, and the ways out: patrol and the aid station.
+ * Starikov's loudspeaker line for the game day, and the ways out: patrol, the aid station and
+ * Dutch's shop, the scavenger.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
@@ -88,7 +89,7 @@ if ($devTools) {
                 default => sprintf('+%d health for %d supplies', $heal->health, $heal->cost),
             },
         ],
-        ['label' => 'Scavenger', 'disabled' => true, 'note' => 'Soon'],
+        ['label' => 'Scavenger', 'href' => '/shop', 'note' => 'Dutch buys and sells gear'],
         ['label' => 'Log out', 'post' => '/logout'],
     ],
 ]) ?>

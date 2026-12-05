@@ -51,7 +51,7 @@ use FreeCountry\Support\Time;
 final class PlayerStates
 {
     private const COLUMNS = 'player_id, game_day, day_offset, level, xp, fights_won, health, health_at, supplies, stashed, patrols_left,'
-        . ' out_until_reset, drop_next_win';
+        . ' out_until_reset, drop_next_win, captured_on';
 
     /**
      * Health at the reset: full, unless a fight is open. The reset UPDATEs pass full health
@@ -124,15 +124,16 @@ final class PlayerStates
     }
 
     /**
-     * Store health, supplies carried and stashed, patrols left, the lock, XP, level, fights won and
-     * the next-win drop. Only for a state from lock(), in the same transaction. Health from natural healing is stored too, and
-     * the healing clock moves on with it.
+     * Store health, supplies carried and stashed, patrols left, the lock, XP, level, fights won, the
+     * next-win drop and the day the captured piece was last bought. Only for a state from lock(), in
+     * the same transaction. Health from natural healing is stored too, and the healing clock moves
+     * on with it.
      */
     public function save(PlayerState $state, \DateTimeInterface $now): void
     {
         $this->db->execute(
             'UPDATE player_state SET health = ?, health_at = ?, supplies = ?, stashed = ?, patrols_left = ?, out_until_reset = ?,'
-            . ' xp = ?, level = ?, fights_won = ?, drop_next_win = ?, updated_at = ? WHERE player_id = ? AND game_day = ?',
+            . ' xp = ?, level = ?, fights_won = ?, drop_next_win = ?, captured_on = ?, updated_at = ? WHERE player_id = ? AND game_day = ?',
             [
                 $state->health,
                 Time::db($state->healingSince ?? $now),
@@ -144,6 +145,7 @@ final class PlayerStates
                 $state->level,
                 $state->fightsWon,
                 $state->dropNextWin ? 1 : 0,
+                $state->capturedOn,
                 Time::db($now),
                 $state->playerId,
                 $state->gameDay,
@@ -547,6 +549,7 @@ final class PlayerStates
             $inventory,
             Row::int($row, 'fights_won'),
             Row::int($row, 'drop_next_win') === 1,
+            Row::nullableString($row, 'captured_on'),
         );
     }
 }

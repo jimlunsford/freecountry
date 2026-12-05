@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace FreeCountry\Game\Simulation;
 
+use FreeCountry\Game\Faction;
+use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
+use FreeCountry\Game\Shop\ShopRules;
 
 /**
  * The targets in docs/decisions.md, and the margins the tests hold them to: Phase 2's at level 1,
- * and Phase 3's at every level, for the career pace and for the backgrounds.
+ * and Phase 3's at every level, for the career pace, Dutch's prices and the backgrounds.
  *
  * These are design goals, not game numbers: the game never reads them. bin/simulate checks each
  * run against them, and the tests check fixed-seed runs. The days-lost targets use one sitting with
@@ -27,9 +31,9 @@ final class Targets
     public const HUNTER_DAYS_LOST = [0.40, 0.60];
 
     /**
-     * The same targets at every level from 2 to 10, wearing Dutch's tier for the level. The hard
-     * side is Phase 2's. The easy side is wider, because the player pulls a little ahead as levels
-     * climb.
+     * The same targets at every level from 2 to 10, wearing Dutch's weapon, armor and the best kit
+     * for the level. The hard side is Phase 2's. The easy side is wider, because the player pulls
+     * a little ahead as levels climb.
      */
     public const LEVEL_QUIET_DAYS_LOST = [0.04, 0.13];
 
@@ -50,8 +54,9 @@ final class Targets
     public const FULL_HEAL_IN_PATROL_WINS = [1.6, 2.4];
 
     /**
-     * Quiet pays half and Hunt double Patrol's supplies, and Hunt double Patrol's XP, for every
-     * enemy, give or take this much for rounding to whole numbers. Quiet's XP has its own target.
+     * Hunt pays double Patrol's supplies and XP, for every enemy, give or take this much for
+     * rounding to whole numbers. Quiet's XP has its own target, and its supplies are set by the
+     * price pace: enough to buy each tier on Quiet's schedule.
      */
     public const PAY_ROUNDING = 1;
 
@@ -89,6 +94,28 @@ final class Targets
     public const QUIET_DROPS_PER_TIER = 0.5;
 
     /**
+     * Dutch's prices let a careful player wear each new tier's weapon and armor around the day they
+     * reach its level, on every risk: at most this many days after it, on average, in careers where
+     * they buy all their gear from Dutch.
+     */
+    public const TIER_GEAR_DAYS = 2.0;
+
+    /** And the best kit for each level within a few days of it: at most this many. */
+    public const KIT_DAYS = 3.0;
+
+    /**
+     * Prices matter: Dutch's gear takes at least this share of what a careful player keeps and
+     * sells over a career, on every risk.
+     */
+    public const SPENT_SHARE = 0.5;
+
+    /**
+     * The captured piece is a real saving goal, not an every-tier buy: at every tier from 2, it
+     * costs at least this many days of what a careful Patrol player keeps.
+     */
+    public const CAPTURED_PATROL_DAYS = 3.0;
+
+    /**
      * No background is the obvious pick. Between the background with the fewest days lost and
      * the one with the most, at most this many, as fractions, by play style.
      */
@@ -114,8 +141,8 @@ final class Targets
     }
 
     /**
-     * Quiet pays half and Hunt double Patrol's supplies, and Hunt double Patrol's XP, for every
-     * enemy.
+     * Hunt pays double Patrol's supplies and XP, for every enemy. Quiet's supplies are shown: the
+     * price pace sets them.
      *
      * @param list<EnemyFights> $enemies
      */
@@ -129,7 +156,6 @@ final class Targets
             $patrol = $rules->pay(Risk::Patrol, $supplies);
             $hunt = $rules->pay(Risk::Hunt, $supplies);
             $holds = $holds
-                && abs(2 * $quiet - $patrol) <= self::PAY_ROUNDING
                 && abs($hunt - 2 * $patrol) <= self::PAY_ROUNDING
                 && abs($rules->xp(Risk::Hunt, $result->stats->xp) - 2 * $rules->xp(Risk::Patrol, $result->stats->xp)) <= self::PAY_ROUNDING;
             $totals['quiet'] += $quiet;
@@ -143,7 +169,7 @@ final class Targets
 
         return new TargetCheck(
             'Supplies against Patrol',
-            'Quiet half, Hunt double',
+            'Hunt double, Quiet set by the price pace',
             sprintf('Quiet %s, Hunt %s', $percent($totals['quiet']), $percent($totals['hunt'])),
             $holds,
         );
@@ -339,6 +365,62 @@ final class Targets
     }
 
     /**
+     * Dutch's prices, from careers where the player buys all their gear from Dutch: for each play
+     * style, how soon after each tier's level they wear its weapon and armor, how soon after each
+     * kit level its kit, and the share of their supplies the gear takes. Then the captured piece
+     * in days of a careful Patrol player's savings, at every tier from 2.
+     *
+     * @param array<string, CareerResults> $careers Keyed by play style, with no drops.
+     * @return list<TargetCheck>
+     */
+    public static function prices(array $careers, ShopRules $shop, Armory $armory): array
+    {
+        $checks = [];
+        foreach (PlayStyle::cases() as $style) {
+            $results = $careers[$style->value] ?? throw new \InvalidArgumentException('The price targets need a career for every play style.');
+            $lags = [];
+            foreach ($results->weaponLag as $tier => $lag) {
+                $lags[sprintf('tier %d weapon', $tier)] = $lag;
+            }
+            foreach ($results->armorLag as $tier => $lag) {
+                $lags[sprintf('tier %d armor', $tier)] = $lag;
+            }
+            $kit = [];
+            foreach ($results->kitLag as $level => $lag) {
+                $kit[sprintf('level %d', $level)] = $lag;
+            }
+            $checks[] = self::slowest("Dutch's weapon and armor, " . $style->label(), 'Around the level\'s day (at most ' . self::number(self::TIER_GEAR_DAYS, 0) . ' days after)', $lags, self::TIER_GEAR_DAYS);
+            $checks[] = self::slowest('Best kit, ' . $style->label(), 'Within a few days of its level (at most ' . self::number(self::KIT_DAYS, 0) . ')', $kit, self::KIT_DAYS);
+            $checks[] = new TargetCheck(
+                "Spent at Dutch's, " . $style->label(),
+                'At least ' . self::percent(self::SPENT_SHARE) . ' of what they keep and sell',
+                self::percent($results->spentShare()),
+                $results->spentShare() >= self::SPENT_SHARE,
+            );
+        }
+
+        // The loop above checked that every play style has a career.
+        $patrol = $careers[PlayStyle::Patrol->value];
+        $days = [];
+        for ($tier = 2; $tier <= $armory->rules()->tiers(); $tier++) {
+            $price = min(
+                $shop->buyPrice($armory->drop(Faction::Russia, Slot::Weapon, $tier), 0),
+                $shop->buyPrice($armory->drop(Faction::Russia, Slot::Armor, $tier), 0),
+            );
+            $days[$tier] = $patrol->keptPerDay > 0 ? $price / $patrol->keptPerDay : INF;
+        }
+        $fewest = $days === [] ? 0.0 : min($days);
+        $checks[] = new TargetCheck(
+            'The captured piece, in days of Patrol savings',
+            'A real saving goal (at least ' . self::number(self::CAPTURED_PATROL_DAYS, 0) . ' days at every tier from 2)',
+            $days === [] ? 'none' : sprintf('%s to %s days', self::number($fewest, 1), self::number(max($days), 1)),
+            $days !== [] && $fewest >= self::CAPTURED_PATROL_DAYS,
+        );
+
+        return $checks;
+    }
+
+    /**
      * A career's drops a tier, on average over every tier but the last.
      */
     public static function dropsPerTier(CareerResults $results, int $tiers): float
@@ -407,6 +489,27 @@ final class Targets
     public static function number(float $value, int $decimals): string
     {
         return number_format($value, $decimals, '.', ',');
+    }
+
+    /**
+     * The slowest of some waits in days, held to at most $limit.
+     *
+     * @param array<string, float> $lags Days, keyed by what was waited for.
+     */
+    private static function slowest(string $target, string $goal, array $lags, float $limit): TargetCheck
+    {
+        if ($lags === []) {
+            return new TargetCheck($target, $goal, 'none', false);
+        }
+        $most = max($lags);
+        $what = (string) array_search($most, $lags, true);
+
+        return new TargetCheck(
+            $target,
+            $goal,
+            is_finite($most) ? sprintf('%s days at most (%s)', self::number($most, 1), $what) : 'never, ' . $what,
+            $most <= $limit,
+        );
     }
 
     /**

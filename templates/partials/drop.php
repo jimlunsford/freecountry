@@ -37,6 +37,7 @@ use FreeCountry\Game\Patrol\DropStatus;
         'item' => $item,
         'text' => $text,
         'headingLevel' => 3,
+        'price' => '',
         'note' => $done,
         'changes' => $changes,
         'buttons' => [],

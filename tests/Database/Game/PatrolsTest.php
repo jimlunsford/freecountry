@@ -463,8 +463,8 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame('take-him', $fight->choiceId);
         self::assertSame(14, $this->state()->patrolsLeft, 'Still one patrol.');
 
-        // Hit 14, the halcón misses; hit 14, down.
-        $this->dice->then(1, 125, 80, 1, 125, self::NO_DROP);
+        // Hit 14, the halcón misses (it hits on 81 or less); hit 14, down.
+        $this->dice->then(1, 125, 90, 1, 125, self::NO_DROP);
         $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
 
         self::assertSame(PatrolStatus::Won, $won->status);

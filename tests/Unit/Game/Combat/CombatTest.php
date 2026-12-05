@@ -238,23 +238,6 @@ final class CombatTest extends TestCase
         self::assertSame(['hp' => 67, 'heal' => 17, 'cost' => 20], $result->fight->log[1]->values());
     }
 
-    public function testAPlateCarrierInsertMakesTakeCoverBlockMore(): void
-    {
-        // An insert adding 5: Defense 20 behind cover, not 15. The enemy needs 46 or less, not 56,
-        // and hits for 4, not 5.
-        $kitted = new Fighter(100, 100, 0, 10, 5, coverDefenseBonus: 5);
-
-        $missed = $this->play(new ScriptedDice(47), Move::TakeCover, $kitted);
-        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::EnemyMiss, 1, 100]], self::lines($missed->fight, 1));
-
-        $hit = $this->play(new ScriptedDice(46, 100), Move::TakeCover, $kitted);
-        self::assertSame(96, $hit->player->health);
-        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::CoverHit, 1, 96, 4]], self::lines($hit->fight, 1));
-
-        $attack = $this->play(new ScriptedDice(1, 100, 1, 100), Move::Attack, $kitted);
-        self::assertSame(94, $attack->player->health, 'Out of cover, the insert adds nothing: hit for the plain 6.');
-    }
-
     public function testAnAimedShotCanStillMiss(): void
     {
         $dice = new ScriptedDice(77, 96, 77);

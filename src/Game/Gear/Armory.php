@@ -131,7 +131,8 @@ final class Armory
 
     /**
      * Dutch's weapon and armor for a level: the tier that has come in by then. No kit. What a new
-     * player starts in, and what the simulators' careful player wears.
+     * player starts in. The simulators' careful player wears it with the best kit for the level
+     * (CarefulGear).
      */
     public function dutchLoadout(int $level): Loadout
     {
@@ -159,14 +160,18 @@ final class Armory
                 return null;
             }
 
+            $bonus = $rules->gradeBonus($spec->kit, $spec->grade);
+
             return new GearItem(
                 $spec->id,
                 $spec->file,
                 Slot::Kit,
                 $rules->gradeLevel($spec->kit, $spec->grade),
+                // A plate carrier insert adds its number to Defense, as armor does.
+                defense: $spec->kit === KitKind::Insert ? $bonus : 0,
                 kit: $spec->kit,
                 grade: $spec->grade,
-                kitBonus: $rules->gradeBonus($spec->kit, $spec->grade),
+                kitBonus: $bonus,
             );
         }
 

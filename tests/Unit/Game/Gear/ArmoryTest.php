@@ -119,12 +119,14 @@ final class ArmoryTest extends TestCase
             [KitKind::Scope, 1, 'red-dot-sight', 1, 50],
             [KitKind::Scope, 3, 'combat-optic', 9, 90],
             [KitKind::TraumaKit, 2, 'trauma-kit', 5, 2],
-            [KitKind::Insert, 1, 'steel-insert', 3, 5],
-            [KitKind::Insert, 2, 'ceramic-insert', 7, 10],
+            [KitKind::Insert, 1, 'steel-insert', 3, 1],
+            [KitKind::Insert, 2, 'ceramic-insert', 7, 2],
             [KitKind::Radio, 3, 'prc-152', 9, 15],
         ] as [$kind, $grade, $id, $level, $bonus]) {
             $item = $armory->kit($kind, $grade);
-            self::assertSame([$id, Slot::Kit, $level, $bonus, 0, 0], [$item->id, $item->slot, $item->level, $item->kitBonus, $item->attack, $item->defense]);
+            // A plate carrier insert adds its number to Defense, as armor does.
+            $defense = $kind === KitKind::Insert ? $bonus : 0;
+            self::assertSame([$id, Slot::Kit, $level, $bonus, 0, $defense], [$item->id, $item->slot, $item->level, $item->kitBonus, $item->attack, $item->defense]);
             self::assertSame([$kind, $grade], [$item->kit, $item->grade]);
             self::assertSame($bonus, $armory->dutchLoadout(9)->with($item)->kitBonus($kind), 'Worn, it adds its number to its move.');
         }

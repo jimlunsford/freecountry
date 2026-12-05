@@ -34,6 +34,8 @@ final class PlayerState
      *     PlayerStates::save() doesn't store it: gear changes go through Inventories.
      * @param int $fightsWon Wins counted since gear came in, for the gear screen's record.
      * @param bool $dropNextWin The dev tools' "next win drops gear".
+     * @param string|null $capturedOn The game day the player last bought Dutch's captured piece,
+     *     like "2026-12-05", or null for never. One a game day.
      */
     public function __construct(
         public readonly int $playerId,
@@ -51,6 +53,7 @@ final class PlayerState
         public readonly Inventory $inventory = new Inventory([], 0),
         public readonly int $fightsWon = 0,
         public readonly bool $dropNextWin = false,
+        public readonly ?string $capturedOn = null,
     ) {
         $this->level = $stats->level;
         $this->maxHealth = $stats->maxHealth;
@@ -70,6 +73,7 @@ final class PlayerState
         ?PlayerStats $stats = null,
         ?int $fightsWon = null,
         ?bool $dropNextWin = null,
+        ?string $capturedOn = null,
     ): self {
         $health ??= $this->health;
 
@@ -89,7 +93,16 @@ final class PlayerState
             $this->inventory,
             $fightsWon ?? $this->fightsWon,
             $dropNextWin ?? $this->dropNextWin,
+            $capturedOn ?? $this->capturedOn,
         );
+    }
+
+    /**
+     * True when the player bought Dutch's captured piece this game day.
+     */
+    public function boughtCapturedToday(): bool
+    {
+        return $this->capturedOn === $this->gameDay;
     }
 
     /**

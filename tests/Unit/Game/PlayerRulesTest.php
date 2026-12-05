@@ -76,26 +76,32 @@ final class PlayerRulesTest extends TestCase
         self::assertSame([20, 14], [$worn->attack, $worn->defense]);
         self::assertSame([9, 7], [$worn->baseAttack(), $worn->baseDefense()], 'The base leaves the gear out.');
 
-        // Kit works through the moves, not Attack and Defense.
+        // Kit works through the moves, not Attack and Defense. A plate carrier insert is the one
+        // that adds to Defense.
         $kit = $rules->stats(5, null, $armory->dutchLoadout(5)->with($armory->kit(KitKind::Scope, 2)));
         self::assertSame([5 + 4 + 9, 3 + 4 + 5], [$kit->attack, $kit->defense]);
         self::assertSame(75, $kit->fighter(140, 0)->aimDamageBonus);
+        $insert = $rules->stats(5, null, $armory->dutchLoadout(5)->with($armory->kit(KitKind::Insert, 1)));
+        self::assertSame([5 + 4 + 9, 3 + 4 + 5 + 1], [$insert->attack, $insert->defense]);
+        self::assertSame(7, $insert->baseDefense(), 'The base leaves the insert out too.');
     }
 
     public function testEachKitReachesItsMoveAndOnlyItsMove(): void
     {
         $rules = self::rules();
         $armory = self::armory();
-        // What the fighter gets from the kit: the aimed shot's, the bandage's and cover's bonus.
-        $fighter = static function (KitKind $kind, int $grade) use ($rules, $armory): array {
+        $plain = $rules->stats(9, null, $armory->dutchLoadout(9))->fighter(180, 0);
+        // What the fighter gets from the kit: the aimed shot's and the bandage's bonus, and Defense.
+        $fighter = static function (KitKind $kind, int $grade) use ($rules, $armory, $plain): array {
             $fighter = $rules->stats(9, null, $armory->dutchLoadout(9)->with($armory->kit($kind, $grade)))->fighter(180, 0);
 
-            return [$fighter->aimDamageBonus, $fighter->bandageHealBonus, $fighter->coverDefenseBonus];
+            return [$fighter->aimDamageBonus, $fighter->bandageHealBonus, $fighter->defense - $plain->defense];
         };
 
         self::assertSame([90, 0, 0], $fighter(KitKind::Scope, 3));
         self::assertSame([0, 3, 0], $fighter(KitKind::TraumaKit, 3));
-        self::assertSame([0, 0, 10], $fighter(KitKind::Insert, 2));
+        self::assertSame([0, 0, 1], $fighter(KitKind::Insert, 1), 'An insert adds Defense in every round, as armor does.');
+        self::assertSame([0, 0, 2], $fighter(KitKind::Insert, 2));
         self::assertSame([0, 0, 0], $fighter(KitKind::Radio, 3), 'The radio works on patrol, not in the fight.');
         self::assertSame(15, $armory->dutchLoadout(9)->with($armory->kit(KitKind::Radio, 3))->kitBonus(KitKind::Radio));
         self::assertSame(0, $armory->dutchLoadout(9)->kitBonus(KitKind::Radio), 'No kit, no bonus.');

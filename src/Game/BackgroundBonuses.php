@@ -57,7 +57,7 @@ final class BackgroundBonuses
     }
 
     /**
-     * Mechanic: how much better their trades with Dutch are, in percent. Phase 3, prompt 3 uses it.
+     * Mechanic: how much better their trades with Dutch are, in percent, both ways (ShopRules).
      */
     public function tradePercent(?Background $background): int
     {

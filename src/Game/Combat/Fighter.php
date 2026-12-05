@@ -6,7 +6,8 @@ namespace FreeCountry\Game\Combat;
 
 /**
  * The player's side of a fight: health, carried supplies for bandages, Attack and Defense, the
- * level enemies grow with, the background's fight bonuses and the kit's.
+ * level enemies grow with, the background's fight bonuses and the kit's. Defense includes a plate
+ * carrier insert's.
  */
 final class Fighter
 {
@@ -19,7 +20,6 @@ final class Fighter
      * @param int $aimDamageBonus How much more an aimed shot's extra damage is, in percent: the scope.
      * @param int $bandageHealBonus How much more a Bandage heals, in percent of full health: the
      *     trauma kit.
-     * @param int $coverDefenseBonus How much more Defense Take cover gives: the plate carrier insert.
      */
     public function __construct(
         public readonly int $health,
@@ -33,7 +33,6 @@ final class Fighter
         public readonly int $firstMovePercent = 0,
         public readonly int $aimDamageBonus = 0,
         public readonly int $bandageHealBonus = 0,
-        public readonly int $coverDefenseBonus = 0,
     ) {
     }
 
@@ -51,7 +50,6 @@ final class Fighter
             $this->firstMovePercent,
             $this->aimDamageBonus,
             $this->bandageHealBonus,
-            $this->coverDefenseBonus,
         );
     }
 }

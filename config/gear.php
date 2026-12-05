@@ -54,7 +54,7 @@ return [
         'trauma-kit' => ['slot' => 'kit', 'kit' => 'trauma-kit', 'grade' => 2],
         'ifak' => ['slot' => 'kit', 'kit' => 'trauma-kit', 'grade' => 3],
     ],
-    // Kit: the plate carrier insert. Take cover blocks more.
+    // Kit: the plate carrier insert. More Defense in every round.
     'kit-insert' => [
         'steel-insert' => ['slot' => 'kit', 'kit' => 'insert', 'grade' => 1],
         'ceramic-insert' => ['slot' => 'kit', 'kit' => 'insert', 'grade' => 2],

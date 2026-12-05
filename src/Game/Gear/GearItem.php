@@ -8,8 +8,9 @@ use FreeCountry\Game\Faction;
 
 /**
  * One gear item with its numbers: its slot, the level a player needs to wear it, and what it
- * adds. A weapon adds Attack, armor adds Defense, and kit adds kitBonus to its move. Its name
- * and card line live in the content folder, in gear/<file>.json.
+ * adds. A weapon adds Attack, armor adds Defense, and kit adds kitBonus: a plate carrier insert to
+ * Defense, which it also holds as its defense, and other kit to its move. Its name and card line
+ * live in the content folder, in gear/<file>.json.
  */
 final class GearItem
 {

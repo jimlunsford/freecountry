@@ -14,13 +14,13 @@ use FreeCountry\Game\PlayerStates;
 use FreeCountry\Support\Logger;
 
 /**
- * What a player does with their gear: wear an item from the pack in place of what they wear, leave
- * an item from the pack behind, and wear, pack or leave a win's drop. Gear never breaks, and only
- * the player ever loses it, by leaving it.
+ * What a player does with their gear: wear an item from the pack in place of what they wear, take
+ * their kit off, leave an item from the pack behind, and wear, pack or leave a win's drop. Gear
+ * never breaks, and only the player ever loses it, by leaving it or selling it to Dutch.
  *
  * Gear changes only between patrols: nothing moves while a fight or an event is open. A player
  * can't wear an item above their level. The pack holds gear.pack_size items: wearing a drop puts
- * what was worn in the pack, so that needs room too.
+ * what was worn in the pack, and taking kit off puts the kit there, so both need room.
  *
  * Each action runs in one transaction that locks the player's game day, then their patrol, then
  * their gear (PlayerStates::lock()), the order every action locks them in. Its form carries what
@@ -82,6 +82,32 @@ final class PlayerGear
             $this->states->inventories()->wear($playerId, $on, $off);
 
             return ['wear', $on->item, $off?->item];
+        });
+    }
+
+    /**
+     * Take the worn kit off, into the pack, when the pack has room. Only kit: a weapon or armor can
+     * only be swapped, so a player always wears both.
+     *
+     * @param int $itemRow The worn kit's row id, as the page showed it.
+     * @param string $itemId Its item id, as the page showed it.
+     * @throws GearRefused
+     */
+    public function takeOff(int $playerId, int $itemRow, string $itemId, \DateTimeImmutable $now): Inventory
+    {
+        return $this->act($playerId, $now, function (PlayerState $state) use ($playerId, $itemRow, $itemId): array {
+            $inventory = $state->inventory;
+            $kit = $inventory->find($itemRow);
+            if ($kit === null || !$kit->worn || $kit->item->slot !== Slot::Kit || $kit->item->id !== $itemId) {
+                throw new GearRefused(GearRefusal::GearStale);
+            }
+            if ($inventory->packFull()) {
+                throw new GearRefused(GearRefusal::PackFull);
+            }
+
+            $this->states->inventories()->takeOff($playerId, $kit);
+
+            return ['take-off', $kit->item, null];
         });
     }
 

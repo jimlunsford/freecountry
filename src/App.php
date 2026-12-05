@@ -35,6 +35,8 @@ use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\RandomDice;
+use FreeCountry\Game\Shop\Shop;
+use FreeCountry\Game\Shop\ShopRules;
 use FreeCountry\Game\Town\AidStation;
 use FreeCountry\Game\Town\Stash;
 use FreeCountry\Http\CurlHttpClient;
@@ -107,6 +109,7 @@ final class App
     private ?AidStation $aidStation = null;
     private ?Stash $stash = null;
     private ?PlayerGear $playerGear = null;
+    private ?Shop $shop = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
@@ -427,6 +430,20 @@ final class App
     public function playerGear(): PlayerGear
     {
         return $this->playerGear ??= new PlayerGear($this->db(), $this->playerStates(), $this->patrols(), $this->logger);
+    }
+
+    /**
+     * Dutch's shop: buying and selling gear at his prices, and the day's captured piece.
+     */
+    public function shop(): Shop
+    {
+        return $this->shop ??= new Shop(
+            $this->db(),
+            $this->playerStates(),
+            $this->patrols(),
+            ShopRules::fromBalance($this->balance(), $this->armory()->rules()),
+            $this->logger,
+        );
     }
 
     /**

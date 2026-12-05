@@ -281,6 +281,7 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
           'item' => $gearSample,
           'text' => $gearText,
           'headingLevel' => 3,
+          'price' => '',
           'note' => '',
           'changes' => $gearText->changes($sampleState->stats, $gearSample),
           'buttons' => [

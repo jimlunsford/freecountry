@@ -16,7 +16,10 @@ use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\RandomDice;
+use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Simulation\CareerResults;
 use FreeCountry\Game\Simulation\CareerSimulator;
+use FreeCountry\Game\Simulation\CarefulGear;
 use FreeCountry\Game\Simulation\DayResults;
 use FreeCountry\Game\Simulation\DaySimulator;
 use FreeCountry\Game\Simulation\FightSimulator;
@@ -78,13 +81,13 @@ final class SimulatorTest extends TestCase
         }
     }
 
-    public function testQuietPaysHalfTheSuppliesAndHuntDouble(): void
+    public function testQuietPaysThreeQuartersOfTheSuppliesAndHuntDouble(): void
     {
         $simulator = self::fights(1);
         $check = Targets::pay($simulator->patrolRules(), $simulator->enemies(1));
 
         self::assertTrue($check->holds, $check->result);
-        self::assertSame('Quiet 51%, Hunt 200%', $check->result, 'Half, with odd amounts rounded up.');
+        self::assertSame('Quiet 76%, Hunt 200%', $check->result, 'Three quarters, each win to the nearest whole supply.');
     }
 
     #[DataProvider('seeds')]
@@ -139,17 +142,19 @@ final class SimulatorTest extends TestCase
         }
     }
 
-    public function testTheCareerPaceHolds(): void
+    /**
+     * The careful player of decision 44 buys every piece from Dutch and finds no drops: the pace,
+     * the drop pace and Dutch's prices, on every risk.
+     */
+    public function testTheCareerPaceAndThePricePaceHoldOnEveryRisk(): void
     {
-        $careers = [];
-        foreach (PlayStyle::cases() as $style) {
-            $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))->run($style, self::CAREERS);
-        }
+        $careers = self::careers(false);
 
-        foreach (Targets::career($careers) as $check) {
-            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
-        }
-        foreach (Targets::drops($careers, GearRules::fromBalance(self::balance())->tiers()) as $check) {
+        foreach ([
+            ...Targets::career($careers),
+            ...Targets::prices($careers, self::shop(), self::armory()),
+            ...Targets::drops($careers, GearRules::fromBalance(self::balance())->tiers()),
+        ] as $check) {
             self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
         foreach ($careers as $career) {
@@ -157,7 +162,25 @@ final class SimulatorTest extends TestCase
             for ($level = 3; $level <= 10; $level++) {
                 self::assertGreaterThan($career->day($level - 1), $career->day($level), 'Levels come in order.');
             }
+            self::assertSame(0.0, $career->dropsWorn + $career->dropsSold, 'No drops in these careers.');
+            // Every new tier's weapon and armor, and every kit level's best kit, worn by the end.
+            // Tier 1 is worn from the start.
+            self::assertCount(4, array_filter($career->weaponDay, static fn (float $day): bool => is_finite($day)));
+            self::assertCount(4, array_filter($career->armorDay, static fn (float $day): bool => is_finite($day)));
+            self::assertCount(5, array_filter($career->kitLag, static fn (float $lag): bool => is_finite($lag)));
         }
+    }
+
+    public function testDropsTakeThePlaceOfPurchasesAndSellForSupplies(): void
+    {
+        $bought = self::careers(false)[PlayStyle::Hunter->value];
+        $found = self::careers(true)[PlayStyle::Hunter->value];
+
+        self::assertGreaterThan(0, $found->dropsWorn, 'A hunter wears drops.');
+        self::assertGreaterThan(0, $found->dropsSold, 'And sells the ones they don\'t wear.');
+        self::assertLessThan($bought->bought, $found->bought, 'A worn drop is a piece not bought.');
+        self::assertLessThan($bought->spent, $found->spent);
+        self::assertGreaterThan($bought->sold, $found->sold);
     }
 
     public function testNoBackgroundIsTheObviousPick(): void
@@ -197,9 +220,9 @@ final class SimulatorTest extends TestCase
         // than the noise of a short run. CombatTest and PlayerRulesTest hold each one exactly.
     }
 
-    public function testADropAndKitGradesCutDaysLostAndTheInsertChangesNothingForTheCarefulPlayer(): void
+    public function testADropAndEveryKitCutDaysLost(): void
     {
-        $armory = Armory::fromBalance(self::balance(), self::catalog());
+        $armory = self::armory();
         $dutch = $armory->dutchLoadout(5);
         $run = static fn (Loadout $loadout): DayResults => self::days(1)->run(PlayStyle::Patrol, 1000, Sittings::One, 5, null, $loadout);
         $base = $run($dutch)->lossRate();
@@ -208,10 +231,24 @@ final class SimulatorTest extends TestCase
         self::assertLessThan($base - 0.04, $run($drops)->lossRate(), 'A drop weapon and armor.');
         self::assertLessThan($base - 0.02, $run($dutch->with($armory->kit(KitKind::Scope, 2)))->lossRate(), 'A scope 2: the player aims.');
         self::assertLessThan($base - 0.02, $run($dutch->with($armory->kit(KitKind::TraumaKit, 2)))->lossRate(), 'A trauma kit 2.');
-        self::assertSame($base, $run($dutch->with($armory->kit(KitKind::Insert, 1)))->lossRate(), 'The careful player never takes cover.');
+        self::assertLessThan($base - 0.02, $run($dutch->with($armory->kit(KitKind::Insert, 1)))->lossRate(), 'An insert: Defense in every round.');
 
         $radio = $run($dutch->with($armory->kit(KitKind::Radio, 2)));
         self::assertLessThan($run($dutch)->xp, $radio->xp, 'A radio turns fights into events: less XP.');
+    }
+
+    public function testTheDaySimulatorWearsTheCarefulPlayersGear(): void
+    {
+        $armory = self::armory();
+        foreach ([1 => 'red-dot-sight', 3 => 'steel-insert', 5 => 'hunting-scope', 7 => 'ceramic-insert', 10 => 'combat-optic'] as $level => $kit) {
+            $loadout = CarefulGear::loadout($armory, $level);
+            self::assertSame($kit, $loadout->kit?->id, "Level {$level}");
+            self::assertSame($armory->dutchLoadout($level)->weapon, $loadout->weapon);
+        }
+
+        $careful = self::days(3)->run(PlayStyle::Patrol, 500, Sittings::One, 5);
+        $same = self::days(3)->run(PlayStyle::Patrol, 500, Sittings::One, 5, null, CarefulGear::loadout($armory, 5));
+        self::assertSame($careful->lossRate(), $same->lossRate(), 'With no loadout given, the careful player\'s.');
     }
 
     public function testWithNoGearAPlayerLosesFarMoreDays(): void
@@ -361,6 +398,32 @@ final class SimulatorTest extends TestCase
     private static function days(int $seed): DaySimulator
     {
         return DaySimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded($seed));
+    }
+
+    /**
+     * Careers on every risk, seed 1, with drops or without.
+     *
+     * @return array<string, CareerResults>
+     */
+    private static function careers(bool $drops): array
+    {
+        $careers = [];
+        foreach (PlayStyle::cases() as $style) {
+            $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))
+                ->run($style, self::CAREERS, null, CareerSimulator::MAX_DAYS, $drops);
+        }
+
+        return $careers;
+    }
+
+    private static function armory(): Armory
+    {
+        return Armory::fromBalance(self::balance(), self::catalog());
+    }
+
+    private static function shop(): ShopRules
+    {
+        return ShopRules::fromBalance(self::balance(), self::armory()->rules());
     }
 
     private static function catalog(): Catalog

@@ -89,6 +89,18 @@ final class Inventories
     }
 
     /**
+     * Take worn kit off, into the pack. Only kit: a player always wears a weapon and armor, which
+     * can only be swapped.
+     */
+    public function takeOff(int $playerId, OwnedItem $kit): void
+    {
+        $this->db->execute(
+            'UPDATE player_gear SET worn = NULL WHERE id = ? AND player_id = ? AND worn = ?',
+            [$kit->id, $playerId, Slot::Kit->value],
+        );
+    }
+
+    /**
      * Leave an item behind: it is gone for good. Only from the pack.
      */
     public function leave(int $playerId, OwnedItem $item): void

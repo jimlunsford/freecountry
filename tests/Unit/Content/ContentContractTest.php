@@ -7,7 +7,9 @@ namespace FreeCountry\Tests\Unit\Content;
 use FreeCountry\Account\Background;
 use FreeCountry\Content\ContentContract;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Controller\ShopController;
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Shop\ShopRefusal;
 use FreeCountry\Tests\Support\TempDirectory;
 use PHPUnit\Framework\TestCase;
 
@@ -152,6 +154,63 @@ final class ContentContractTest extends TestCase
         foreach (['"buy"', '"sell": {supplies}', '"cant_afford": {cost}', '"partial_heal": {heal}', '"partial_heal": {cost}'] as $fine) {
             self::assertStringNotContainsString($fine, $placeholders, $fine . ' uses only what the game fills in.');
         }
+    }
+
+    public function testEveryListOfDutchsLinesIsCheckedWithItsOwnPlaceholders(): void
+    {
+        // What the shop fills in each list: a price in buy and cant_afford, what Dutch pays in sell.
+        $shopFills = [
+            'walk_in' => [],
+            'walk_in_mechanic' => [],
+            'buy' => ['cost'],
+            'sell' => ['supplies'],
+            'cant_afford' => ['cost'],
+            'level_locked' => [],
+            'pack_full' => [],
+            'new_stock' => [],
+        ];
+
+        // Dutch answers a refusal from a list the shop reads.
+        foreach (ShopRefusal::cases() as $refusal) {
+            $line = $refusal->line();
+            if ($line !== null) {
+                self::assertContains($line, ShopController::LINES, "Dutch's answer to " . $refusal->name);
+            }
+        }
+
+        // Each list missing in turn: the check names it and nothing else, so it holds the content
+        // to exactly the lists the shop reads.
+        foreach (ShopController::LINES as $missing) {
+            $lines = array_fill_keys(array_values(array_diff(ShopController::LINES, [$missing])), ['Fine.']);
+            $dir = $this->content(['dialogue/dutch.json' => (string) json_encode(['id' => 'dutch', 'speaker' => 'Dutch', 'lines' => $lines])]);
+
+            $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
+
+            $dutch = array_values(array_filter($problems, static fn (string $problem): bool => str_starts_with($problem, 'dialogue/dutch.json')));
+            self::assertSame([sprintf('dialogue/dutch.json: no "%s" lines. The game reads them.', $missing)], $dutch, 'Lines with no placeholders are fine.');
+        }
+
+        // Every list with a line that uses {cost}, {supplies} and {hp}: only what the shop fills in
+        // passes, list by list. The sample content has every list: it passes the whole check.
+        $lines = array_fill_keys(ShopController::LINES, ['{cost} and {supplies} at {hp}.']);
+        $dir = $this->content(['dialogue/dutch.json' => (string) json_encode(['id' => 'dutch', 'speaker' => 'Dutch', 'lines' => $lines])]);
+        $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
+        $flagged = 0;
+
+        foreach (ShopController::LINES as $key) {
+            $fills = $shopFills[$key];
+            foreach (['cost', 'supplies', 'hp'] as $name) {
+                $expected = sprintf('dialogue/dutch.json "%s": {%s} would show as written. The game fills in %s here.', $key, $name, $fills === [] ? 'no placeholders' : 'only {' . implode('}, {', $fills) . '}');
+                if (in_array($name, $fills, true)) {
+                    self::assertStringNotContainsString(sprintf('"%s": {%s}', $key, $name), implode("\n", $problems), "{$key} fills {{$name}}.");
+                } else {
+                    self::assertContains($expected, $problems);
+                    $flagged++;
+                }
+            }
+        }
+        self::assertSame(21, $flagged, 'Three placeholders in each of 8 lists, less the 3 the shop fills.');
+        self::assertCount($flagged, array_filter($problems, static fn (string $problem): bool => str_starts_with($problem, 'dialogue/dutch.json "')), 'Nothing else is flagged.');
     }
 
     public function testReportsWhatAFolderIsMissing(): void

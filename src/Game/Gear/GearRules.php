@@ -35,7 +35,7 @@ final class GearRules
         public readonly int $packSize,
         private readonly array $kit,
         private readonly array $dropOneIn,
-        int $maxLevel,
+        public readonly int $maxLevel,
     ) {
         $problems = [];
         if ($tiers === []) {

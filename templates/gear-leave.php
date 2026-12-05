@@ -31,6 +31,7 @@ $bodyHtml .= $view->render('partials/gear-item', [
     'item' => $item->item,
     'text' => $text,
     'headingLevel' => 2,
+    'price' => '',
     'note' => '',
     'changes' => [],
     'buttons' => [],

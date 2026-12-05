@@ -44,7 +44,7 @@ final class GearTextTest extends TestCase
         self::assertSame('+8 Defense', $text->adds($armory->drop(Faction::IranCells, Slot::Armor, 5)));
         self::assertSame('Aimed shots +75% damage', $text->adds($armory->kit(KitKind::Scope, 2)));
         self::assertSame('Bandage +3% of full health', $text->adds($armory->kit(KitKind::TraumaKit, 3)));
-        self::assertSame('Take cover +5 Defense', $text->adds($armory->kit(KitKind::Insert, 1)));
+        self::assertSame('+1 Defense', $text->adds($armory->kit(KitKind::Insert, 1)));
         self::assertSame('+10% events on patrol', $text->adds($armory->kit(KitKind::Radio, 2)));
     }
 
@@ -104,7 +104,12 @@ final class GearTextTest extends TestCase
             ['label' => 'More events on patrol', 'from' => '+0%', 'to' => '+10%', 'change' => '+10', 'sign' => 1],
         ], $text->changes($scoped, $armory->kit(KitKind::Radio, 2)));
 
-        self::assertSame(['Take cover', 15, '+%d Defense'], $text->kitNumber(KitKind::Insert, 140, 5));
+        // An insert adds to Defense, so a scope swapped for one shows Defense too.
+        self::assertSame([
+            ['label' => 'Aimed shot damage', 'from' => '+100%', 'to' => '+50%', 'change' => '-50', 'sign' => -1],
+            ['label' => 'Defense', 'from' => '12', 'to' => '13', 'change' => '+1', 'sign' => 1],
+        ], $text->changes($scoped, $armory->kit(KitKind::Insert, 1)));
+        self::assertSame(['Defense from the insert', 5, '+%d'], $text->kitNumber(KitKind::Insert, 140, 5));
     }
 
     public function testAnItemMissingFromTheContentIsAMistake(): void

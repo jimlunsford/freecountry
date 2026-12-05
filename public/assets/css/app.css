@@ -1810,6 +1810,86 @@ select.input {
   grid-row: 1 / span 2;
 }
 
+/* What an item costs in Dutch's shop, under what it adds. */
+.gear-item__price {
+  font-weight: 700;
+  color: var(--color-loot);
+}
+
+/* Dutch's words in a shop panel, under his name. */
+.shop-says .label {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+/* The shop's short rows: the items that need a higher level, and the pack to sell. */
+.shop-rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+}
+
+.shop-row + .shop-row {
+  padding-top: var(--space-3);
+  border-top: var(--edge);
+}
+
+.shop-row__name {
+  font-weight: 600;
+}
+
+.shop-row__adds,
+.shop-row__price {
+  grid-column: 1;
+  font-size: var(--text-small);
+}
+
+.shop-row__price {
+  color: var(--color-text-muted);
+}
+
+.shop-row__side,
+.shop-row .gear-buttons {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  justify-self: end;
+}
+
+.shop-row .gear-buttons {
+  min-width: 6rem;
+}
+
+/* Older stock and far-off items in a shop panel: folded until tapped. No JavaScript. */
+.shop-older {
+  padding-top: var(--space-2);
+  border-top: var(--edge);
+}
+
+.shop-older > summary {
+  min-height: var(--tap);
+  padding-block: var(--space-3);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-action-text);
+}
+
+.shop-older[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
 /* 20. Motion -----------------------------------------------------------------
  * Last, so the reduced-motion rule below wins. The feed flickers once as it
  * "boots". Nothing loops. Players who ask for reduced motion get no animation
