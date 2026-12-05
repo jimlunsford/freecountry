@@ -8,10 +8,12 @@ use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\Gear\GearSpec;
 use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Slot;
+use FreeCountry\Game\Story\StoryBook;
 
 /**
- * The game logic for enemies, patrol events and gear, by id, read from config/enemies.php,
- * config/events.php and config/gear.php. The rules for each file are in its header.
+ * The game logic for enemies, patrol events, gear and the story path, by id, read from
+ * config/enemies.php, config/events.php, config/gear.php and config/story.php. The rules for each
+ * file are in its header.
  *
  * The files are checked when they load, and every problem is reported at once. The words that
  * go with each id live in the content folder. bin/content-check checks that the two agree.
@@ -23,6 +25,8 @@ final class Catalog
     public const EVENTS_FILE = 'events.php';
 
     public const GEAR_FILE = 'gear.php';
+
+    public const STORY_FILE = StoryBook::FILE;
 
     /** Effects that take a size: "small" or "medium". */
     private const SIZED_EFFECTS = ['gain_supplies', 'lose_supplies', 'gain_health', 'lose_health'];
@@ -42,11 +46,12 @@ final class Catalog
         private readonly array $events,
         private readonly array $gear,
         private readonly array $gearItems,
+        private readonly StoryBook $story,
     ) {
     }
 
     /**
-     * Load the three files from a folder, normally the project's config/.
+     * Load the four files from a folder, normally the project's config/.
      */
     public static function load(string $configDir): self
     {
@@ -54,6 +59,7 @@ final class Catalog
             self::read($configDir . '/' . self::ENEMIES_FILE),
             self::read($configDir . '/' . self::EVENTS_FILE),
             self::read($configDir . '/' . self::GEAR_FILE),
+            self::read($configDir . '/' . self::STORY_FILE),
         );
     }
 
@@ -61,20 +67,22 @@ final class Catalog
      * @param array<array-key, mixed> $enemies The array config/enemies.php returns.
      * @param array<array-key, mixed> $events The array config/events.php returns.
      * @param array<array-key, mixed> $gear The array config/gear.php returns.
+     * @param array<array-key, mixed> $story The array config/story.php returns, or [] for no story.
      */
-    public static function fromArrays(array $enemies, array $events, array $gear = []): self
+    public static function fromArrays(array $enemies, array $events, array $gear = [], array $story = []): self
     {
         $problems = [];
         $enemyList = self::enemiesFrom($enemies, $problems);
-        $eventList = self::eventsFrom($events, $enemyList, $problems);
+        $eventList = self::eventsFrom($events, $enemyList, self::EVENTS_FILE, $problems);
         $gearItems = [];
         $gearList = self::gearFrom($gear, $gearItems, $problems);
+        $storyBook = $story === [] ? StoryBook::none() : self::storyFrom($story, $enemyList, $eventList, array_keys($gearItems), $problems);
 
         if ($problems !== [] || $enemyList === [] || $eventList === []) {
             throw new CatalogException(implode("\n", $problems));
         }
 
-        return new self($enemyList, $eventList, $gearList, $gearItems);
+        return new self($enemyList, $eventList, $gearList, $gearItems, $storyBook);
     }
 
     /**
@@ -98,9 +106,20 @@ final class Catalog
         return $this->events;
     }
 
+    /**
+     * A patrol event or a story event, by id.
+     */
     public function event(string $id): PatrolEvent
     {
-        return $this->events[$id] ?? throw new CatalogException(sprintf('No event "%s".', $id));
+        return $this->events[$id] ?? $this->story->event($id) ?? throw new CatalogException(sprintf('No event "%s".', $id));
+    }
+
+    /**
+     * The story path's logic, from config/story.php.
+     */
+    public function story(): StoryBook
+    {
+        return $this->story;
     }
 
     /**
@@ -293,14 +312,38 @@ final class Catalog
     }
 
     /**
+     * The story path. Its events are read like config/events.php's, and their ids are used once,
+     * across both files.
+     *
+     * @param array<array-key, mixed> $data
+     * @param array<string, Enemy> $enemies
+     * @param array<string, PatrolEvent> $events The patrol events.
+     * @param list<string> $gearIds
+     * @param list<string> $problems
+     */
+    private static function storyFrom(array $data, array $enemies, array $events, array $gearIds, array &$problems): StoryBook
+    {
+        $storyEvents = [];
+        if (is_array($data['events'] ?? null)) {
+            $storyEvents = self::eventsFrom($data['events'], $enemies, self::STORY_FILE . ': events', $problems);
+        } else {
+            $problems[] = sprintf('%s: events must hold the story events, keyed by id.', self::STORY_FILE);
+        }
+        foreach (array_keys(array_intersect_key($storyEvents, $events)) as $id) {
+            $problems[] = sprintf('%s: %s is in %s too. Each event id is used once.', self::STORY_FILE, $id, self::EVENTS_FILE);
+        }
+
+        return StoryBook::from($data, $storyEvents, $enemies, $gearIds, $problems);
+    }
+
+    /**
      * @param array<array-key, mixed> $data
      * @param array<string, Enemy> $enemies
      * @param list<string> $problems
      * @return array<string, PatrolEvent>
      */
-    private static function eventsFrom(array $data, array $enemies, array &$problems): array
+    private static function eventsFrom(array $data, array $enemies, string $where, array &$problems): array
     {
-        $where = self::EVENTS_FILE;
         if ($data === []) {
             $problems[] = sprintf('%s: no events.', $where);
         }

@@ -227,7 +227,7 @@ shows the time left when the page loaded.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
 - Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, scene-aid-station,
-  scene-safehouse, scene-garage, portrait-placeholder, portrait-harlan, portrait-starikov,
+  scene-safehouse, scene-garage, scene-night, scene-briefing, portrait-placeholder, portrait-harlan, portrait-starikov,
   portrait-reyes, portrait-dutch, the seven player portraits, the 24 enemy- images, missing, the five
   tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
 - The player's portrait is named by background, like portrait-player-nurse. The gear screens show it.
@@ -249,12 +249,15 @@ The placeholders that most need finished art, the most seen first:
 - **The seven player portraits,** one a background, on every gear screen: portrait-player-mechanic,
   portrait-player-nurse, portrait-player-hunter, portrait-player-cop, portrait-player-veteran,
   portrait-player-farmer and portrait-player-firefighter.
-- **scene-event,** shown for every patrol event. One scene serves all 40 events for now. Events can get
-  their own scenes later, by name.
+- **scene-event,** shown for every patrol event. One scene serves all 40 events and the 15 story events
+  for now. Events can get their own scenes later, by name.
+- **scene-night,** invasion night's scene cards: the first screens every new player sees. One scene
+  serves all six cards for now. Each card can get its own later, by name.
 - **scene-patrol,** the patrol screen, and **scene-town,** the town.
 - **portrait-reyes** and **scene-aid-station,** where every loss ends and most days stop at least once.
 - **portrait-dutch** and **scene-garage,** Dutch's shop, where every tier's gear is bought.
 - **scene-safehouse,** the stash. Phase 5 adds the radio net to the same room.
+- **scene-briefing,** every card of Harlan's four briefings, and their replays from Harlan's corner.
 
 ## Screenshots
 

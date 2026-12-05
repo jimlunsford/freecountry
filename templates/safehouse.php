@@ -3,14 +3,18 @@
 declare(strict_types=1);
 
 /**
- * The safehouse. For now it holds only the stash: stash an amount, take an amount out, or stash
- * everything carried. The radio net and the rest come in Phase 5.
+ * The safehouse: the stash, to stash an amount, take an amount out, or stash everything carried.
+ * Under it, Harlan's corner: every briefing the player has had, to replay with no second drop, and
+ * every intel line they have found, in order. The radio net and the rest come in Phase 5.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
  * @var string $walkIn The safehouse's opening line, from the content.
  * @var \FreeCountry\Game\Town\TownRefusal|null $blocked Why nothing can move now: a fight or an event is open.
  * @var string $reset The next daily reset, like "0400 EST".
+ * @var int $briefingsHad How many of Harlan's briefings the player has had.
+ * @var int $firstBriefingLevel The level of Harlan's first briefing.
+ * @var list<string> $intel Every intel line the player has found, in the order they found them.
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
  * @var string $resetZone
@@ -56,6 +60,12 @@ if ($blocked !== null) {
         ])
         . '</div>';
 }
+
+$bodyHtml .= $view->render('partials/harlans-corner', [
+    'briefingsHad' => $briefingsHad,
+    'firstBriefingLevel' => $firstBriefingLevel,
+    'intel' => $intel,
+]);
 
 $stashAll = match (true) {
     $blocked !== null => ['label' => 'Stash all', 'disabled' => true, 'note' => $blocked->note()],

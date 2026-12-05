@@ -136,19 +136,27 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
     Shop/               Dutch's shop: the prices (ShopRules), the day's captured piece (CapturedPiece),
                         buying and selling (Shop), and why each can refuse (ShopRefusal).
     Simulation/         The fight, day and career simulators behind bin/simulate, the careful player's
-                        gear (CarefulGear) and fight plan (FightPlan), and the targets they check.
+                        gear (CarefulGear) and fight plan (FightPlan), the story pace (StoryPace), and the
+                        targets they check.
+    Story/              The story path: what config/story.php records (StoryBook, NightPlan, BossRun), its
+                        rules (StoryRules), each player's story (Stories, PlayerStory), invasion night and
+                        its guided fight (InvasionNight, GuidedFight), Harlan's briefings (Briefings), and
+                        why each can refuse (StoryRefusal).
     Town/               The aid station and the stash, and why each can refuse (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
   Security/             Sessions and CSRF.
   Support/              Logger, error handler, small helpers.
-  View/                 Templates, asset URLs, the art helper, HUD helpers, and the words on the patrol and
-                        gear screens (PatrolText, GearText).
-templates/              Plain PHP templates. partials/ holds the scene card and its parts. email/ holds
-                        the HTML email layout. dev/ holds the dev tools.
+  View/                 Templates, asset URLs, the art helper, HUD helpers, and the words on the patrol,
+                        gear and story screens (PatrolText, GearText, StoryText).
+templates/              Plain PHP templates. partials/ holds the scene card and its parts. story/ holds the
+                        scene card screen of invasion night and the briefings. email/ holds the HTML email
+                        layout. dev/ holds the dev tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
                         gear.php gives every gear item its slot and its tier or kit grade, by content file.
+                        story.php records the story path by id: the story events and their sets, invasion
+                        night, the briefings, and the ids the boss runs, bounties and second wind use.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve, invite, admin, player, simulate.
 resources/              Data the code reads that isn't content: the hashed common password list.
@@ -224,15 +232,37 @@ docs/                   Build plan, decisions, design, content format, the build
   The mechanic's `trade_percent` works both ways. The captured piece comes from the game day alone
   (`CapturedPiece`), so every player sees the same side and slot at their own tier, and
   `player_state.captured_on` allows one a game day.
+- The story path: config/story.php names it by id, and the story section of config/balance.php gives
+  its numbers (`StoryRules`). `$app->stories()` reads and stores each player's story (player_story and
+  player_story_events). What follows from it, like the open set, the briefing that is due and the
+  current order, comes from `StoryRules`, so nothing is stored twice. Every story action locks the
+  player's day, then their patrol, then their story, and every story form carries the story's serial.
+- Invasion night: a player with no story row hasn't played it, so every new player, and every player
+  from before Phase 4, sees it first. Until it's done, the town and every game screen behind it redirect
+  to /invasion-night: config/routes.php wraps each of their routes in `NightGate`. `$app->invasionNight()`
+  plays it: scene cards, the guided fight, more cards, then Report in. The guided fight is scripted
+  (`GuidedFight`), so it never rolls and can't be lost. The night locks only the story and never
+  touches the player's day: no XP, no supplies, no patrol, no win, no drop.
+- Story events: sets open in order (decision 54). While a set is open, a patrol's event is a story event
+  from it at story.share_percent, and at waiting_share_percent once the player has the level the next
+  step waits on. It takes the place of a normal event and plays like one. It is found when its choice is
+  made, and every result of it ends with its intel line. A story patrol keeps event_id NULL and its
+  event in story_event under story_serial, so the release before can still read the row.
+- Briefings: `$app->briefings()`. Each comes at its level once its set is found, one at a time, and a
+  patrol waits for one that is due. Opening it (POST /briefing) pays its drop once into carried supplies
+  and makes its order the current order. Reading its cards (GET /briefing) pays nothing, so Skip and the
+  replays in Harlan's corner are free.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulators play a
   careful player in Dutch's weapon and armor for their level and the best kit (`CarefulGear`, decision
   44), who picks Attack, Aim or Take cover by a fight plan (`FightPlan`, decision 46), and the careers
-  buy it all at Dutch's. The simulator tests hold the Phase 2 and Phase 3 targets, and
-  docs/decisions.md keeps the latest results tables.
+  buy it all at Dutch's, open each briefing as it comes and report the story pace. The simulator tests
+  hold the Phase 2, Phase 3 and story pace targets, and docs/decisions.md keeps the latest results tables.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
   checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
   reading a new id, add it there and add a placeholder file to content-sample/.
-- Dev tools: /dev/tools, for admins, in development only. In production the route doesn't exist.
+- Dev tools: /dev/tools, for admins, in development only. In production the route doesn't exist. The
+  story tools replay invasion night, set the story step, make the next patrol a story event, set the
+  "Bakalar beaten" flag and reset the story. Every use is logged.
 - Email: code adds emails to `$app->outbox()`. They are sent after the page is out, so a page that
   sends an email takes no longer than one that doesn't. `mail.transport` "log" writes them to the log
   instead, for tests and local runs. Email templates (templates/email/) may use style attributes,

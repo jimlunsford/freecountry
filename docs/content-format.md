@@ -15,7 +15,7 @@ Leave it empty and the game uses content-sample/.
 
 ```
 content.json            The manifest.
-story/<id>.json         Story passages.
+story/<id>.json         Story passages, or scene cards shown one a screen.
 dialogue/<id>.json      Lines a character can say.
 events/<id>.json        Things that happen on patrol, with choices.
 gear/<id>.json          Gear names and card lines, a group of items to a file.
@@ -41,13 +41,13 @@ All five folders must exist, even when empty. Only `.json` files belong in them.
 
 ```json
 {
-  "format": 3,
+  "format": 4,
   "name": "Free Country content",
   "note": "Anything writers should know."
 }
 ```
 
-`"format"` is required and must be `3`. It changes only if the format changes, so the game can refuse
+`"format"` is required and must be `4`. It changes only if the format changes, so the game can refuse
 files it does not understand instead of misreading them. `"name"` and `"note"` are optional.
 
 Format 2 (Phase 2, prompt 1) made two changes. An event choice may leave out `"text"` and may add
@@ -57,11 +57,23 @@ Format 3 (Phase 3, prompt 1) added one folder, gear/, for gear names and card li
 Everything else Writing Batch 2 holds fits the dialogue format as it was: the new enemies, Dutch's lines,
 the level-up lines, the background cards and the three lines Phase 2 was missing.
 
+Format 4 (Phase 4, prompt 1) made two changes, for Writing Batch 3. A story file may hold scene cards,
+each with a line for every background where the screen shows one, and the new order the cards end with:
+see story/ below. An event may add `"intel"`, the line that ends every result of a story event: see
+events/. Everything else in the batch fits the folders as they were: the guided fight's lines, the
+bosses, the second loudspeaker set, the freed town, the holdouts, the bounty board and the second wind
+are dialogue files, and the boss gear is a gear file. One placeholder is new: `{count}`, for the bounty
+jobs.
+
 ## story/
+
+A story file holds a passage or scene cards, never both.
+
+A passage is a title and its paragraphs:
 
 ```json
 {
-  "id": "intro",
+  "id": "intercept",
   "title": "The title of the passage",
   "paragraphs": [
     "Each paragraph is one entry in this list.",
@@ -70,12 +82,54 @@ the level-up lines, the background cards and the three lines Phase 2 was missing
 }
 ```
 
-The game reads these story files by id:
+Scene cards show one a screen, in order, each with a Next button:
 
-| File | Where it shows |
-| --- | --- |
-| `story/intro.json` | Not shown yet. The style guide shows the copy in content-sample/, never the private one. |
-| `story/intercept.json` | The radio intercept on the landing page. The title is the intercept's header line, like `INTERCEPT // CITY HALL // 0400`, and each paragraph is one line of the broadcast. |
+```json
+{
+  "id": "briefing-1",
+  "cards": [
+    {
+      "paragraphs": [
+        "Each card's paragraphs show first."
+      ],
+      "backgrounds": {
+        "mechanic": "Then the line for the player's background.",
+        "nurse": "One line for each of the seven backgrounds."
+      }
+    },
+    {
+      "paragraphs": [
+        "The last card."
+      ],
+      "label": "A short line at the foot of the card."
+    }
+  ],
+  "order": "The new order the cards end with."
+}
+```
+
+- `"cards"` lists one or more cards. Each card needs `"paragraphs"`, `"backgrounds"` or both.
+- `"backgrounds"` holds one line for each background, keyed by its id: `mechanic`, `nurse`, `hunter`,
+  `cop`, `veteran`, `farmer` and `firefighter`. The player sees only the line for their own. A card with
+  backgrounds needs all seven.
+- `"label"` is optional: a short line at the foot of the card, like a sign of what comes next.
+- `"order"` is optional: Harlan's new order, which the cards end with. The game shows it on the last
+  card and then on the town screen. Only files that end with an order may have one.
+- Card titles are for the writers, not the player. They never go in the file.
+
+The game reads these story files by id. The scene card files are named in config/story.php.
+
+| File | What it holds | Where it shows |
+| --- | --- | --- |
+| `story/intercept.json` | A passage | The radio intercept on the landing page. The title is the intercept's header line, like `INTERCEPT // CITY HALL // 0400`, and each paragraph is one line of the broadcast. |
+| `story/invasion-night.json` | Cards: at least four, the first with backgrounds | Invasion night, the first screens a new player sees. The guided fight comes after card 3. The last card's button, Report in, opens the town. |
+| `story/briefing-1.json` to `story/briefing-4.json` | Cards, at least two, and an order. A card of briefing 4 has backgrounds. | Harlan's briefings at levels 2, 4, 6 and 8. Opening a briefing pays its supply drop, once, and its order goes on the town screen. The last card shows the order and the drop. Harlan's corner in the safehouse replays them. |
+| `story/bakalar.json`, `story/city-hall.json` | Cards | The boss runs. Phase 4, prompt 3 shows them. |
+| `story/bakalar-won.json` | Cards and an order | The first boss win. Phase 4, prompt 3 shows it. |
+| `story/city-hall-won.json` | Cards | The second boss win. Phase 4, prompt 3 shows it. |
+| `story/closing.json` | Cards, the last with a label | The closing card after the last boss. Phase 4, prompt 3 shows it. |
+
+`story/intro.json` is only in content-sample/, for the style guide.
 
 ## dialogue/
 
@@ -116,6 +170,14 @@ The game reads these dialogue files:
 | `dialogue/level-up.json` | `banner` | The level-up banner on a win's result screen, under the new level. The lines rotate, so a player never sees the same one twice in a row. |
 | `dialogue/backgrounds.json` | For each background, a list named by its id and one named with `_bonus` after it: `mechanic` and `mechanic_bonus`, and so on for `nurse`, `hunter`, `cop`, `veteran`, `farmer` and `firefighter` | Sign-up. Each background's card shows who the player was, then its bonus in plain words. |
 | `dialogue/dutch.json` | `walk_in`, `walk_in_mechanic`, `buy`, `sell`, `cant_afford`, `level_locked`, `pack_full`, `new_stock` | Dutch Kessler's garage, the scavenger. Phase 3, prompt 3 shows them, with the shop. `walk_in_mechanic` greets a mechanic. |
+| `dialogue/invasion-night.json` | `contact`, `attack`, `take_cover`, `bandage`, `aim`, `finish`, `win` | Invasion night's guided fight. `contact` opens the log and `win` takes the place of the enemy's `down` line. Each step's line shows above the moves, asking for one: `attack`, `take_cover`, `bandage`, `aim`, then `finish`, the second Attack. The steps are named in config/story.php. |
+| `dialogue/bakalar-boss.json`, `dialogue/city-hall-boss.json` | `contact`, `attack`, `down`, `lose` and the lists of the boss's signature move, plus `"name_in_line"` | The bosses. Phase 4, prompt 3 shows them. The Bakalar boss's signature move has `warning`, `hit_open` and `hit_cover`; the City Hall boss's has `call`, `guard_fires` and `guard_leaves`. `lose` is a line after a loss. The boss's name is written into each line. |
+| `dialogue/after-bakalar.json` | `loudspeaker` | The town's loudspeaker after the first boss, in place of `starikov.json`. Phase 4, prompt 3 shows it. |
+| `dialogue/town-freed.json` | `town` | The town after the last boss, in place of the loudspeaker. Phase 4, prompt 3. |
+| `dialogue/orders-freed.json` | `standing_orders` | Harlan's standing orders after the last boss. Phase 4, prompt 3. |
+| `dialogue/holdout.json` | `contact` | Mop-up patrols after the last boss: a holdout's contact line. Phase 4, prompt 3. |
+| `dialogue/bounties.json` | `board`, `done`, and one list for each bounty job in config/story.php, named by its id with underscores for hyphens: `riflemen`, `russia_wins` | The bounty board in the safehouse. Phase 4, prompt 2 shows it. |
+| `dialogue/second-wind.json` | `card`, `earned_board`, `earned_boss`, `holding_two`, `used`, `already_used` | The second wind. The speaker is its name. Phase 4, prompt 2 shows it. |
 
 `dialogue/sample-contact.json` is only in content-sample/, for the style guide.
 
@@ -132,8 +194,9 @@ A line can hold a placeholder in braces, like `{dmg}`. The game fills it in when
 | `{hp}` | The player's health left. |
 | `{xp}` | XP won. |
 | `{supplies}` | Supplies won, or what Dutch pays for something sold. |
+| `{count}` | How many a bounty job asks for. |
 
-Any other name in braces is an error, in dialogue and in events.
+Any other name in braces is an error, in dialogue, story and events.
 
 Each list gets only some of them. A placeholder a list doesn't get would show to players as written,
 braces and all, so it is an error too:
@@ -155,7 +218,11 @@ braces and all, so it is an error too:
 | `dutch.json`: `sell` | `{supplies}`: what Dutch pays |
 | `dutch.json`: every other list | None |
 | `starikov.json`, `harlan.json`, `safehouse.json`, `level-up.json` and `backgrounds.json` | None |
-| Events and gear | None |
+| `holdout.json`: `contact` | `{enemy}` |
+| `bounties.json`: each job's list | `{count}` |
+| `bounties.json`: `board` and `done` | None |
+| `invasion-night.json`, the bosses, `after-bakalar.json`, `town-freed.json`, `orders-freed.json` and `second-wind.json` | None |
+| Story files, events, intel and gear | None |
 
 In a log line, `{hp}` is the player's health once that line has happened: after the enemy's hit in
 `attack`, after the bandage in `bandage`. `{dmg}` in `cover_hit` is the damage that got through the
@@ -205,9 +272,14 @@ and `{cost}` the supplies it took, carried and stashed together. `healed` follow
 - What a choice does to the player (supplies or health gained or lost, a fight, which result is the
   usual one) is game logic. It lives in config/events.php, keyed by the event and choice ids, with every
   size and chance in config/balance.php. It never goes in the content file.
+- `"intel"` is the line that ends every result of a story event, whatever the choice. A story event
+  needs one, and an event on patrol has none. The player's intel list in the safehouse holds it once
+  they have found the event.
 
-The game reads one event file for every event in config/events.php, with the same choice ids. An event
-file that config/events.php doesn't have is an error too, because the game would never show it.
+The game reads one event file for every event in config/events.php, with the same choice ids, and one
+for every story event in config/story.php. Story events are `story-1` to `story-15`, in five sets of
+three, and their choices are `first` and `second`, in the batch's order. An event file that neither
+logic file has is an error too, because the game would never show it.
 
 ## gear/
 
@@ -247,13 +319,15 @@ file that config/events.php doesn't have is an error too, because the game would
 - What an item does (its slot, tier, level and numbers) is game logic. It never goes in the content file.
 
 The game reads one gear file for each key in config/gear.php, holding the same item ids in the same
-order. A gear file config/gear.php doesn't have is an error, because the game would never show it.
+order, and `gear/boss-gear.json` for the boss gear in config/story.php. A gear file neither has is an
+error, because the game would never show it.
 
 | File | What it holds |
 | --- | --- |
 | `gear/dutch-weapons.json`, `gear/dutch-armor.json` | Dutch's weapons and armor, a new one every 2 levels. Each item has its own card. |
 | `gear/kit-scope.json`, `gear/kit-trauma-kit.json`, `gear/kit-insert.json`, `gear/kit-radio.json` | The kit slot: two or three grades of each kind. Each item has its own card. |
 | `gear/drops-<faction>.json`, one for each of `russia`, `el-corredor`, `china`, `north-korea`, `iran-cells` and `la-llave` | The faction's drops: five weapons, then five armor. One card line, on the file, for all of them. |
+| `gear/boss-gear.json` | The boss gear: `bakalar-weapon`, then `city-hall-armor`. Each item has its own card. Phase 4, prompt 3 gives them their numbers. |
 
 The gear screen, the swap and leave screens and a win's drop show each item's name and card line.
 The dev tools' "Give yourself an item" list shows the names too.
@@ -300,9 +374,10 @@ It checks two things and prints every problem it finds, with the file name:
 
 1. The format: every rule on this page.
 2. What the game reads: the story, dialogue and filter files in the tables above, with every line list
-   the game reads and each enemy's `"name_in_line"`; one event file for each event in
-   config/events.php, with the same choices; one gear file for each key in config/gear.php, with the
-   same items in the same order; and only the placeholders above.
+   the game reads, each enemy's and boss's `"name_in_line"`, and each scene card file's cards, order,
+   backgrounds and label; one event file for each event in config/events.php and config/story.php, with
+   the same choices, and intel for each story event; one gear file for each key in config/gear.php and
+   one for the boss gear, with the same items in the same order; and only the placeholders above.
 
 It exits with an error if there are any. CI runs it on content-sample/ on every push, and each deploy runs
 it on the private content, so content the game can't read never goes live. The game also checks each file

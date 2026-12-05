@@ -1478,6 +1478,20 @@ select.input {
   margin-bottom: var(--space-4);
 }
 
+/* A story event's intel line under its result, and the lists in Harlan's corner. */
+.intel {
+  margin-bottom: var(--space-4);
+}
+
+.intel__list {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.intel__list li + li {
+  margin-top: var(--space-2);
+}
+
 .voice__speaker {
   color: var(--color-text);
 }

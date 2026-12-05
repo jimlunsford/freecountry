@@ -37,6 +37,11 @@ use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Shop\Shop;
 use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Story\Briefings;
+use FreeCountry\Game\Story\GuidedFight;
+use FreeCountry\Game\Story\InvasionNight;
+use FreeCountry\Game\Story\Stories;
+use FreeCountry\Game\Story\StoryRules;
 use FreeCountry\Game\Town\AidStation;
 use FreeCountry\Game\Town\Stash;
 use FreeCountry\Http\CurlHttpClient;
@@ -110,6 +115,9 @@ final class App
     private ?Stash $stash = null;
     private ?PlayerGear $playerGear = null;
     private ?Shop $shop = null;
+    private ?Stories $stories = null;
+    private ?InvasionNight $invasionNight = null;
+    private ?Briefings $briefings = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
@@ -397,7 +405,46 @@ final class App
             new Combat(CombatRules::fromBalance($this->balance()), $this->dice()),
             $this->dice(),
             $this->logger,
+            $this->stories(),
         );
+    }
+
+    /**
+     * Each player's story: invasion night, the briefings had, the story events found and the
+     * "Bakalar beaten" flag, with the story's rules.
+     */
+    public function stories(): Stories
+    {
+        return $this->stories ??= new Stories($this->db(), StoryRules::fromBalance($this->balance(), $this->catalog()->story()));
+    }
+
+    /**
+     * Invasion night: its scene cards and its guided fight.
+     */
+    public function invasionNight(): InvasionNight
+    {
+        if ($this->invasionNight === null) {
+            $plan = $this->catalog()->story()->night ?? throw new \LogicException('config/story.php has no invasion night.');
+            $this->invasionNight = new InvasionNight(
+                $this->db(),
+                $this->stories(),
+                $this->playerStates(),
+                $this->catalog(),
+                GuidedFight::from($plan, $this->stories()->rules(), $this->patrols()->combat()->rules()),
+                count($this->content()->cards($plan->cards)['cards']),
+                $this->logger,
+            );
+        }
+
+        return $this->invasionNight;
+    }
+
+    /**
+     * Harlan's briefings: opening the one that is due, and its supply drop.
+     */
+    public function briefings(): Briefings
+    {
+        return $this->briefings ??= new Briefings($this->db(), $this->playerStates(), $this->patrols(), $this->stories(), $this->logger);
     }
 
     /**

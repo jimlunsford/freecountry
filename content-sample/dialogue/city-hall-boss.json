@@ -1,0 +1,31 @@
+{
+  "id": "city-hall-boss",
+  "note": "Placeholder. The real lines are in the private content repo. A boss, for Phase 4, prompt 3. Its name is written into its lines, so they get no placeholders.",
+  "speaker": "Sample boss (city-hall-boss)",
+  "name_in_line": "the sample boss (city-hall-boss)",
+  "lines": {
+    "contact": [
+      "Placeholder boss contact line."
+    ],
+    "attack": [
+      "Placeholder boss attack line one.",
+      "Placeholder boss attack line two."
+    ],
+    "down": [
+      "Placeholder boss down line."
+    ],
+    "call": [
+      "Placeholder signature move line (call)."
+    ],
+    "guard_fires": [
+      "Placeholder signature move line (guard_fires)."
+    ],
+    "guard_leaves": [
+      "Placeholder signature move line (guard_leaves)."
+    ],
+    "lose": [
+      "Placeholder loss line one.",
+      "Placeholder loss line two."
+    ]
+  }
+}

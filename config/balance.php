@@ -349,4 +349,38 @@ return [
         // except while a fight is open or the player is out until the daily reset.
         'natural_minutes_to_full' => 240,
     ],
+
+    'story' => [
+        // Harlan's briefings, by id, in the order config/story.php gives them (decision 47): the level
+        // each calls the player in at, and its supply drop, paid once into carried supplies when the
+        // player opens it. Each briefing also waits for its set of story events (decision 54). The drops
+        // are small: about a Quiet day's keep at most, so the price pace targets hold with them.
+        'briefings' => [
+            'briefing-1' => ['level' => 2, 'drop' => 25],
+            'briefing-2' => ['level' => 4, 'drop' => 50],
+            'briefing-3' => ['level' => 6, 'drop' => 75],
+            'briefing-4' => ['level' => 8, 'drop' => 100],
+        ],
+        // City Hall opens at this level, once Bakalar is beaten (decision 47). It waits for the last set
+        // the way a briefing waits for its set. Phase 4, prompt 3 builds it.
+        'city_hall_level' => 10,
+        // The chance, in percent, that a patrol's event is a story event, while the open set has events
+        // the player hasn't found. A story event takes the place of a normal event: it never adds one.
+        'share_percent' => 75,
+        // The share while a briefing, or City Hall, waits for its set: the player has the level but
+        // not yet the set.
+        'waiting_share_percent' => 100,
+        // Invasion night's guided fight. It is scripted, never rolled: the first Attack takes this much
+        // of the scout's health, in percent, and the scout's answer this much of the player's full
+        // health. Take cover takes the cover hit. Bandage, from the soldier's kit, costs nothing and
+        // puts the player back to full. The last step's Attack finishes the scout.
+        'night' => [
+            'attack_percent' => 40,
+            'hit_percent' => 20,
+            'cover_hit_percent' => 5,
+        ],
+        // The career simulator's stand-in for the Bakalar run until Phase 4, prompt 3 builds it: the
+        // win comes this many days after the level 8 briefing (decision 48: a boss takes about 2 days).
+        'simulated_bakalar_days' => 2,
+    ],
 ];

@@ -764,6 +764,7 @@ final class ShopTest extends AccountTestCase
             new Combat(CombatRules::fromBalance($balance), $this->dice),
             $this->dice,
             $this->logger,
+            $this->stories($balance),
         );
     }
 

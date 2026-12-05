@@ -7,18 +7,19 @@ namespace FreeCountry\Content;
 use FreeCountry\Account\Background;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\LogLine;
+use FreeCountry\Game\Story\StoryBook;
 
 /**
  * What the game needs from a content folder, beyond the format: the files and line lists it
- * reads, events that match the game logic in config/events.php, and gear files that match the
- * ids in config/gear.php.
+ * reads, events that match the game logic in config/events.php and config/story.php, gear files
+ * that match the ids in config/gear.php and config/story.php, and the story path's scene cards.
  *
  * bin/content-check runs this after the format check. The deploy runs bin/content-check on the
  * private content, so content that lacks something the game reads never goes live.
  */
 final class ContentContract
 {
-    /** Story files the game reads. */
+    /** Story passages the game reads. The story path's scene cards come from config/story.php. */
     public const STORY = ['intercept'];
 
     /** Filter files the game reads. */
@@ -50,6 +51,40 @@ final class ContentContract
     ];
 
     /**
+     * Dialogue files for the story's later steps, with their line lists, for Phase 4, prompt 3: the
+     * loudspeaker after the first boss, then the freed town's lines, Harlan's freed standing orders
+     * and the holdouts' contact lines.
+     */
+    public const LATER_DIALOGUE = [
+        'after-bakalar' => ['loudspeaker'],
+        'town-freed' => ['town'],
+        'orders-freed' => ['standing_orders'],
+        'holdout' => ['contact'],
+    ];
+
+    /**
+     * The line lists in a boss's dialogue file, beside those of its signature move. The boss's name
+     * is written into each line, so the file needs "name_in_line" for the combat log's lines, but
+     * its own lines get no placeholders.
+     */
+    public const BOSS_LINES = ['contact', 'attack', 'down', 'lose'];
+
+    /** The line lists each signature move in config/story.php adds to its boss's file. */
+    public const SIGNATURE_LINES = [
+        'warned-strike' => ['warning', 'hit_open', 'hit_cover'],
+        'extra-guard' => ['call', 'guard_fires', 'guard_leaves'],
+    ];
+
+    /**
+     * The bounty board's dialogue file. It holds "board", "done", and a list for each job in
+     * config/story.php, named by the job's id with underscores for hyphens: "russia_wins".
+     */
+    public const BOUNTIES = 'bounties';
+
+    /** The line lists in the second wind's dialogue file. Its speaker is its name. */
+    public const SECOND_WIND_LINES = ['card', 'earned_board', 'earned_boss', 'holding_two', 'used', 'already_used'];
+
+    /**
      * The dialogue file with the background cards shown at sign-up. For each background it holds
      * a list named by the background's id, the card, and one named with _bonus after it, the
      * bonus in plain words: "mechanic" and "mechanic_bonus".
@@ -63,7 +98,7 @@ final class ContentContract
     public const ENEMY_LINES = ['card', 'contact', 'attack', 'down'];
 
     /** The only placeholders the game fills in, written in braces: {dmg}. */
-    public const PLACEHOLDERS = ['enemy', 'dmg', 'heal', 'cost', 'hp', 'xp', 'supplies'];
+    public const PLACEHOLDERS = ['enemy', 'dmg', 'heal', 'cost', 'hp', 'xp', 'supplies', 'count'];
 
     /** What the game fills in the result headlines. Only a win has XP and supplies to show. */
     public const AFTER_THE_FIGHT_FILLS = [
@@ -118,6 +153,7 @@ final class ContentContract
         try {
             return [
                 ...self::missing($content, 'story', self::STORY),
+                ...self::storyProblems($content, $catalog),
                 ...self::missing($content, 'filters', self::FILTERS),
                 ...self::dialogueProblems($content, $catalog),
                 ...self::eventProblems($content, $catalog),
@@ -141,8 +177,89 @@ final class ContentContract
         foreach (array_keys($catalog->enemies()) as $enemy) {
             $files[$enemy] = self::ENEMY_LINES;
         }
+        foreach (self::storyFills($catalog->story()) as $id => $lists) {
+            $files[$id] = array_keys($lists);
+        }
 
         return $files;
+    }
+
+    /**
+     * The story path's scene card files, from config/story.php, with what each must hold: at least
+     * "min" cards, an "order" when the cards end with one (and none when they don't, since the game
+     * would never show it), a line for each background on the first card ("first") or on some card
+     * ("some"), and a label on the last card.
+     *
+     * @return array<string, array{min: int, order: bool, backgrounds: 'first'|'some'|null, label: bool}>
+     */
+    public static function storyCards(StoryBook $story): array
+    {
+        $files = [];
+        if ($story->night !== null) {
+            $files[$story->night->cards] = ['min' => $story->night->fightAfter + 1, 'order' => false, 'backgrounds' => 'first', 'label' => false];
+        }
+        $last = array_key_last($story->briefings);
+        foreach ($story->briefings as $number => $briefing) {
+            // Reaching a briefing's last card pays its drop, so a briefing has a card before it.
+            $files[$briefing] = ['min' => 2, 'order' => true, 'backgrounds' => $number === $last ? 'some' : null, 'label' => false];
+        }
+        $first = $story->firstRun();
+        foreach ($story->runs as $run) {
+            $files[$run->id] = ['min' => 1, 'order' => false, 'backgrounds' => null, 'label' => false];
+            $files[$run->wonCards()] = ['min' => 1, 'order' => $run === $first, 'backgrounds' => null, 'label' => false];
+        }
+        if ($story->closing !== null) {
+            $files[$story->closing] = ['min' => 1, 'order' => false, 'backgrounds' => null, 'label' => true];
+        }
+
+        return $files;
+    }
+
+    /**
+     * The story path's dialogue files, from config/story.php and LATER_DIALOGUE, with what the
+     * game fills in each list: {enemy} in the holdouts' lines and {count} in the bounty jobs.
+     * Everything else gets none.
+     *
+     * @return array<string, array<string, list<string>>>
+     */
+    private static function storyFills(StoryBook $story): array
+    {
+        if ($story->isEmpty()) {
+            return [];
+        }
+
+        $files = [];
+        foreach (self::LATER_DIALOGUE as $id => $lists) {
+            $files[$id] = array_fill_keys($lists, []);
+        }
+        $files['holdout']['contact'] = ['enemy'];
+
+        if ($story->night !== null) {
+            $files[$story->night->lines] = array_fill_keys($story->night->lineLists(), []);
+        }
+        foreach ($story->runs as $run) {
+            $files[$run->boss] = array_fill_keys([...self::BOSS_LINES, ...(self::SIGNATURE_LINES[$run->signature] ?? [])], []);
+        }
+        if ($story->bounties !== []) {
+            $bounties = ['board' => []];
+            foreach ($story->bounties as $job) {
+                $bounties[self::bountyList($job)] = ['count'];
+            }
+            $files[self::BOUNTIES] = $bounties + ['done' => []];
+        }
+        if ($story->secondWind !== null) {
+            $files[$story->secondWind] = array_fill_keys(self::SECOND_WIND_LINES, []);
+        }
+
+        return $files;
+    }
+
+    /**
+     * The bounty board's line list for a job: its id with underscores for hyphens.
+     */
+    public static function bountyList(string $job): string
+    {
+        return str_replace('-', '_', $job);
     }
 
     /**
@@ -195,7 +312,7 @@ final class ContentContract
             $files[$id] = $enemy;
         }
 
-        return $files;
+        return $files + self::storyFills($catalog->story());
     }
 
     /**
@@ -231,7 +348,7 @@ final class ContentContract
                     $problems[] = sprintf('dialogue/%s.json: no "%s" lines. The game reads them.', $id, $key);
                 }
             }
-            if (array_key_exists($id, $catalog->enemies()) && $dialogue['name_in_line'] === null) {
+            if ((array_key_exists($id, $catalog->enemies()) || in_array($id, self::bosses($catalog), true)) && $dialogue['name_in_line'] === null) {
                 $problems[] = sprintf(
                     'dialogue/%s.json: no "name_in_line". The game puts it in place of {enemy}, like "the recon scout".',
                     $id,
@@ -243,40 +360,72 @@ final class ContentContract
     }
 
     /**
+     * The bosses of the runs in config/story.php.
+     *
      * @return list<string>
      */
-    private static function eventProblems(ContentLoader $content, Catalog $catalog): array
+    private static function bosses(Catalog $catalog): array
     {
-        $logic = $catalog->events();
-        $present = $content->ids('events');
-        $problems = [];
+        return array_values(array_map(static fn ($run): string => $run->boss, $catalog->story()->runs));
+    }
 
-        foreach (array_diff(array_keys($logic), $present) as $id) {
-            $problems[] = sprintf('events/%s.json is missing. config/events.php has this event.', $id);
-        }
-        foreach (array_diff($present, array_keys($logic)) as $id) {
-            $problems[] = sprintf('events/%s.json: config/events.php has no event "%s", so the game would never show it.', $id, $id);
+    /**
+     * Each story file of scene cards the game reads, holding what storyCards() asks of it, with a
+     * line for every background wherever a card has backgrounds.
+     *
+     * @return list<string>
+     */
+    private static function storyProblems(ContentLoader $content, Catalog $catalog): array
+    {
+        $files = self::storyCards($catalog->story());
+        $present = $content->ids('story');
+        $problems = self::missing($content, 'story', array_keys($files));
+        foreach (self::STORY as $id) {
+            if (in_array($id, $present, true) && array_key_exists('cards', $content->get('story', $id))) {
+                $problems[] = sprintf('story/%s.json: must be a passage, with "title" and "paragraphs".', $id);
+            }
         }
 
-        foreach ($logic as $id => $event) {
+        $backgrounds = array_map(static fn (Background $background): string => $background->value, Background::cases());
+        foreach ($files as $id => $rule) {
             if (!in_array($id, $present, true)) {
                 continue;
             }
-
-            $choices = $content->event($id)['choices'];
-
-            foreach (array_diff($event->choiceIds(), array_column($choices, 'id')) as $choiceId) {
-                $problems[] = sprintf('events/%s.json: no choice "%s". config/events.php has it.', $id, $choiceId);
+            if (!array_key_exists('cards', $content->get('story', $id))) {
+                $problems[] = sprintf('story/%s.json: must hold scene cards, in "cards".', $id);
+                continue;
             }
-            foreach ($choices as $choice) {
-                $rule = $event->choice($choice['id']);
-                if ($rule === null) {
-                    $problems[] = sprintf('events/%s.json: choice "%s" is not in config/events.php.', $id, $choice['id']);
-                } elseif ($choice['sometimes'] !== [] && !$rule->isTwoWay()) {
+
+            $story = $content->cards($id);
+            $cards = $story['cards'];
+            if (count($cards) < $rule['min']) {
+                $problems[] = sprintf('story/%s.json: needs at least %d cards. It has %d.', $id, $rule['min'], count($cards));
+            }
+            if ($rule['order'] && $story['order'] === null) {
+                $problems[] = sprintf('story/%s.json: needs an "order", the new order the cards end with.', $id);
+            }
+            if (!$rule['order'] && $story['order'] !== null) {
+                $problems[] = sprintf('story/%s.json: has an "order", but the game shows one only for the briefings and the first run\'s win.', $id);
+            }
+            if ($rule['label'] && $cards[count($cards) - 1]['label'] === null) {
+                $problems[] = sprintf('story/%s.json: the last card needs a "label".', $id);
+            }
+
+            $with = array_keys(array_filter($cards, static fn (array $card): bool => $card['backgrounds'] !== []));
+            if ($rule['backgrounds'] === 'first' && !in_array(0, $with, true)) {
+                $problems[] = sprintf('story/%s.json: the first card needs "backgrounds", a line for each background.', $id);
+            }
+            if ($rule['backgrounds'] === 'some' && $with === []) {
+                $problems[] = sprintf('story/%s.json: a card needs "backgrounds", a line for each background.', $id);
+            }
+            foreach ($with as $number) {
+                $keys = array_keys($cards[$number]['backgrounds']);
+                if (array_diff($backgrounds, $keys) !== [] || array_diff($keys, $backgrounds) !== []) {
                     $problems[] = sprintf(
-                        'events/%s.json: choice "%s" has "sometimes" lines, but config/events.php says it always ends the same way.',
+                        'story/%s.json card %d: "backgrounds" needs a line for each background, %s, and no other.',
                         $id,
-                        $choice['id'],
+                        $number + 1,
+                        implode(', ', $backgrounds),
                     );
                 }
             }
@@ -286,19 +435,102 @@ final class ContentContract
     }
 
     /**
-     * One gear file for each key in config/gear.php, holding the same item ids in the same order,
-     * and no gear file the game would never show.
+     * One event file for each event in config/events.php and each story event in config/story.php,
+     * with the same choices, and no event file the game would never show. A story event has an
+     * "intel" line, and a patrol event has none.
+     *
+     * @return list<string>
+     */
+    private static function eventProblems(ContentLoader $content, Catalog $catalog): array
+    {
+        $story = $catalog->story()->events;
+        $logic = $catalog->events() + $story;
+        $present = $content->ids('events');
+        $problems = [];
+
+        foreach (array_diff(array_keys($logic), $present) as $id) {
+            $problems[] = sprintf('events/%s.json is missing. %s has this event.', $id, self::eventFile($id, $story));
+        }
+        foreach (array_diff($present, array_keys($logic)) as $id) {
+            $problems[] = sprintf('events/%s.json: config/events.php and config/story.php have no event "%s", so the game would never show it.', $id, $id);
+        }
+
+        foreach ($logic as $id => $event) {
+            if (!in_array($id, $present, true)) {
+                continue;
+            }
+
+            $file = self::eventFile($id, $story);
+            $words = $content->event($id);
+            $choices = $words['choices'];
+
+            if (isset($story[$id]) && $words['intel'] === null) {
+                $problems[] = sprintf('events/%s.json: a story event needs "intel", the line that ends every result.', $id);
+            }
+            if (!isset($story[$id]) && $words['intel'] !== null) {
+                $problems[] = sprintf('events/%s.json: has "intel", but only story events show it.', $id);
+            }
+
+            foreach (array_diff($event->choiceIds(), array_column($choices, 'id')) as $choiceId) {
+                $problems[] = sprintf('events/%s.json: no choice "%s". %s has it.', $id, $choiceId, $file);
+            }
+            foreach ($choices as $choice) {
+                $rule = $event->choice($choice['id']);
+                if ($rule === null) {
+                    $problems[] = sprintf('events/%s.json: choice "%s" is not in %s.', $id, $choice['id'], $file);
+                } elseif ($choice['sometimes'] !== [] && !$rule->isTwoWay()) {
+                    $problems[] = sprintf(
+                        'events/%s.json: choice "%s" has "sometimes" lines, but %s says it always ends the same way.',
+                        $id,
+                        $choice['id'],
+                        $file,
+                    );
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param array<string, mixed> $story
+     */
+    private static function eventFile(string $id, array $story): string
+    {
+        return 'config/' . (isset($story[$id]) ? Catalog::STORY_FILE : Catalog::EVENTS_FILE);
+    }
+
+    /**
+     * The gear files the game reads, by file, with their item ids in order: one for each key in
+     * config/gear.php, and gear/boss-gear.json for the boss gear in config/story.php.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function gear(Catalog $catalog): array
+    {
+        $files = $catalog->gear();
+        $bossGear = array_keys($catalog->story()->bossGear);
+        if ($bossGear !== []) {
+            $files[StoryBook::BOSS_GEAR_FILE] = $bossGear;
+        }
+
+        return $files;
+    }
+
+    /**
+     * One gear file for each key in config/gear.php, and one for the boss gear in config/story.php,
+     * holding the same item ids in the same order, and no gear file the game would never show.
      *
      * @return list<string>
      */
     private static function gearProblems(ContentLoader $content, Catalog $catalog): array
     {
-        $logic = $catalog->gear();
+        $logic = self::gear($catalog);
         $present = $content->ids('gear');
         $problems = [];
 
         foreach (array_diff(array_keys($logic), $present) as $id) {
-            $problems[] = sprintf('gear/%s.json is missing. config/gear.php has it.', $id);
+            $problems[] = sprintf('gear/%s.json is missing. %s has it.', $id, self::gearFile($id));
         }
         foreach (array_diff($present, array_keys($logic)) as $id) {
             $problems[] = sprintf('gear/%s.json: config/gear.php has no "%s", so the game would never show it.', $id, $id);
@@ -311,9 +543,10 @@ final class ContentContract
             $ids = array_column($content->gear($id)['items'], 'id');
             if ($ids !== $items) {
                 $problems[] = sprintf(
-                    'gear/%s.json: the items must be %s, in that order, as in config/gear.php. They are %s.',
+                    'gear/%s.json: the items must be %s, in that order, as in %s. They are %s.',
                     $id,
                     implode(', ', $items),
+                    self::gearFile($id),
                     implode(', ', $ids),
                 );
             }
@@ -322,9 +555,14 @@ final class ContentContract
         return $problems;
     }
 
+    private static function gearFile(string $id): string
+    {
+        return 'config/' . ($id === StoryBook::BOSS_GEAR_FILE ? Catalog::STORY_FILE : Catalog::GEAR_FILE);
+    }
+
     /**
      * Placeholders the game doesn't know, and known ones in a list the game doesn't fill them in.
-     * Event text and gear get none.
+     * Story cards, event text, intel and gear get none.
      *
      * @return list<string>
      */
@@ -339,11 +577,36 @@ final class ContentContract
                 }
             }
         }
+        foreach ($content->ids('story') as $id) {
+            $story = $content->get('story', $id);
+            $lines = [];
+            if (array_key_exists('cards', $story)) {
+                $cards = $content->cards($id);
+                foreach ($cards['cards'] as $card) {
+                    array_push($lines, ...$card['paragraphs'], ...array_values($card['backgrounds']));
+                    if ($card['label'] !== null) {
+                        $lines[] = $card['label'];
+                    }
+                }
+                if ($cards['order'] !== null) {
+                    $lines[] = $cards['order'];
+                }
+            } else {
+                $passage = $content->story($id);
+                $lines = [$passage['title'], ...$passage['paragraphs']];
+            }
+            foreach ($lines as $line) {
+                array_push($problems, ...self::lineProblems('story/' . $id . '.json', $line, []));
+            }
+        }
         foreach ($content->ids('events') as $id) {
             $event = $content->event($id);
             $lines = [$event['title'], ...$event['text']];
             foreach ($event['choices'] as $choice) {
                 array_push($lines, $choice['label'], ...$choice['text'], ...$choice['sometimes']);
+            }
+            if ($event['intel'] !== null) {
+                $lines[] = $event['intel'];
             }
             foreach ($lines as $line) {
                 array_push($problems, ...self::lineProblems('events/' . $id . '.json', $line, []));

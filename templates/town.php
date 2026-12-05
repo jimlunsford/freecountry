@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * The town: the player's day at a glance with Stash all under it, Harlan's standing order and
- * Starikov's loudspeaker line for the game day, and the ways out: patrol, the aid station and
- * Dutch's shop, the scavenger.
+ * The town: the player's day at a glance with Stash all under it, Harlan's orders and Starikov's
+ * loudspeaker line for the game day, and the ways out: patrol, the aid station and Dutch's shop,
+ * the scavenger.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
@@ -15,7 +15,8 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\Town\TownRefusal|null $aidBlocked Why no heal can happen now, if so.
  * @var \FreeCountry\Game\Town\TownRefusal|null $stashBlocked Why nothing can be stashed now, if so.
  * @var array{kind: string, text: string}|null $flash
- * @var array{speaker: string, line: string} $order Harlan's standing order for the game day.
+ * @var array{speaker: string, standing: string, current: string|null, due: array{story: int, briefing: int, note: string|null}|null, bakalar: bool} $orders
+ *     Harlan's panel. See partials/orders.php.
  * @var array{speaker: string, line: string} $broadcast Starikov's loudspeaker line for the game day.
  * @var string $resetTime
  * @var string $resetZone
@@ -41,14 +42,7 @@ if ($state->outUntilReset) {
     ]);
 }
 
-$bodyHtml .= $view->render('partials/voice', [
-    'id' => 'orders-title',
-    'headingLevel' => 2,
-    'title' => 'Standing orders',
-    'speaker' => $order['speaker'],
-    'line' => $order['line'],
-    'art' => 'portrait-harlan',
-]);
+$bodyHtml .= $view->render('partials/orders', $orders);
 $bodyHtml .= $view->render('partials/voice', [
     'id' => 'loudspeaker-title',
     'headingLevel' => 2,

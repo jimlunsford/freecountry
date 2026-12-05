@@ -436,6 +436,7 @@ final class AidStationTest extends AccountTestCase
             new Combat(CombatRules::fromBalance($balance), $dice),
             $dice,
             $this->logger,
+            $this->stories($balance),
         );
 
         return new AidStation($this->db, $this->states(), $patrols, $this->logger);

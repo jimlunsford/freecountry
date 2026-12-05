@@ -760,6 +760,7 @@ final class PlayerGearTest extends AccountTestCase
             new Combat(CombatRules::fromBalance($balance), $this->dice),
             $this->dice,
             $this->logger,
+            $this->stories($balance),
         );
     }
 

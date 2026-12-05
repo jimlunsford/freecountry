@@ -30,34 +30,208 @@ final class ContentContractTest extends TestCase
     {
         $content = new ContentLoader(self::SAMPLE);
         $catalog = Catalog::load(self::CONFIG);
+        $story = $catalog->story();
 
-        $logic = array_keys($catalog->events());
+        $logic = [...array_keys($catalog->events()), ...array_keys($story->events)];
         sort($logic);
-        self::assertSame($logic, $content->ids('events'));
+        self::assertSame($logic, $content->ids('events'), 'One event file for each patrol event and story event.');
 
-        foreach ($catalog->events() as $id => $event) {
+        foreach ($catalog->events() + $story->events as $id => $event) {
             self::assertSame(
                 $event->choiceIds(),
                 array_column($content->event($id)['choices'], 'id'),
                 'The choices of ' . $id,
             );
+            self::assertSame(isset($story->events[$id]), $content->event($id)['intel'] !== null, 'Intel for story events only: ' . $id);
         }
 
         foreach (array_keys($catalog->enemies()) as $id) {
             self::assertContains($id, $content->ids('dialogue'), 'Every enemy has a dialogue file.');
         }
 
-        $gear = array_keys($catalog->gear());
+        $gear = array_keys(ContentContract::gear($catalog));
         sort($gear);
         self::assertSame($gear, $content->ids('gear'));
-        foreach ($catalog->gear() as $id => $items) {
+        foreach (ContentContract::gear($catalog) as $id => $items) {
             self::assertSame($items, array_column($content->gear($id)['items'], 'id'), 'The items of ' . $id);
+        }
+
+        $cards = ContentContract::storyCards($story);
+        $passages = array_diff($content->ids('story'), array_keys($cards));
+        sort($passages);
+        self::assertSame(['intercept', 'intro'], $passages, 'Every other story file is a scene card file the logic names.');
+        foreach ($cards as $id => $rule) {
+            self::assertGreaterThanOrEqual($rule['min'], count($content->cards($id)['cards']), $id);
+        }
+
+        foreach (ContentContract::dialogue($catalog) as $id => $lists) {
+            self::assertSame([], array_diff($lists, array_keys($content->dialogue($id)['lines'])), 'Every list the logic names, in dialogue/' . $id . '.json');
         }
 
         $backgrounds = $content->dialogue(ContentContract::BACKGROUNDS)['lines'];
         foreach (Background::cases() as $background) {
             self::assertArrayHasKey($background->value, $backgrounds, 'Every background has a card.');
             self::assertArrayHasKey($background->value . '_bonus', $backgrounds, 'And its bonus in plain words.');
+        }
+    }
+
+    public function testTheStoryLogicNamesTheIdsThePromptGives(): void
+    {
+        $story = Catalog::load(self::CONFIG)->story();
+
+        self::assertSame(array_map(static fn (int $n): string => 'story-' . $n, range(1, 15)), array_keys($story->events));
+        self::assertSame(['set-1', 'set-2', 'set-3', 'set-4', 'set-5'], $story->setIds());
+        foreach (array_values($story->sets) as $number => $events) {
+            self::assertSame(
+                array_map(static fn (int $n): string => 'story-' . $n, range($number * 3 + 1, $number * 3 + 3)),
+                $events,
+                'Three events a set, numbered as the batch numbers them.',
+            );
+        }
+        foreach ($story->events as $id => $event) {
+            self::assertSame(['first', 'second'], $event->choiceIds(), $id);
+        }
+
+        self::assertNotNull($story->night);
+        self::assertSame('invasion-night', $story->night->cards);
+        self::assertSame('recon-scout', $story->night->enemy);
+        self::assertSame(
+            ['attack', 'take-cover', 'bandage', 'aim', 'attack'],
+            array_map(static fn ($move): string => $move->value, array_values($story->night->steps)),
+            'Attack twice, to open and to finish after Aim, and every other move once. No Fall back or Fight it out.',
+        );
+        self::assertSame(['briefing-1', 'briefing-2', 'briefing-3', 'briefing-4'], $story->briefings);
+        self::assertSame(['bakalar', 'city-hall'], array_keys($story->runs));
+        self::assertSame('bakalar-boss', $story->runs['bakalar']->boss);
+        self::assertSame('city-hall-boss', $story->runs['city-hall']->boss);
+        self::assertSame(['bakalar-weapon', 'city-hall-armor'], array_keys($story->bossGear));
+        self::assertSame('weapon', $story->bossGear['bakalar-weapon']->value);
+        self::assertSame('armor', $story->bossGear['city-hall-armor']->value);
+        self::assertSame(
+            ['riflemen', 'scouts', 'russia-wins', 'corredor-wins', 'wins', 'events', 'no-bandage', 'aimed-shot', 'steady-shot', 'no-fall-back', 'stash', 'other-wins'],
+            $story->bounties,
+        );
+        self::assertSame('second-wind', $story->secondWind);
+    }
+
+    public function testEveryStoryFileTheLogicNamesIsRequired(): void
+    {
+        $problems = implode("\n", ContentContract::problems(new ContentLoader($this->content([])), self::storyCatalog()));
+
+        foreach ([
+            'story/night.json is missing.',
+            'story/briefing.json is missing.',
+            'story/first-run.json is missing.',
+            'story/first-run-won.json is missing.',
+            'story/the-end.json is missing.',
+            'dialogue/night.json is missing.',
+            'dialogue/big-boss.json is missing.',
+            'dialogue/bounties.json is missing.',
+            'dialogue/wind.json is missing.',
+            'dialogue/after-bakalar.json is missing.',
+            'dialogue/town-freed.json is missing.',
+            'dialogue/orders-freed.json is missing.',
+            'dialogue/holdout.json is missing.',
+            'events/tip-off.json is missing. config/story.php has this event.',
+            'events/ambush.json is missing. config/events.php has this event.',
+            'gear/boss-gear.json is missing. config/story.php has it.',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $problems);
+        }
+    }
+
+    public function testChecksWhatEachStoryFileHolds(): void
+    {
+        $card = ['paragraphs' => ['P']];
+        $backgrounds = array_fill_keys(array_map(static fn (Background $background): string => $background->value, Background::cases()), 'B');
+        $dir = $this->content([
+            'story/night.json' => (string) json_encode(['id' => 'night', 'cards' => [$card, ['paragraphs' => ['P'], 'backgrounds' => $backgrounds]]]),
+            'story/briefing.json' => (string) json_encode(['id' => 'briefing', 'cards' => [$card]]),
+            'story/first-run.json' => (string) json_encode(['id' => 'first-run', 'cards' => [$card], 'order' => 'O']),
+            'story/first-run-won.json' => (string) json_encode(['id' => 'first-run-won', 'cards' => [['backgrounds' => ['nurse' => 'N', 'pilot' => 'P']]], 'order' => 'O']),
+            'story/the-end.json' => (string) json_encode(['id' => 'the-end', 'cards' => [$card + ['label' => 'L'], $card]]),
+            'story/intercept.json' => (string) json_encode(['id' => 'intercept', 'cards' => [$card]]),
+            'events/tip-off.json' => self::event('tip-off', ['first' => [], 'second' => []]),
+            'events/ambush.json' => (string) json_encode([
+                'id' => 'ambush',
+                'title' => 'T',
+                'text' => ['P'],
+                'choices' => [['id' => 'fight', 'label' => 'A'], ['id' => 'hide', 'label' => 'B']],
+                'intel' => 'Never shown.',
+            ]),
+            'dialogue/big-boss.json' => (string) json_encode(['id' => 'big-boss', 'speaker' => 'S', 'lines' => [
+                'contact' => ['C'], 'attack' => ['A'], 'down' => ['D'], 'lose' => ['L'], 'warning' => ['W'], 'hit_open' => ['H'],
+            ]]),
+            'dialogue/bounties.json' => (string) json_encode(['id' => 'bounties', 'speaker' => 'S', 'lines' => ['board' => ['B'], 'wins' => ['W'], 'done' => ['D']]]),
+            'gear/boss-gear.json' => '{"id": "boss-gear", "items": [{"id": "rifle", "name": "N", "card": "C"}]}',
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), self::storyCatalog());
+
+        foreach ([
+            'story/night.json: the first card needs "backgrounds", a line for each background.',
+            'story/briefing.json: needs at least 2 cards. It has 1.',
+            'story/briefing.json: needs an "order", the new order the cards end with.',
+            'story/briefing.json: a card needs "backgrounds", a line for each background.',
+            'story/first-run.json: has an "order", but the game shows one only for the briefings and the first run\'s win.',
+            'story/first-run-won.json card 1: "backgrounds" needs a line for each background, mechanic, nurse, hunter, cop, veteran, farmer, firefighter, and no other.',
+            'story/the-end.json: the last card needs a "label".',
+            'story/intercept.json: must be a passage, with "title" and "paragraphs".',
+            'events/tip-off.json: a story event needs "intel", the line that ends every result.',
+            'events/ambush.json: has "intel", but only story events show it.',
+            'dialogue/big-boss.json: no "hit_cover" lines. The game reads them.',
+            'dialogue/big-boss.json: no "name_in_line". The game puts it in place of {enemy}, like "the recon scout".',
+            'dialogue/bounties.json: no "no_bandage" lines. The game reads them.',
+            'gear/boss-gear.json: the items must be boss-rifle, in that order, as in config/story.php. They are rifle.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        self::assertStringNotContainsString('story/night.json: needs at least', implode("\n", $problems), 'Two cards: one before the fight and one after.');
+    }
+
+    public function testEachStoryListGetsOnlyItsOwnPlaceholders(): void
+    {
+        $dir = $this->content([
+            'dialogue/bounties.json' => (string) json_encode(['id' => 'bounties', 'speaker' => 'S', 'lines' => [
+                'board' => ['{count} new jobs.'],
+                'wins' => ['Win {count} fights.'],
+                'no_bandage' => ['Win without a Bandage, {count} time.'],
+                'done' => ['Done, {enemy}.'],
+            ]]),
+            'dialogue/holdout.json' => (string) json_encode(['id' => 'holdout', 'speaker' => 'S', 'lines' => ['contact' => ['{enemy} holds a corner.', '{enemy} at {hp}.']]]),
+            'dialogue/big-boss.json' => (string) json_encode(['id' => 'big-boss', 'speaker' => 'S', 'name_in_line' => 'the boss', 'lines' => ['contact' => ['{enemy} waits.'], 'attack' => ['Hits for {dmg}.']]]),
+            'dialogue/night.json' => (string) json_encode(['id' => 'night', 'speaker' => 'S', 'lines' => ['shoot' => ['Shoot {enemy}!']]]),
+            'dialogue/wind.json' => (string) json_encode(['id' => 'wind', 'speaker' => 'S', 'lines' => ['used' => ['Back at {hp}.']]]),
+            'story/night.json' => (string) json_encode(['id' => 'night', 'cards' => [['paragraphs' => ['Meet {enemy}.'], 'label' => 'Soon, {xp}.']], 'order' => 'Get {count}.']),
+            'events/tip-off.json' => (string) json_encode([
+                'id' => 'tip-off',
+                'title' => 'T',
+                'text' => ['P'],
+                'choices' => [['id' => 'first', 'label' => 'A'], ['id' => 'second', 'label' => 'B']],
+                'intel' => 'You have {supplies}.',
+            ]),
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), self::storyCatalog());
+
+        foreach ([
+            'dialogue/bounties.json "board": {count} would show as written. The game fills in no placeholders here.',
+            'dialogue/bounties.json "done": {enemy} would show as written. The game fills in no placeholders here.',
+            'dialogue/holdout.json "contact": {hp} would show as written. The game fills in only {enemy} here.',
+            'dialogue/big-boss.json "contact": {enemy} would show as written. The game fills in no placeholders here.',
+            'dialogue/big-boss.json "attack": {dmg} would show as written. The game fills in no placeholders here.',
+            'dialogue/night.json "shoot": {enemy} would show as written. The game fills in no placeholders here.',
+            'dialogue/wind.json "used": {hp} would show as written. The game fills in no placeholders here.',
+            'story/night.json: {enemy} would show as written. The game fills in no placeholders here.',
+            'story/night.json: {xp} would show as written. The game fills in no placeholders here.',
+            'story/night.json: {count} would show as written. The game fills in no placeholders here.',
+            'events/tip-off.json: {supplies} would show as written. The game fills in no placeholders here.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        $placeholders = implode("\n", $problems);
+        foreach (['"wins": {count}', '"no_bandage": {count}', '"contact": {enemy} would show as written. The game fills in only'] as $fine) {
+            self::assertStringNotContainsString($fine, $placeholders, $fine . ' uses only what the game fills in.');
         }
     }
 
@@ -233,7 +407,7 @@ final class ContentContractTest extends TestCase
             'dialogue/grunt.json: no "name_in_line". The game puts it in place of {enemy}',
             'dialogue/harlan.json: no "standing_orders" lines.',
             'events/quiet.json is missing. config/events.php has this event.',
-            'events/stray.json: config/events.php has no event "stray"',
+            'events/stray.json: config/events.php and config/story.php have no event "stray"',
             'events/ambush.json: no choice "fight".',
             'events/ambush.json: choice "flee" is not in config/events.php.',
         ] as $expected) {
@@ -276,7 +450,7 @@ final class ContentContractTest extends TestCase
         $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
 
         self::assertContains(
-            'dialogue/grunt.json "attack": unknown placeholder {damage}. The game fills in only {enemy}, {dmg}, {heal}, {cost}, {hp}, {xp}, {supplies}.',
+            'dialogue/grunt.json "attack": unknown placeholder {damage}. The game fills in only {enemy}, {dmg}, {heal}, {cost}, {hp}, {xp}, {supplies}, {count}.',
             $problems,
         );
         self::assertStringContainsString('events/quiet.json: unknown placeholder {days}.', implode("\n", $problems));
@@ -363,6 +537,42 @@ final class ContentContractTest extends TestCase
         );
     }
 
+    /**
+     * A catalog with a small story: two story events in two sets, one briefing and one run.
+     */
+    private static function storyCatalog(): Catalog
+    {
+        return Catalog::fromArrays(
+            ['grunt' => ['faction' => 'russia', 'role' => 'rifleman']],
+            [
+                'ambush' => [
+                    'fight' => ['always' => ['fight' => 'grunt']],
+                    'hide' => ['usually' => [], 'sometimes' => ['fight' => 'grunt']],
+                ],
+            ],
+            ['dutch-weapons' => ['farm-shotgun' => ['slot' => 'weapon', 'tier' => 1]]],
+            [
+                'events' => [
+                    'tip-off' => [
+                        'first' => ['always' => []],
+                        'second' => ['usually' => [], 'sometimes' => ['fight' => 'grunt']],
+                    ],
+                    'last-word' => ['first' => ['always' => ['gain_supplies' => 'small']]],
+                ],
+                'sets' => ['set-1' => ['tip-off'], 'set-2' => ['last-word']],
+                'invasion_night' => ['cards' => 'night', 'fight_after' => 1, 'enemy' => 'grunt', 'lines' => 'night', 'steps' => ['shoot' => 'attack']],
+                'briefings' => ['briefing'],
+                'runs' => [
+                    'first-run' => ['guards' => ['grunt', 'grunt'], 'boss' => 'big-boss', 'signature' => 'warned-strike', 'gear' => 'boss-rifle'],
+                ],
+                'boss_gear' => ['boss-rifle' => 'weapon'],
+                'closing' => 'the-end',
+                'bounties' => ['wins', 'no-bandage'],
+                'second_wind' => 'wind',
+            ],
+        );
+    }
+
     private static function catalog(): Catalog
     {
         return Catalog::fromArrays(
@@ -393,7 +603,7 @@ final class ContentContractTest extends TestCase
     private function content(array $files): string
     {
         $dir = $this->makeTempDirectory();
-        $files += ['content.json' => '{"format": 3}'];
+        $files += ['content.json' => '{"format": ' . ContentLoader::FORMAT . '}'];
         foreach (ContentLoader::TYPES as $type) {
             mkdir($dir . '/' . $type);
         }

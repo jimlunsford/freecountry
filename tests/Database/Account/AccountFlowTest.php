@@ -99,6 +99,12 @@ final class AccountFlowTest extends AccountTestCase
         $this->assertRedirect('/town', $browser->post('/login', ['email' => 'ash@example.com', 'password' => self::PASSWORD, 'remember' => '1']));
         self::assertArrayHasKey(self::REMEMBER, $browser->cookies);
 
+        // The first visit opens invasion night, before the town (decision 55). InvasionNightFlowTest
+        // plays it through. Here it is marked done.
+        $this->assertRedirect('/invasion-night', $browser->get('/town'));
+        self::assertStringContainsString('<title>Invasion night | Free Country</title>', $browser->get('/invasion-night')->body);
+        $this->stories()->setStep($this->players()->findByEmail('ash@example.com')->id ?? 0, 0, 0, $this->now);
+
         $town = $browser->get('/town');
         self::assertSame(200, $town->status);
         foreach (['Ash, Hunter', 'Health', 'Standing orders', 'Loudspeaker', 'New day at 0400 EST', 'Log out', 'class="tabbar"'] as $expected) {

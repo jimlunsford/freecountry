@@ -63,9 +63,12 @@ final class PatrolText
     /**
      * The whole log, oldest first, as the player reads it: with the cop's line when they moved first.
      *
+     * @param array<string, array{string, string}> $own Lines to show in place of the usual ones, by log
+     *     line: the dialogue file and its list. Invasion night's guided fight has its own contact and
+     *     down lines.
      * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
      */
-    public function log(Fight $fight): array
+    public function log(Fight $fight, array $own = []): array
     {
         $rows = [];
         $name = $this->enemyInLine($fight->enemyId);
@@ -73,7 +76,7 @@ final class PatrolText
             $rows[] = [
                 'time' => $this->clock->time(new \DateTimeImmutable('@' . $entry->at)),
                 'round' => $entry->round,
-                'text' => $this->entryText($fight, $index, $entry, $name),
+                'text' => $this->entryText($fight, $index, $entry, $name, $own),
                 'values' => self::values($entry),
             ];
         }
@@ -84,11 +87,12 @@ final class PatrolText
     /**
      * The lines of the latest round: what just happened. Before the first move, the contact line.
      *
+     * @param array<string, array{string, string}> $own See log().
      * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
      */
-    public function lastRound(Fight $fight): array
+    public function lastRound(Fight $fight, array $own = []): array
     {
-        return array_values(array_filter($this->log($fight), static fn (array $row): bool => $row['round'] === $fight->round));
+        return array_values(array_filter($this->log($fight, $own), static fn (array $row): bool => $row['round'] === $fight->round));
     }
 
     /**
@@ -184,11 +188,14 @@ final class PatrolText
         return [];
     }
 
-    private function entryText(Fight $fight, int $index, LogEntry $entry, string $name): string
+    /**
+     * @param array<string, array{string, string}> $own
+     */
+    private function entryText(Fight $fight, int $index, LogEntry $entry, string $name, array $own): string
     {
-        $file = $entry->line->isEnemys() ? $fight->enemyId : LogLine::COMBAT_LOG;
+        [$file, $list] = $own[$entry->line->value] ?? [$entry->line->isEnemys() ? $fight->enemyId : LogLine::COMBAT_LOG, $entry->line->value];
 
-        return $this->line($file, $entry->line->value, $fight->seed, 'log-' . $index, ['enemy' => $name] + $entry->values());
+        return $this->line($file, $list, $fight->seed, 'log-' . $index, ['enemy' => $name] + $entry->values());
     }
 
     /**
@@ -213,7 +220,10 @@ final class PatrolText
         }
         if ($entry->line === LogLine::Bandage) {
             $values[] = ['text' => sprintf('+%d HP', $entry->heal ?? 0), 'kind' => 'heal'];
-            $values[] = ['text' => sprintf('-%d supplies', $entry->cost ?? 0), 'kind' => 'loot'];
+            // Invasion night's bandage is free: it shows no cost.
+            if (($entry->cost ?? 0) > 0) {
+                $values[] = ['text' => sprintf('-%d supplies', $entry->cost ?? 0), 'kind' => 'loot'];
+            }
         }
 
         return $values;

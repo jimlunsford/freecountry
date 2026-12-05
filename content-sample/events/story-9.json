@@ -1,0 +1,28 @@
+{
+  "id": "story-9",
+  "note": "Placeholder. The real story event is in the private content repo. What each choice does is in config/story.php.",
+  "title": "Sample story event (story-9)",
+  "text": [
+    "Placeholder scene for the story-9 event."
+  ],
+  "choices": [
+    {
+      "id": "first",
+      "label": "Placeholder choice (first)",
+      "text": [
+        "Placeholder line for the usual result."
+      ],
+      "sometimes": [
+        "Placeholder line for the less likely result."
+      ]
+    },
+    {
+      "id": "second",
+      "label": "Placeholder choice (second)",
+      "text": [
+        "Placeholder line for the usual result."
+      ]
+    }
+  ],
+  "intel": "Placeholder intel line from story-9."
+}

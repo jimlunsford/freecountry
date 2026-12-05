@@ -15,6 +15,8 @@ declare(strict_types=1);
  * @var bool $fightOpen
  * @var string $resetTime The daily reset, like "0400".
  * @var array<string, list<array{id: string, label: string}>> $items Every gear item for the give tool, by content file.
+ * @var array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool, bakalarOpen: bool, bakalarBeaten: bool} $story
+ *     Where the player's story stands.
  * @var array{kind: string, text: string}|null $flash
  */
 
@@ -40,6 +42,12 @@ $healingNow = match (true) {
     $state->outUntilReset, $fightOpen => 'Paused',
     $state->health >= $state->maxHealth => 'Full',
     default => 'On',
+};
+
+$bakalarNow = match (true) {
+    $story['bakalarBeaten'] => 'Beaten',
+    $story['bakalarOpen'] => 'Open, Soon',
+    default => 'Not yet',
 };
 
 $numberTools = [
@@ -138,6 +146,24 @@ $numberTools = [
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="dev-story-title">
+      <div class="panel__head"><h2 class="label" id="dev-story-title">Your story</h2></div>
+      <div class="panel__body">
+        <dl class="stats stats--two">
+          <div class="stat stat--wide"><dt class="label">Invasion night</dt><dd class="readout"><?= e($story['nightDone'] ? 'Done' : sprintf('Not done, at step %d', $story['nightStep'] + 1)) ?></dd></div>
+          <div class="stat"><dt class="label">Briefings had</dt><dd class="readout"><?= e($story['briefingsHad']) ?>/<?= e($story['briefings']) ?></dd></div>
+          <div class="stat"><dt class="label">Sets found</dt><dd class="readout"><?= e($story['setsFound']) ?>/<?= e($story['sets']) ?></dd></div>
+          <div class="stat"><dt class="label">Story events found</dt><dd class="readout"><?= e($story['eventsFound']) ?>/<?= e($story['events']) ?></dd></div>
+          <div class="stat"><dt class="label">Open set</dt><dd class="readout"><?= e($story['openSet'] === null ? 'None' : sprintf('Set %d', $story['openSet'])) ?></dd></div>
+          <div class="stat"><dt class="label">Story share</dt><dd class="readout"><?= e(sprintf('%d%%%s', $story['share'], $story['waiting'] ? ', raised' : '')) ?></dd></div>
+          <div class="stat"><dt class="label">Briefing due</dt><dd class="readout"><?= e($story['due'] === null ? 'None' : sprintf('Briefing %d', $story['due'])) ?></dd></div>
+          <div class="stat"><dt class="label">Next patrol</dt><dd class="readout"><?= e($story['next'] ? 'Story event' : 'As usual') ?></dd></div>
+          <div class="stat"><dt class="label">Bakalar</dt><dd class="readout"><?= e($bakalarNow) ?></dd></div>
+        </dl>
+        <p>The story share is the chance a patrol's event is a story event from the open set. It rises while a briefing waits for its set.</p>
+      </div>
+    </section>
+
     <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-jump-title">
       <div class="panel__head"><h2 class="label" id="dev-jump-title">Jump to the next <?= e($resetTime) ?></h2></div>
       <div class="panel__body">
@@ -230,6 +256,88 @@ $numberTools = [
         <input type="hidden" name="tool" value="empty-pack">
         <p>Leaves everything in your pack behind: <?= e($inventory->packCount()) ?> of <?= e($inventory->packSize) ?> now. What you wear stays.</p>
         <button class="btn" type="submit">Empty pack</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-story-step-title">
+      <div class="panel__head"><h2 class="label" id="dev-story-step-title">Set the story step</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="story-step">
+        <p>Marks invasion night done and sets the briefings you have had and the sets you have found, from the first. No supply drop is paid. Sets open in order: set 1 after invasion night, each next set after the briefing before it, and the last set after Bakalar.</p>
+<?= $view->render('partials/field', [
+    'id' => 'dev-story-briefings',
+    'name' => 'briefings',
+    'label' => 'Briefings had',
+    'type' => 'text',
+    'value' => (string) $story['briefingsHad'],
+    'autocomplete' => 'off',
+    'help' => sprintf('0 to %d. Now %d.', $story['briefings'], $story['briefingsHad']),
+    'attrs' => ['inputmode' => 'numeric'],
+]) ?>
+<?= $view->render('partials/field', [
+    'id' => 'dev-story-sets',
+    'name' => 'sets',
+    'label' => 'Sets found',
+    'type' => 'text',
+    'value' => (string) $story['setsFound'],
+    'autocomplete' => 'off',
+    'help' => sprintf('0 to %d. Now %d.', $story['sets'], $story['setsFound']),
+    'attrs' => ['inputmode' => 'numeric'],
+]) ?>
+        <button class="btn" type="submit">Set the story step</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-story-next-title">
+      <div class="panel__head"><h2 class="label" id="dev-story-next-title">Make the next patrol a story event</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+<?php if ($story['next']): ?>
+        <input type="hidden" name="tool" value="story-next-off">
+        <p>On: your next patrol runs into a story event from the open set. Then it's off again.</p>
+        <button class="btn" type="submit">Back to the share</button>
+<?php else: ?>
+        <input type="hidden" name="tool" value="story-next-on">
+        <p>Off: story events turn up at the story share. Turn it on to meet one on your next patrol.</p>
+        <button class="btn" type="submit">Story event next patrol</button>
+<?php endif ?>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-bakalar-title">
+      <div class="panel__head"><h2 class="label" id="dev-bakalar-title">Bakalar beaten</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+<?php if ($story['bakalarBeaten']): ?>
+        <input type="hidden" name="tool" value="bakalar-off">
+        <p>Set: Bakalar counts as beaten, so the last set opens once every briefing is had. A stand-in until the Bakalar run is built.</p>
+        <button class="btn" type="submit">Clear the flag</button>
+<?php else: ?>
+        <input type="hidden" name="tool" value="bakalar-on">
+        <p>Clear: the last set stays shut. Set the flag to open it, a stand-in until the Bakalar run is built.</p>
+        <button class="btn" type="submit">Set Bakalar beaten</button>
+<?php endif ?>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-night-title">
+      <div class="panel__head"><h2 class="label" id="dev-night-title">Replay invasion night</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="night-replay">
+        <p>Starts invasion night again from its first card. Your briefings and story events stay. Until you report in, the town and the patrol screen send you back to it. This page stays open.</p>
+        <button class="btn" type="submit">Replay invasion night</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-story-reset-title">
+      <div class="panel__head"><h2 class="label" id="dev-story-reset-title">Reset the story</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="story-reset">
+        <p>Back to before invasion night: no briefings had, no story events found, Bakalar not beaten. Supplies from drops stay.</p>
+        <button class="btn" type="submit">Reset the story</button>
       </div>
     </form>
 

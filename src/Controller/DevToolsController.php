@@ -12,6 +12,8 @@ use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Story\PlayerStory;
+use FreeCountry\Game\Story\Stories;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
@@ -23,8 +25,10 @@ use FreeCountry\View\View;
  * Dev tools for testing the game day on the dev site: jump to the next 0400, set health,
  * patrols left, level, XP and the stash, give supplies, let time pass for natural healing, and set
  * or clear the out-until-0400 lock. For gear: give yourself any item by id, make your next win drop
- * gear, and empty your pack. The page also shows Attack, Defense, what you wear and the patrol in
- * progress, if there is one.
+ * gear, and empty your pack. For the story: replay invasion night, set the story step, make the
+ * next patrol a story event, set or clear the "Bakalar beaten" flag, and reset the story. The page
+ * also shows Attack, Defense, what you wear, the patrol in progress, if there is one, and where the
+ * story stands.
  *
  * Development only and admins only. config/routes.php adds these addresses only when app.env
  * is "development", so in production they don't exist. Anyone who isn't a logged-in admin gets
@@ -41,6 +45,12 @@ final class DevToolsController
     /** The tool that takes an item id. */
     private const GIVE = 'give';
 
+    /** The story tools without a number. */
+    private const STORY_TOOLS = ['night-replay', 'story-next-on', 'story-next-off', 'bakalar-on', 'bakalar-off', 'story-reset'];
+
+    /** The tool that sets the story step. It takes two numbers: briefings had and sets found. */
+    private const STORY_STEP = 'story-step';
+
     /**
      * @param \Closure(): Response $notFound The app's 404 page.
      */
@@ -51,6 +61,7 @@ final class DevToolsController
         private readonly PlayerStates $states,
         private readonly Patrols $patrols,
         private readonly PlayerGear $gear,
+        private readonly Stories $stories,
         private readonly GearText $gearText,
         private readonly Flash $flash,
         private readonly Logger $logger,
@@ -81,6 +92,7 @@ final class DevToolsController
             'fightOpen' => $this->patrols->latest($admin->id)?->status === PatrolStatus::Fight,
             'resetTime' => $this->clock->dailyReset(),
             'items' => $this->itemChoices(),
+            'story' => $this->storyNow($this->stories->current($admin->id), $state),
             'flash' => $this->flash->take(),
         ]));
     }
@@ -99,6 +111,12 @@ final class DevToolsController
 
         if ($tool === self::GIVE) {
             return $this->give($admin, $raw, $now);
+        }
+        if ($tool === self::STORY_STEP) {
+            return $this->storyStep($admin, $request, $now);
+        }
+        if (in_array($tool, self::STORY_TOOLS, true)) {
+            return $this->storyTool($admin, $tool, $now);
         }
         if (!in_array($tool, [...self::NUMBER_TOOLS, ...self::PLAIN_TOOLS], true)) {
             return $this->done($admin, $tool, null, Flash::ALERT, 'Unknown tool.');
@@ -167,6 +185,97 @@ final class DevToolsController
             $state->health >= $state->maxHealth => $passed . ' Your health is full.',
             default => $passed . sprintf(' Health is now %d.', $state->health),
         };
+    }
+
+    /**
+     * Where the admin's story stands, for the page.
+     *
+     * @return array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool, bakalarOpen: bool, bakalarBeaten: bool}
+     */
+    private function storyNow(PlayerStory $story, PlayerState $state): array
+    {
+        $rules = $this->stories->rules();
+
+        return [
+            'nightDone' => $story->nightDone,
+            'nightStep' => $story->nightStep,
+            'briefingsHad' => $story->briefingsHad,
+            'briefings' => $rules->briefingCount(),
+            'setsFound' => $rules->setsFound($story),
+            'sets' => count($rules->book()->sets),
+            'eventsFound' => count($story->found),
+            'events' => count($rules->book()->events),
+            'openSet' => $rules->openSet($story),
+            'due' => $rules->dueBriefing($story, $state->level),
+            'share' => $rules->share($story, $state->level),
+            'waiting' => $rules->waiting($story, $state->level),
+            'next' => $story->next,
+            'bakalarOpen' => $rules->bakalarOpen($story),
+            'bakalarBeaten' => $story->bakalarBeaten,
+        ];
+    }
+
+    /**
+     * Set the story step: invasion night done, the briefings had and the sets found, from the form's
+     * two numbers. No supply drop is paid.
+     */
+    private function storyStep(Player $admin, Request $request, \DateTimeImmutable $now): Response
+    {
+        $briefingsRaw = trim($request->postString('briefings') ?? '');
+        $setsRaw = trim($request->postString('sets') ?? '');
+        $raw = sprintf('briefings %s, sets %s', $briefingsRaw, $setsRaw);
+        $briefings = Form::number($briefingsRaw);
+        $sets = Form::number($setsRaw);
+        if ($briefings === null || $sets === null) {
+            return $this->done($admin, self::STORY_STEP, $raw, Flash::ALERT, 'Enter whole numbers.');
+        }
+
+        try {
+            $story = $this->stories->setStep($admin->id, $briefings, $sets, $now);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->done($admin, self::STORY_STEP, $raw, Flash::ALERT, $exception->getMessage());
+        }
+
+        $rules = $this->stories->rules();
+        $due = $rules->dueBriefing($story, $this->states->current($admin->id, $now)->level);
+
+        return $this->done($admin, self::STORY_STEP, $raw, Flash::DONE, sprintf(
+            'Invasion night is done, with %d of %d briefings had and %d of %d sets found. No drop was paid. %s',
+            $story->briefingsHad,
+            $rules->briefingCount(),
+            $rules->setsFound($story),
+            count($rules->book()->sets),
+            $due === null ? 'No briefing is due.' : sprintf('Briefing %d is due: Harlan wants to see you in town.', $due),
+        ));
+    }
+
+    /**
+     * The story tools without a number.
+     */
+    private function storyTool(Player $admin, string $tool, \DateTimeImmutable $now): Response
+    {
+        $story = match ($tool) {
+            'night-replay' => $this->stories->replayNight($admin->id, $now),
+            'story-next-on' => $this->stories->setNext($admin->id, true, $now),
+            'story-next-off' => $this->stories->setNext($admin->id, false, $now),
+            'bakalar-on' => $this->stories->setBakalarBeaten($admin->id, true, $now),
+            'bakalar-off' => $this->stories->setBakalarBeaten($admin->id, false, $now),
+            default => $this->stories->reset($admin->id),
+        };
+        $open = $this->stories->rules()->openSet($story);
+
+        $message = match ($tool) {
+            'night-replay' => 'Invasion night starts again from its first card. Your briefings and story events stay. The town sends you to it.',
+            'story-next-on' => $open === null
+                ? 'On. No set is open now, so it waits: the first patrol once a set opens runs into a story event.'
+                : sprintf('On. Your next patrol runs into a story event from set %d.', $open),
+            'story-next-off' => 'Off. Story events turn up only at the share.',
+            'bakalar-on' => sprintf('Bakalar is beaten. Set %d opens once all %d briefings are had.', count($this->stories->rules()->book()->sets), $this->stories->rules()->briefingCount()),
+            'bakalar-off' => sprintf('Bakalar is not beaten. Set %d stays shut.', count($this->stories->rules()->book()->sets)),
+            default => 'Your story is reset: invasion night comes first, with no briefings had and no story events found.',
+        };
+
+        return $this->done($admin, $tool, null, Flash::DONE, $message);
     }
 
     /**

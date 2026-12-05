@@ -1,0 +1,11 @@
+{
+  "id": "holdout",
+  "note": "Placeholder. The real lines are in the private content repo. The holdouts' contact lines, for Phase 4, prompt 3. The game fills in {enemy}.",
+  "speaker": "Sample holdouts",
+  "lines": {
+    "contact": [
+      "{enemy} is a placeholder holdout.",
+      "Placeholder holdout line for {enemy}."
+    ]
+  }
+}

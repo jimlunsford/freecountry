@@ -1,0 +1,50 @@
+{
+  "id": "bounties",
+  "note": "Placeholder. The real lines are in the private content repo. The bounty board, for Phase 4, prompt 2: the board line, one list for each job, and the done lines. Jobs may use {count}.",
+  "speaker": "Sample board",
+  "lines": {
+    "board": [
+      "Placeholder board line."
+    ],
+    "riflemen": [
+      "Placeholder job (riflemen), {count} times."
+    ],
+    "scouts": [
+      "Placeholder job (scouts), {count} times."
+    ],
+    "russia_wins": [
+      "Placeholder job (russia-wins), {count} times."
+    ],
+    "corredor_wins": [
+      "Placeholder job (corredor-wins), {count} times."
+    ],
+    "wins": [
+      "Placeholder job (wins), {count} times."
+    ],
+    "events": [
+      "Placeholder job (events), {count} times."
+    ],
+    "no_bandage": [
+      "Placeholder job (no-bandage)."
+    ],
+    "aimed_shot": [
+      "Placeholder job (aimed-shot)."
+    ],
+    "steady_shot": [
+      "Placeholder job (steady-shot)."
+    ],
+    "no_fall_back": [
+      "Placeholder job (no-fall-back), {count} times."
+    ],
+    "stash": [
+      "Placeholder job (stash), {count} times."
+    ],
+    "other_wins": [
+      "Placeholder job (other-wins)."
+    ],
+    "done": [
+      "Placeholder done line one.",
+      "Placeholder done line two."
+    ]
+  }
+}

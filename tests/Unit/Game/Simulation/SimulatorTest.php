@@ -26,6 +26,7 @@ use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
 use FreeCountry\Game\Simulation\Sittings;
 use FreeCountry\Game\Simulation\Targets;
+use FreeCountry\Game\Story\StoryRules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -145,9 +146,10 @@ final class SimulatorTest extends TestCase
 
     /**
      * The careful player of decision 44 buys every piece from Dutch and finds no drops: the pace,
-     * the drop pace and Dutch's prices, on every risk.
+     * the drop pace and Dutch's prices, on every risk, with Harlan's drops paid. And the story pace
+     * of decision 54: each set from the second is found before its level in nearly every career.
      */
-    public function testTheCareerPaceAndThePricePaceHoldOnEveryRisk(): void
+    public function testTheCareerPaceThePricePaceAndTheStoryPaceHoldOnEveryRisk(): void
     {
         $careers = self::careers(false);
 
@@ -155,10 +157,21 @@ final class SimulatorTest extends TestCase
             ...Targets::career($careers),
             ...Targets::prices($careers, self::shop(), self::armory()),
             ...Targets::drops($careers, GearRules::fromBalance(self::balance())->tiers()),
+            ...Targets::story($careers),
         ] as $check) {
             self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
+        $story = StoryRules::fromBalance(self::balance(), self::catalog()->story());
+        $drops = array_sum(array_map($story->drop(...), range(1, $story->briefingCount())));
         foreach ($careers as $career) {
+            $pace = $career->story;
+            self::assertNotNull($pace);
+            self::assertSame(self::CAREERS, $pace->setsDone[5] ?? 0, $career->style->label() . ' finds every set in every career.');
+            self::assertEqualsWithDelta($drops, $pace->drops, 1e-9, $career->style->label() . ' is paid every briefing\'s drop.');
+            for ($step = 2; $step <= 5; $step++) {
+                self::assertGreaterThan($pace->setDay[$step - 1] ?? INF, $pace->setDay[$step] ?? 0.0, 'Sets come in order.');
+            }
+
             self::assertTrue($career->allReached(10), $career->style->label() . ' reaches level 10 in every career.');
             for ($level = 3; $level <= 10; $level++) {
                 self::assertGreaterThan($career->day($level - 1), $career->day($level), 'Levels come in order.');

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a small town at night</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#1a2016"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <g fill="#a4a694">
+    <circle cx="62" cy="40" r="1.5"/>
+    <circle cx="148" cy="72" r="1"/>
+    <circle cx="236" cy="28" r="1.5"/>
+    <circle cx="352" cy="54" r="1"/>
+    <circle cx="444" cy="22" r="1.5"/>
+    <circle cx="530" cy="66" r="1"/>
+    <circle cx="604" cy="34" r="1.5"/>
+  </g>
+  <g fill="#141a10">
+    <rect x="470" y="96" width="10" height="120"/>
+    <rect x="538" y="96" width="10" height="120"/>
+    <rect x="456" y="70" width="106" height="44" rx="10"/>
+    <path d="M466 152 L552 152 M474 120 L544 200 M544 120 L474 200" stroke="#141a10" stroke-width="4"/>
+  </g>
+  <g fill="#1f2519">
+    <path d="M0 252 V196 L44 166 L88 196 V252 Z"/>
+    <path d="M96 252 V184 L150 146 L204 184 V252 Z"/>
+    <path d="M212 252 V120 H246 V100 H262 V120 H296 V252 Z"/>
+    <path d="M304 252 V190 L356 156 L408 190 V252 Z"/>
+    <path d="M416 252 V176 H500 V252 Z"/>
+    <path d="M508 252 V198 L560 162 L612 198 V252 Z"/>
+    <path d="M612 252 V210 H640 V252 Z"/>
+  </g>
+  <g fill="#0b0e09">
+    <rect x="20" y="206" width="16" height="20"/>
+    <rect x="52" y="206" width="16" height="20"/>
+    <rect x="118" y="196" width="18" height="22"/>
+    <rect x="164" y="196" width="18" height="22"/>
+    <rect x="228" y="140" width="16" height="22"/>
+    <rect x="264" y="140" width="16" height="22"/>
+    <rect x="228" y="186" width="16" height="22"/>
+    <rect x="264" y="186" width="16" height="22"/>
+    <rect x="326" y="202" width="18" height="22"/>
+    <rect x="368" y="202" width="18" height="22"/>
+    <rect x="432" y="194" width="20" height="22"/>
+    <rect x="464" y="194" width="20" height="22"/>
+    <rect x="530" y="210" width="16" height="20"/>
+    <rect x="572" y="210" width="16" height="20"/>
+  </g>
+  <rect y="252" width="640" height="108" fill="#0e110c"/>
+  <path d="M0 252 H640" stroke="#3a4331" stroke-width="2"/>
+  <g stroke="#3a4331" stroke-width="3">
+    <path d="M90 252 V214 M90 214 H106"/>
+    <path d="M410 252 V214 M410 214 H394"/>
+  </g>
+  <path d="M0 312 H640" stroke="#1f2519" stroke-width="6" stroke-dasharray="40 28"/>
+</svg>

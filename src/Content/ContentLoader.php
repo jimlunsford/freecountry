@@ -14,7 +14,7 @@ use FreeCountry\Support\Files;
  * Both use the same layout and JSON format, documented in docs/content-format.md:
  *
  *   content.json          The manifest. Says which format version the folder uses.
- *   story/<id>.json       Story passages.
+ *   story/<id>.json       Story passages, or scene cards shown one a screen.
  *   dialogue/<id>.json    Lines a character can say.
  *   events/<id>.json      Things that happen on patrol, with choices.
  *   gear/<id>.json        Gear names and card lines, a group to a file.
@@ -26,7 +26,7 @@ use FreeCountry\Support\Files;
 final class ContentLoader
 {
     /** The format version this code understands. content.json must match. */
-    public const FORMAT = 3;
+    public const FORMAT = 4;
 
     public const MANIFEST = 'content.json';
 
@@ -47,11 +47,20 @@ final class ContentLoader
     /** Fields a gear item may hold. "card" is optional when the file has one for every item. */
     private const ITEM_FIELDS = ['id', 'name', 'card'];
 
-    /** Every file may carry a "note" for writers. The game ignores it. */
+    /**
+     * Fields a scene card may hold. A card needs "paragraphs" or "backgrounds", or both: the
+     * paragraphs show first, then the line for the player's background.
+     */
+    private const CARD_FIELDS = ['paragraphs', 'backgrounds', 'label'];
+
+    /**
+     * Every file may carry a "note" for writers. The game ignores it. A story file holds a passage,
+     * "title" and "paragraphs", or scene cards, "cards" and an optional "order", never both.
+     */
     private const FIELDS = [
-        'story' => ['id', 'note', 'title', 'paragraphs'],
+        'story' => ['id', 'note', 'title', 'paragraphs', 'cards', 'order'],
         'dialogue' => ['id', 'note', 'speaker', 'name_in_line', 'lines'],
-        'events' => ['id', 'note', 'title', 'text', 'choices'],
+        'events' => ['id', 'note', 'title', 'text', 'choices', 'intel'],
         'gear' => ['id', 'note', 'card', 'items'],
         'filters' => ['id', 'note', 'contains', 'whole_word'],
     ];
@@ -76,17 +85,64 @@ final class ContentLoader
     }
 
     /**
+     * A story passage: a title and its paragraphs. A story file that holds scene cards is read
+     * with cards() instead.
+     *
      * @return array{id: string, title: string, paragraphs: list<string>}
      */
     public function story(string $id): array
     {
         $data = $this->get('story', $id);
+        if (array_key_exists('cards', $data)) {
+            throw new ContentException(sprintf('story/%s.json holds scene cards, not a passage.', $id));
+        }
 
         return [
             'id' => $id,
             'title' => self::text($data['title'] ?? null),
             'paragraphs' => self::lines($data['paragraphs'] ?? null),
         ];
+    }
+
+    /**
+     * A story file of scene cards, shown one a screen, in order. Each card has its paragraphs and
+     * may have a line for each background, keyed by the background's id, and a label: a short line
+     * for its button. "order" is Harlan's new order, when the cards end with one, or null.
+     *
+     * @return array{id: string, cards: non-empty-list<array{paragraphs: list<string>, backgrounds: array<string, string>, label: string|null}>, order: string|null}
+     */
+    public function cards(string $id): array
+    {
+        $data = $this->get('story', $id);
+        $list = $data['cards'] ?? null;
+        if (!is_array($list)) {
+            throw new ContentException(sprintf('story/%s.json holds a passage, not scene cards.', $id));
+        }
+
+        $cards = [];
+        foreach ($list as $card) {
+            if (!is_array($card)) {
+                continue;
+            }
+            $backgrounds = [];
+            $lines = $card['backgrounds'] ?? null;
+            foreach (is_array($lines) ? $lines : [] as $background => $line) {
+                $backgrounds[(string) $background] = self::text($line);
+            }
+            $label = $card['label'] ?? null;
+            $cards[] = [
+                'paragraphs' => self::lines($card['paragraphs'] ?? null),
+                'backgrounds' => $backgrounds,
+                'label' => is_string($label) ? $label : null,
+            ];
+        }
+        if ($cards === []) {
+            throw new ContentException(sprintf('story/%s.json has no cards.', $id));
+        }
+
+        $order = $data['order'] ?? null;
+
+        return ['id' => $id, 'cards' => $cards, 'order' => is_string($order) ? $order : null];
     }
 
     /**
@@ -135,9 +191,10 @@ final class ContentLoader
     /**
      * An event. In each choice, "text" is what the player reads after the usual result and
      * "sometimes" is what they read after the less likely one. Either list may be empty: then
-     * that result shows only its numbers, with no line.
+     * that result shows only its numbers, with no line. "intel" is a story event's intel line,
+     * which ends every result, or null.
      *
-     * @return array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>, sometimes: list<string>}>}
+     * @return array{id: string, title: string, text: list<string>, choices: list<array{id: string, label: string, text: list<string>, sometimes: list<string>}>, intel: string|null}
      */
     public function event(string $id): array
     {
@@ -156,11 +213,14 @@ final class ContentLoader
             }
         }
 
+        $intel = $data['intel'] ?? null;
+
         return [
             'id' => $id,
             'title' => self::text($data['title'] ?? null),
             'text' => self::lines($data['text'] ?? null),
             'choices' => $choices,
+            'intel' => is_string($intel) ? $intel : null,
         ];
     }
 
@@ -248,6 +308,8 @@ final class ContentLoader
         foreach (Files::glob($this->root . '/' . $type . '/*.json') as $file) {
             $ids[] = basename($file, '.json');
         }
+        // By id, not by file name: "bakalar" before "bakalar-won".
+        sort($ids, SORT_STRING);
 
         return $ids;
     }
@@ -388,6 +450,21 @@ final class ContentLoader
 
         switch ($type) {
             case 'story':
+                if (array_key_exists('cards', $data)) {
+                    foreach (['title', 'paragraphs'] as $field) {
+                        if (array_key_exists($field, $data)) {
+                            $problems[] = sprintf('%s: a file with "cards" has no "%s". Its cards hold the text.', $file, $field);
+                        }
+                    }
+                    self::checkCards($data['cards'], $file, $problems);
+                    if (array_key_exists('order', $data)) {
+                        self::requireText($data, 'order', $file, $problems);
+                    }
+                    break;
+                }
+                if (array_key_exists('order', $data)) {
+                    $problems[] = sprintf('%s: "order" goes only in a file with "cards".', $file);
+                }
                 self::requireText($data, 'title', $file, $problems);
                 self::requireLines($data, 'paragraphs', $file, $problems);
                 break;
@@ -414,6 +491,9 @@ final class ContentLoader
                 self::requireText($data, 'title', $file, $problems);
                 self::requireLines($data, 'text', $file, $problems);
                 self::checkChoices($data['choices'] ?? null, $file, $problems);
+                if (array_key_exists('intel', $data)) {
+                    self::requireText($data, 'intel', $file, $problems);
+                }
                 break;
 
             case 'gear':
@@ -472,6 +552,60 @@ final class ContentLoader
                 if (array_key_exists($field, $choice)) {
                     self::requireLines($choice, $field, $where, $problems);
                 }
+            }
+        }
+    }
+
+    /**
+     * A story file's scene cards: a list of one or more, each with paragraphs, a line for each
+     * background, or both, and maybe a label.
+     *
+     * @param list<string> $problems
+     */
+    private static function checkCards(mixed $cards, string $file, array &$problems): void
+    {
+        if (!is_array($cards) || $cards === [] || !array_is_list($cards)) {
+            $problems[] = sprintf('%s: "cards" must be a list of cards.', $file);
+
+            return;
+        }
+
+        foreach ($cards as $number => $card) {
+            $where = sprintf('%s card %d', $file, $number + 1);
+            if (!is_array($card) || array_is_list($card)) {
+                $problems[] = sprintf('%s: must be an object.', $where);
+                continue;
+            }
+
+            foreach (array_keys($card) as $key) {
+                if (!in_array($key, self::CARD_FIELDS, true)) {
+                    $problems[] = sprintf('%s: unknown field "%s".', $where, $key);
+                }
+            }
+
+            if (!array_key_exists('paragraphs', $card) && !array_key_exists('backgrounds', $card)) {
+                $problems[] = sprintf('%s: needs "paragraphs", "backgrounds" or both.', $where);
+            }
+            if (array_key_exists('paragraphs', $card)) {
+                self::requireLines($card, 'paragraphs', $where, $problems);
+            }
+            if (array_key_exists('backgrounds', $card)) {
+                $backgrounds = $card['backgrounds'];
+                if (!is_array($backgrounds) || $backgrounds === [] || array_is_list($backgrounds)) {
+                    $problems[] = sprintf('%s: "backgrounds" must be an object of lines, keyed by background, like "nurse".', $where);
+                } else {
+                    foreach ($backgrounds as $background => $line) {
+                        if (preg_match(self::LINE_KEY, (string) $background) !== 1) {
+                            $problems[] = sprintf('%s: background "%s" must be a lowercase word.', $where, $background);
+                        }
+                        if (!is_string($line) || trim($line) === '') {
+                            $problems[] = sprintf('%s: the "%s" line must be text and not empty.', $where, $background);
+                        }
+                    }
+                }
+            }
+            if (array_key_exists('label', $card)) {
+                self::requireText($card, 'label', $where, $problems);
             }
         }
     }

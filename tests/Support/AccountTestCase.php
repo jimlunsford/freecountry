@@ -18,6 +18,9 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Database\Migrator;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Story\Stories;
+use FreeCountry\Game\Story\StoryRules;
 use FreeCountry\Mail\AccountEmails;
 use FreeCountry\Mail\LogMailer;
 use FreeCountry\Mail\Outbox;
@@ -72,13 +75,15 @@ abstract class AccountTestCase extends DatabaseTestCase
     }
 
     /**
-     * An account made straight in the database.
+     * An account made straight in the database. Its story starts where $story says: by default the
+     * whole story path is behind it, so a test of anything else plays as it did before the story.
      */
     protected function makePlayer(
         string $email = 'ash@example.com',
         bool $verified = true,
         string $name = 'Ash',
         Background $background = Background::Mechanic,
+        StoryStart $story = StoryStart::Done,
     ): Player {
         $players = $this->players();
         $id = $players->create($email, PasswordPolicy::hash(self::PASSWORD), $name, 6, 1990, $background, $this->now);
@@ -86,10 +91,29 @@ abstract class AccountTestCase extends DatabaseTestCase
             $players->markVerified($id, $this->now);
         }
 
+        $stories = $this->stories();
+        if ($story === StoryStart::Night) {
+            $stories->setStep($id, 0, 0, $this->now);
+        } elseif ($story === StoryStart::Done) {
+            $stories->setStep($id, $stories->rules()->briefingCount(), count($stories->rules()->book()->sets), $this->now);
+            $stories->setBakalarBeaten($id, true, $this->now);
+        }
+
         $player = $players->find($id);
         self::assertNotNull($player);
 
         return $player;
+    }
+
+    /**
+     * The players' stories, with the story numbers from $balance, or the real balance file.
+     */
+    protected function stories(?Balance $balance = null): Stories
+    {
+        return new Stories($this->db, StoryRules::fromBalance(
+            $balance ?? Balance::load(self::ROOT . '/config/balance.php'),
+            Catalog::load(self::ROOT . '/config')->story(),
+        ));
     }
 
     protected function invite(): string

@@ -1,0 +1,12 @@
+{
+  "id": "orders-freed",
+  "note": "Placeholder. The real lines are in the private content repo. The freed standing orders, for Phase 4, prompt 3.",
+  "speaker": "Sample commander",
+  "lines": {
+    "standing_orders": [
+      "Placeholder freed standing order 1.",
+      "Placeholder freed standing order 2.",
+      "Placeholder freed standing order 3."
+    ]
+  }
+}
