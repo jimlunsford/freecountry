@@ -106,6 +106,7 @@ contrast ratios.
 | `color-action-edge` | `color-surface` | Picked choice edge and radio on a choice card | 4.41:1 |
 | `color-threat-fill` | `color-surface` | Radio intercept edge and signal square | 5.36:1 |
 | `color-player` | `color-surface` | Level-up banner edge | 8.19:1 |
+| `color-loot` | `color-surface` | Drop panel edge | 8.95:1 |
 | `color-text-muted` | `color-line` | Lit neutral segment beside an unlit one | 4.17:1 |
 | `color-action-edge` | `color-surface-raised` | Marker on the holding page chip | 3.93:1 |
 
@@ -125,8 +126,8 @@ All of them are on the style guide page.
   action, in rust.
 - **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
   Map. The current tab has a rust bar on top. A tab whose screen is not built yet is not a link: it
-  shows a "Soon" stamp, and screen readers hear "not yet available". Today Town, Patrol and Safehouse
-  are built.
+  shows a "Soon" stamp, and screen readers hear "not yet available". Today Town, Patrol, Gear and
+  Safehouse are built.
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
 - **Stats.** Square readout boxes for level, day and the like. `stats--fit` fits as many to a row as
@@ -172,6 +173,28 @@ All of them are on the style guide page.
 - **Forms.** Labels above fields, help text below, errors in words, never color alone.
 - **Choice cards** (templates/enlist/background.php). One radio card per background at sign-up: its
   name, its card from the content, then its bonus in plain words, in heavier type.
+- **Portrait feed** (the scene's `portrait` option). A square portrait shows whole on the feed, not
+  cropped to 16:9. The gear screens show the player's portrait this way, by background.
+- **Gear screen** (templates/gear.php). Panels for who you are (name, background and the level meter),
+  stats (each total with its parts under it: "5 base, +7 gear"), what you wear (weapon, armor and kit,
+  each with Swap), the pack (with its count: "3/10") and your record (fights won).
+- **Gear item** (templates/partials/gear-item.php). An item's name, its badges (slot, level, and a
+  drop's side), its card line, what it adds in a few words ("+8 Attack", "Aimed shots +75% damage"),
+  and its buttons.
+- **Changes table.** Under an item on the swap screen and on a drop: "If you wear it", each number now
+  and then, and the change as a signed number or "No change". The change is olive when it goes up and
+  red when it goes down, and the sign and words say the same, so color is never the only signal.
+- **Gear buttons** (templates/partials/gear-buttons.php). Smaller buttons in a row under an item,
+  still full tap targets (`btn--compact`): a link, a form that posts with its CSRF token, or a
+  disabled button with a note, like "Level 9 needed".
+- **Swap screen** (templates/gear-swap.php). The piece worn in a slot, then each pack item for it with
+  its changes table and Wear it. **Leave confirm** (templates/gear-leave.php): the item, "Gear you
+  leave behind is gone for good.", Leave it behind and Keep it.
+- **Drop panel** (templates/partials/drop.php). On a win's result screen when the win dropped gear: a
+  panel with a gold edge on the left, the word "Drop" and a "New" badge, the item and its changes
+  table. The scene's actions offer Wear it, Pack it and Leave it. With a full pack it says so and lists
+  the pack, each item with Leave, to make room. Once the player chooses, the badge says Worn, Packed or
+  Left, and a line says what happened.
 
 ## Tap feedback
 
@@ -203,9 +226,10 @@ shows the time left when the page loaded.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
 - Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, scene-aid-station,
-  scene-safehouse, portrait-placeholder, portrait-harlan, portrait-starikov, portrait-reyes, the eight
-  enemy- images, missing, the five tab icons, icon-app and poster-landing (the landing page's
-  full-screen poster, 9:16).
+  scene-safehouse, portrait-placeholder, portrait-harlan, portrait-starikov, portrait-reyes, the seven
+  player portraits, the 24 enemy- images, missing, the five tab icons, icon-app and poster-landing
+  (the landing page's full-screen poster, 9:16).
+- The player's portrait is named by background, like portrait-player-nurse. The gear screens show it.
 - Enemy art is 16:9, like a scene: it fills the feed at the top of the fight. It is named by enemy id,
   like enemy-halcon.
 
@@ -213,9 +237,17 @@ shows the time left when the page loaded.
 
 The placeholders that most need finished art, the most seen first:
 
-- **The eight enemies,** each shown at the top of every fight with it: enemy-recon-scout,
-  enemy-motor-rifleman, enemy-dog-team, enemy-vdv-paratrooper, enemy-halcon, enemy-sicario,
-  enemy-enforcer and enemy-monstruo-crew.
+- **The eight Russia and El Corredor enemies,** together in two fights of three, each shown at the top
+  of every fight with it: enemy-recon-scout, enemy-motor-rifleman, enemy-dog-team, enemy-vdv-paratrooper,
+  enemy-halcon, enemy-sicario, enemy-enforcer and enemy-monstruo-crew.
+- **The 16 enemies of the other four sides,** on patrol since Phase 3, prompt 2, each side about once a
+  day on Patrol. China: enemy-pathfinder, enemy-pla-infantryman, enemy-drone-operator and
+  enemy-rocket-team. North Korea: enemy-infiltrator, enemy-kpa-rifleman, enemy-raider and
+  enemy-shock-trooper. Iran's cells: enemy-cell-lookout, enemy-insurgent-rifleman, enemy-saboteur and
+  enemy-sniper-team. La Llave: enemy-spotter, enemy-gunrunner, enemy-smuggler and enemy-breacher.
+- **The seven player portraits,** one a background, on every gear screen: portrait-player-mechanic,
+  portrait-player-nurse, portrait-player-hunter, portrait-player-cop, portrait-player-veteran,
+  portrait-player-farmer and portrait-player-firefighter.
 - **scene-event,** shown for every patrol event. One scene serves all 40 events for now. Events can get
   their own scenes later, by name.
 - **scene-patrol,** the patrol screen, and **scene-town,** the town.
@@ -240,3 +272,6 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
   and just after it (aid-station-healed-phone.png), the safehouse (safehouse-phone.png), and the town
   with supplies stashed and Stash all (town-phone.png, replacing prompt 1's), on a phone, with
   content-sample/.
+- Phase 3, prompt 2: a win's drop on the result screen (drop-phone.png), the gear screen with three items
+  in the pack (gear-phone.png) and an armor swap with what it changes (gear-swap-phone.png), on a phone,
+  with content-sample/.

@@ -316,9 +316,12 @@ final class ContentContractTest extends TestCase
                 'quiet' => ['move-on' => ['always' => ['gain_health' => 'small']]],
             ],
             [
-                'dutch-weapons' => ['farm-shotgun', 'deer-rifle'],
-                'kit-radio' => ['walkie-talkie'],
-                'drops-russia' => ['makarov-pm'],
+                'dutch-weapons' => [
+                    'farm-shotgun' => ['slot' => 'weapon', 'tier' => 1],
+                    'deer-rifle' => ['slot' => 'weapon', 'tier' => 2],
+                ],
+                'kit-radio' => ['walkie-talkie' => ['slot' => 'kit', 'kit' => 'radio', 'grade' => 1]],
+                'drops-russia' => ['makarov-pm' => ['slot' => 'weapon', 'tier' => 1, 'faction' => 'russia']],
             ],
         );
     }

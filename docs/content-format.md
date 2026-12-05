@@ -239,6 +239,8 @@ file that config/events.php doesn't have is an error too, because the game would
 
 - `"items"` lists the file's items, lowest tier or grade first. It can't be empty.
 - Each item needs an `"id"` (lowercase words joined by hyphens, unique within the file) and a `"name"`.
+- A name never starts with a small letter, because screens show it as written, often at the start of a
+  line. A capital letter, a digit or a caliber's dot is fine. bin/content-check refuses a small letter.
 - Each item needs a card line: its own `"card"`, or the file's `"card"`, which every item without one
   shows. An item's own card wins.
 - No placeholders, in names or cards.
@@ -253,7 +255,8 @@ order. A gear file config/gear.php doesn't have is an error, because the game wo
 | `gear/kit-scope.json`, `gear/kit-trauma-kit.json`, `gear/kit-insert.json`, `gear/kit-radio.json` | The kit slot: two or three grades of each kind. Each item has its own card. |
 | `gear/drops-<faction>.json`, one for each of `russia`, `el-corredor`, `china`, `north-korea`, `iran-cells` and `la-llave` | The faction's drops: five weapons, then five armor. One card line, on the file, for all of them. |
 
-Phase 3, prompt 2 builds gear and shows these. Until then the game only checks them.
+The gear screen, the swap and leave screens and a win's drop show each item's name and card line.
+The dev tools' "Give yourself an item" list shows the names too.
 
 ## filters/
 

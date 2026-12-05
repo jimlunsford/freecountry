@@ -11,9 +11,9 @@ town you come back to every day.
 
 **Status: in development.** Phase 1 (Foundation) and Phase 2 (Core loop) are done. The game isn't open
 to players yet. The dev site has the landing page, invite-only sign-up, login, password reset and the
-core loop: the town, patrols and fights, the aid station, natural healing and the stash. Phase 3 adds
-levels and gear, and the story comes after. The game will live at
-[freecountrygame.com](https://freecountrygame.com). The work in progress runs at
+core loop: the town, patrols and fights, the aid station, natural healing and the stash. Phase 3 is
+adding levels, gear and Dutch's shop: levels, gear and drops are in. The story comes after. The game
+will live at [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
 [dev.freecountrygame.com](https://dev.freecountrygame.com).
 
 ## How it's built
@@ -99,8 +99,8 @@ style guide run without a database.
    Enlist with it at http://127.0.0.1:8000/enlist. The link to confirm your email is in the log.
 
 6. For the dev tools at http://127.0.0.1:8000/dev/tools, which jump your game day to the next 0400, set
-   health, supplies, your stash, patrols and level, and let time pass for natural healing, make yourself
-   an admin:
+   health, supplies, your stash, patrols and level, let time pass for natural healing, give you any gear,
+   make your next win drop gear and empty your pack, make yourself an admin:
 
    ```bash
    FREECOUNTRY_CONFIG="$HOME/freecountry-local/config.php" bin/admin grant you@example.com
@@ -134,7 +134,7 @@ lists its options. The latest results are in [docs/decisions.md](docs/decisions.
 | `public/` | The web root: the front controller, CSS, JavaScript, fonts and art. |
 | `src/` | The application code. |
 | `templates/` | Plain PHP templates, including the scene card every screen is built on. |
-| `config/` | The config example, the balance file with every game number, the routes, and the game logic by id: the enemies and what each event choice does. |
+| `config/` | The config example, the balance file with every game number, the routes, and the game logic by id: the enemies, what each event choice does and the gear. |
 | `migrations/` | Numbered SQL files for the database. |
 | `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite`, `admin`, `player` and `simulate`. |
 | `resources/` | Data the code reads that isn't content, like the hashed list of common passwords. |

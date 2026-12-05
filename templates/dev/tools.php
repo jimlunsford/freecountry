@@ -14,9 +14,11 @@ declare(strict_types=1);
  * @var int $minutesToFull Natural healing's minutes from empty to full.
  * @var bool $fightOpen
  * @var string $resetTime The daily reset, like "0400".
+ * @var array<string, list<array{id: string, label: string}>> $items Every gear item for the give tool, by content file.
  * @var array{kind: string, text: string}|null $flash
  */
 
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\View\Hud;
 
@@ -27,10 +29,12 @@ $patrolNow = match (true) {
     default => sprintf('Last one: %s', $patrol->status->value),
 };
 
-$loadout = $state->stats->loadout;
-$gearNow = $loadout === null || $loadout->tier === 0
-    ? 'None'
-    : sprintf('Tier %d: %+d Attack, %+d Defense', $loadout->tier, $loadout->attack, $loadout->defense);
+$inventory = $state->inventory;
+$wornNow = [];
+foreach (Slot::cases() as $slot) {
+    $worn = $inventory->worn($slot);
+    $wornNow[$slot->label()] = $worn === null ? 'None' : sprintf('%s, level %d', $worn->item->id, $worn->item->level);
+}
 
 $healingNow = match (true) {
     $state->outUntilReset, $fightOpen => 'Paused',
@@ -117,7 +121,11 @@ $numberTools = [
           <div class="stat"><dt class="label">XP</dt><dd class="readout"><?= e($state->xp) ?></dd></div>
           <div class="stat"><dt class="label">Attack</dt><dd class="readout"><?= e($state->stats->attack) ?></dd></div>
           <div class="stat"><dt class="label">Defense</dt><dd class="readout"><?= e($state->stats->defense) ?></dd></div>
-          <div class="stat stat--wide"><dt class="label">Gear</dt><dd class="readout"><?= e($gearNow) ?></dd></div>
+<?php foreach ($wornNow as $slotLabel => $wornLabel): ?>
+          <div class="stat stat--wide"><dt class="label"><?= e($slotLabel) ?></dt><dd class="readout"><?= e($wornLabel) ?></dd></div>
+<?php endforeach ?>
+          <div class="stat"><dt class="label">Pack</dt><dd class="readout"><?= e($inventory->packCount()) ?>/<?= e($inventory->packSize) ?></dd></div>
+          <div class="stat"><dt class="label">Next win drops</dt><dd class="readout"><?= e($state->dropNextWin ? 'Yes' : 'By chance') ?></dd></div>
           <div class="stat"><dt class="label">Out until <?= e($resetTime) ?></dt><dd class="readout"><?= e($state->outUntilReset ? 'Yes' : 'No') ?></dd></div>
           <div class="stat"><dt class="label">Natural healing</dt><dd class="readout"><?= e($healingNow) ?></dd></div>
           <div class="stat stat--wide"><dt class="label">Patrol</dt><dd class="readout"><?= e($patrolNow) ?></dd></div>
@@ -174,6 +182,54 @@ $numberTools = [
         <p>No lock now. A lost fight sets it. Set it here to see the town and the patrol screen while locked.</p>
         <button class="btn" type="submit">Lock until <?= e($resetTime) ?></button>
 <?php endif ?>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-give-title">
+      <div class="panel__head"><h2 class="label" id="dev-give-title">Give yourself an item</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="give">
+        <div class="field">
+          <label class="label" for="dev-give">Item</label>
+          <select class="input" id="dev-give" name="value" aria-describedby="dev-give-help">
+<?php foreach ($items as $file => $choices): ?>
+            <optgroup label="<?= e($file) ?>">
+<?php foreach ($choices as $choice): ?>
+              <option value="<?= e($choice['id']) ?>"><?= e($choice['label']) ?></option>
+<?php endforeach ?>
+            </optgroup>
+<?php endforeach ?>
+          </select>
+          <p class="field__help" id="dev-give-help">Goes in your pack, at any level, while it has room: <?= e($inventory->packCount()) ?> of <?= e($inventory->packSize) ?> now. Wear it from the Gear tab.</p>
+        </div>
+        <button class="btn" type="submit">Give item</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-drop-title">
+      <div class="panel__head"><h2 class="label" id="dev-drop-title">Make your next win drop gear</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+<?php if ($state->dropNextWin): ?>
+        <input type="hidden" name="tool" value="drop-off">
+        <p>On: your next win drops gear, from the beaten enemy's side, at your level's tier. Then it's off again.</p>
+        <button class="btn" type="submit">Back to chance</button>
+<?php else: ?>
+        <input type="hidden" name="tool" value="drop-on">
+        <p>Off: wins drop gear only by chance. Turn it on to see a drop on your next win's result.</p>
+        <button class="btn" type="submit">Drop on my next win</button>
+<?php endif ?>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-empty-title">
+      <div class="panel__head"><h2 class="label" id="dev-empty-title">Empty your pack</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="empty-pack">
+        <p>Leaves everything in your pack behind: <?= e($inventory->packCount()) ?> of <?= e($inventory->packSize) ?> now. What you wear stays.</p>
+        <button class="btn" type="submit">Empty pack</button>
       </div>
     </form>
 

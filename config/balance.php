@@ -9,10 +9,11 @@ declare(strict_types=1);
  * Change a number here and the whole game follows. Never hard-code a game number in code.
  *
  * The balance pass in Phase 2, prompt 3, checked every number the simulators play against the
- * Phase 2 targets and kept them. Phase 3, prompt 1 added levels, the gear stand-in, enemy growth and
- * the background bonuses, and tuned them to the Phase 3 targets. docs/decisions.md has the targets
- * and the results. After changing a number, run bin/simulate. "Starter" still marks the first
- * guesses no target checks: Aim, Take cover, Fall back and the starting supplies.
+ * Phase 2 targets and kept them. Phase 3, prompt 1 added levels, the gear budget, enemy growth and
+ * the background bonuses, and tuned them to the Phase 3 targets. Phase 3, prompt 2 added drops,
+ * the pack, kit and the faction mix. docs/decisions.md has the targets and the results. After
+ * changing a number, run bin/simulate. "Starter" still marks the first guesses no target checks:
+ * Aim, Take cover, Fall back, the starting supplies and the kit grades.
  * Use the 24-hour clock for times, written as four digits: "0400", not "4 a.m.".
  */
 
@@ -59,16 +60,17 @@ return [
                 'roles' => ['scout' => 5, 'rifleman' => 15, 'specialist' => 30, 'heavy' => 50],
             ],
         ],
-        // Which side a patrol runs into, by weight: about half Russia and half El Corredor.
-        // The other four sides are in config/enemies.php but stay off patrol until Phase 3,
-        // prompt 2 sets the faction mix.
+        // Which side a patrol's fight is with, by weight. Russia and El Corredor hold Columbus: two
+        // thirds of fights, a third each. The other four share the last third evenly, a twelfth
+        // each, so each turns up about once a day on Patrol. Every side has one enemy of each role,
+        // so the mix changes who a player fights, never how hard.
         'factions' => [
-            'russia' => 50,
-            'el-corredor' => 50,
-            'china' => 0,
-            'north-korea' => 0,
-            'iran-cells' => 0,
-            'la-llave' => 0,
+            'russia' => 4,
+            'el-corredor' => 4,
+            'china' => 1,
+            'north-korea' => 1,
+            'iran-cells' => 1,
+            'la-llave' => 1,
         ],
     ],
 
@@ -109,20 +111,66 @@ return [
     ],
 
     'gear' => [
+        // config/gear.php gives every item its slot and its tier or grade. Its level and numbers
+        // come from here.
         // The gear budget: Dutch's weapon and armor at each of the five tiers. A tier comes in at
         // its level: Dutch gets a new weapon and armor every 2 levels. attack is what the weapon
         // adds to Attack, and defense what the armor adds to Defense. Tier 5 together adds 18,
         // the same Attack and Defense the levels from 1 to 10 add. Each tier adds 1 Attack and
         // 1 Defense to the one before, and enemy_growth takes bigger Attack steps at the tier
-        // levels to match.
-        // Until Phase 3, prompt 2 builds real gear, every player fights as if wearing the tier for
-        // their level (src/Game/Gear/GearStandIn.php). The simulators use the same budget.
+        // levels to match. The targets assume a player wears Dutch's tier for their level.
         'tiers' => [
             1 => ['level' => 1, 'attack' => 7, 'defense' => 3],
             2 => ['level' => 3, 'attack' => 8, 'defense' => 4],
             3 => ['level' => 5, 'attack' => 9, 'defense' => 5],
             4 => ['level' => 7, 'attack' => 10, 'defense' => 6],
             5 => ['level' => 9, 'attack' => 11, 'defense' => 7],
+        ],
+        // A drop is a little better than Dutch's piece at its tier: a weapon adds this much more
+        // Attack, and armor this much more Defense.
+        'drop_bonus' => 1,
+        // How often a win drops gear, at each risk: one win in this many. 0 never drops. About one
+        // drop a tier on Patrol, one every five days or so, about three a tier on Hunt, and almost
+        // none on Quiet. bin/simulate has the pace.
+        'drop_one_in' => [
+            'quiet' => 500,
+            'patrol' => 55,
+            'hunt' => 7,
+        ],
+        // How many items the pack holds, besides what the player wears.
+        'pack_size' => 10,
+        // Kit: each kind's grades, lowest first. level is the level a player needs to wear the
+        // grade. Three grades come in at levels 1, 5 and 9, two at levels 3 and 7, so every gear
+        // level is a tier's level. The other number is what the grade adds to its move:
+        //   scope       aim_damage_percent    to an aimed shot's extra damage (combat.aim_damage_percent)
+        //   trauma-kit  bandage_heal_percent  to a Bandage's heal, in percent of full health
+        //   insert      cover_defense         to the Defense Take cover adds (combat.cover_defense)
+        //   radio       event_percent         to every risk's event chance, in percent
+        // At levels 1, 5 and 10, a scope's grades take about 2, 4 and 6 points off a careful Patrol
+        // player's days lost, and a trauma kit's about 1, 4 and 5: a grade 2 is worth about a drop.
+        // The careful player never takes cover, so the insert changes nothing for them, and the
+        // radio trades a little XP for a little safety. bin/simulate gear has the tables. Phase 3,
+        // prompt 3's balance pass prices kit and decides whether the targets assume it.
+        'kit' => [
+            'scope' => [
+                1 => ['level' => 1, 'aim_damage_percent' => 50],
+                2 => ['level' => 5, 'aim_damage_percent' => 75],
+                3 => ['level' => 9, 'aim_damage_percent' => 90],
+            ],
+            'trauma-kit' => [
+                1 => ['level' => 1, 'bandage_heal_percent' => 1],
+                2 => ['level' => 5, 'bandage_heal_percent' => 2],
+                3 => ['level' => 9, 'bandage_heal_percent' => 3],
+            ],
+            'insert' => [
+                1 => ['level' => 3, 'cover_defense' => 5],
+                2 => ['level' => 7, 'cover_defense' => 10],
+            ],
+            'radio' => [
+                1 => ['level' => 1, 'event_percent' => 5],
+                2 => ['level' => 5, 'event_percent' => 10],
+                3 => ['level' => 9, 'event_percent' => 15],
+            ],
         ],
     ],
 

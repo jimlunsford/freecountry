@@ -6,7 +6,6 @@ namespace FreeCountry\Game;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
-use FreeCountry\Game\Gear\GearStandIn;
 use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Support\SettingsException;
 
@@ -16,8 +15,8 @@ use FreeCountry\Support\SettingsException;
  *
  * Full health: player.max_health, plus levels.health for each level above 1, plus the farmer's
  * share. Attack and Defense: player.attack and player.defense, plus what the levels add, plus the
- * weapon's Attack and the armor's Defense. Until Phase 3, prompt 2, what a player wears is the gear
- * stand-in: Dutch's tier for their level.
+ * weapon's Attack and the armor's Defense. What a player wears is in player_gear (Inventories);
+ * the simulators' careful player wears Dutch's tier for their level (Armory::dutchLoadout()).
  */
 final class PlayerRules
 {
@@ -26,7 +25,6 @@ final class PlayerRules
         public readonly int $baseAttack,
         public readonly int $baseDefense,
         private readonly Levels $levels,
-        private readonly GearStandIn $gear,
         private readonly BackgroundBonuses $bonuses,
     ) {
         $problems = [];
@@ -48,7 +46,6 @@ final class PlayerRules
             $balance->int('player.attack'),
             $balance->int('player.defense'),
             Levels::fromBalance($balance),
-            GearStandIn::fromBalance($balance),
             BackgroundBonuses::fromBalance($balance),
         );
     }
@@ -58,31 +55,24 @@ final class PlayerRules
         return $this->levels;
     }
 
-    public function gear(): GearStandIn
-    {
-        return $this->gear;
-    }
-
     public function bonuses(): BackgroundBonuses
     {
         return $this->bonuses;
     }
 
     /**
-     * A player's numbers at a level, with their background (null for none), wearing $loadout, or
-     * the gear stand-in for the level when it is null.
+     * A player's numbers at a level, with their background (null for none), wearing $loadout.
      */
-    public function stats(int $level, ?Background $background, ?Loadout $loadout = null): PlayerStats
+    public function stats(int $level, ?Background $background, Loadout $loadout): PlayerStats
     {
         $level = max(1, min($level, $this->levels->maxLevel));
         $growth = $this->levels->growth($level);
-        $loadout ??= $this->gear->loadout($level);
 
         return new PlayerStats(
             $level,
             $this->maxHealth($level, $background),
-            $this->baseAttack + $growth->attack + $loadout->attack,
-            $this->baseDefense + $growth->defense + $loadout->defense,
+            $this->baseAttack + $growth->attack + $loadout->attack(),
+            $this->baseDefense + $growth->defense + $loadout->defense(),
             $this->bonuses->damagePercent($background),
             $this->bonuses->damageTakenPercent($background),
             $this->bonuses->firstMovePercent($background),

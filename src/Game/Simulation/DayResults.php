@@ -24,9 +24,10 @@ final class DayResults
      *     stash the day before ended with.
      * @param int $level The level played at.
      * @param Background|null $background The background played, or null for none.
-     * @param int $tier The gear tier worn. 0 is no gear.
+     * @param int $tier The tier of the weapon worn. 0 is no weapon.
      * @param int $rounds Rounds played, over every fight.
      * @param int $firstMoves Fights the player moved first in: the cop's bonus.
+     * @param float $drops The drops the player would have found: each win's drop chance, added up.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -51,6 +52,7 @@ final class DayResults
         public readonly int $tier = 1,
         public readonly int $rounds = 0,
         public readonly int $firstMoves = 0,
+        public readonly float $drops = 0.0,
     ) {
     }
 
@@ -89,6 +91,7 @@ final class DayResults
             $first->tier,
             $sum(static fn (self $run): int => $run->rounds),
             $sum(static fn (self $run): int => $run->firstMoves),
+            array_sum(array_map(static fn (self $run): float => $run->drops, $runs)),
         );
     }
 

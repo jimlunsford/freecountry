@@ -8,6 +8,9 @@ use FreeCountry\Account\Auth;
 use FreeCountry\Account\Player;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Game\Combat\Move;
+use FreeCountry\Game\Gear\GearItem;
+use FreeCountry\Game\Gear\OwnedItem;
+use FreeCountry\Game\Patrol\DropStatus;
 use FreeCountry\Game\Patrol\Patrol;
 use FreeCountry\Game\Patrol\PatrolRefused;
 use FreeCountry\Game\Patrol\Patrols;
@@ -19,6 +22,7 @@ use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
+use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
 use FreeCountry\View\View;
 
@@ -46,6 +50,7 @@ final class PatrolController
         private readonly PlayerStates $states,
         private readonly Patrols $patrols,
         private readonly PatrolText $text,
+        private readonly GearText $gearText,
         private readonly Flash $flash,
     ) {
     }
@@ -191,6 +196,8 @@ final class PatrolController
             'artAlt' => $artAlt,
             'lossLine' => $patrol->status === PatrolStatus::Lost ? $this->text->lossLine($patrol) : '',
             'levelUp' => $this->levelUp($player->id, $patrol, $state),
+            'drop' => $this->drop($patrol, $state),
+            'gearText' => $this->gearText,
             'log' => $fight === null ? [] : $this->text->log($fight),
             'blocked' => $blocked,
             'flash' => $this->flash->take(),
@@ -213,6 +220,29 @@ final class PatrolController
             'level' => $levelUp->to,
             'line' => $this->text->levelUpLine($playerId, $levelUp),
             'growth' => $this->states->rules()->gained($levelUp->from, $levelUp->to, $state->background()),
+        ];
+    }
+
+    /**
+     * The win's drop, when it has one: the item, how the player took it, what they wear in its
+     * slot, what wearing it would change, and whether the pack has room.
+     *
+     * @return array{item: GearItem, status: DropStatus, worn: OwnedItem|null, changes: list<array{label: string, from: string, to: string, change: string, sign: int}>, packFull: bool}|null
+     */
+    private function drop(Patrol $patrol, PlayerState $state): ?array
+    {
+        $drop = $patrol->drop;
+        $item = $drop === null ? null : $this->states->armory()->find($drop->itemId);
+        if ($patrol->status !== PatrolStatus::Won || $drop === null || $item === null) {
+            return null;
+        }
+
+        return [
+            'item' => $item,
+            'status' => $drop->status,
+            'worn' => $state->inventory->worn($item->slot),
+            'changes' => $drop->isWaiting() ? $this->gearText->changes($state->stats, $item) : [],
+            'packFull' => $state->inventory->packFull(),
         ];
     }
 
@@ -263,7 +293,7 @@ final class PatrolController
                     Move::Bandage => match (true) {
                         $state->health >= $state->maxHealth => 'Health is full',
                         $state->supplies < $rules->bandageCost => sprintf('Costs %d supplies. You carry %d.', $rules->bandageCost, $state->supplies),
-                        default => sprintf('+%d health for %d supplies', $rules->bandageHeal($fighter->maxHealth), $rules->bandageCost),
+                        default => sprintf('+%d health for %d supplies', $rules->bandageHeal($fighter->maxHealth, $fighter->bandageHealBonus), $rules->bandageCost),
                     },
                     Move::FallBack => 'Try to get away',
                     Move::FightItOut => 'Attack until it ends',

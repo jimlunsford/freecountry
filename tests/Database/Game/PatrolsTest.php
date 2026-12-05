@@ -40,6 +40,9 @@ final class PatrolsTest extends AccountTestCase
 {
     private const SEED = 4242;
 
+    /** A win's last roll is for a drop: one in gear.drop_one_in drops. Anything but 1 drops nothing. */
+    private const NO_DROP = 2;
+
     private ScriptedDice $dice;
 
     private int $playerId;
@@ -62,7 +65,7 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame(self::SEED, $fight->fight->seed);
         self::assertSame(14, $this->state()->patrolsLeft);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
         $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
 
         $event = $this->startEvent(Risk::Patrol, 'neighbor', serial: 1);
@@ -98,7 +101,7 @@ final class PatrolsTest extends AccountTestCase
         $this->assertRefused(Refusal::FightOpen, fn () => $this->patrols()->start($this->playerId, 1, Risk::Quiet, $this->now));
         self::assertSame(14, $this->state()->patrolsLeft);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
         $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
         $this->startEvent(Risk::Patrol, 'neighbor', serial: 1);
 
@@ -163,7 +166,7 @@ final class PatrolsTest extends AccountTestCase
         $this->startFight(Risk::Hunt, 'motor-rifleman');
 
         // Hit 13, the rifleman misses; hit 13, it hits for 10; hit 13 and it is down.
-        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
         $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
 
         self::assertSame(PatrolStatus::Won, $won->status);
@@ -182,7 +185,7 @@ final class PatrolsTest extends AccountTestCase
         $this->states()->setXp($this->playerId, 99, $this->now);
         $this->startFight(Risk::Hunt, 'motor-rifleman');
 
-        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
         $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
 
         self::assertEquals(new LevelUp(1, 2), $won->levelUp);
@@ -201,7 +204,7 @@ final class PatrolsTest extends AccountTestCase
         $balance = $this->closeMarks();
         $this->startFight(Risk::Hunt, 'motor-rifleman', balance: $balance);
 
-        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
         $won = $this->patrols($balance)->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
 
         self::assertEquals(new LevelUp(1, 3), $won->levelUp, 'One level-up, from 1 to 3.');
@@ -215,7 +218,7 @@ final class PatrolsTest extends AccountTestCase
     {
         // A win under the previous release: XP counted, the level stayed at 1, no level-up stored.
         $this->startFight(Risk::Hunt, 'motor-rifleman');
-        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
         $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
         $this->db->execute('UPDATE player_state SET xp = 450, level = 1 WHERE player_id = ?', [$this->playerId]);
         $this->db->execute('UPDATE patrols SET level_from = NULL, level_to = NULL WHERE player_id = ?', [$this->playerId]);
@@ -233,7 +236,7 @@ final class PatrolsTest extends AccountTestCase
         $this->startFight(Risk::Hunt, 'motor-rifleman', serial: 1);
         // At level 3 the rifleman has 39 health and hits 93 percent of the time. Hit 16, it
         // misses; hit 16, it misses; hit 16 and it is down.
-        $this->dice->then(1, 125, 96, 1, 125, 96, 1, 125);
+        $this->dice->then(1, 125, 96, 1, 125, 96, 1, 125, self::NO_DROP);
         $won = $this->patrols()->move($this->playerId, 2, 0, Move::FightItOut, $this->now);
 
         self::assertSame(PatrolStatus::Won, $won->status);
@@ -266,7 +269,7 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame(100, $this->state()->health);
         self::assertSame(0, $this->dice->left());
 
-        $this->dice->then(1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, self::NO_DROP);
         $won = $this->patrols()->move($this->playerId, 1, 1, Move::FightItOut, $this->now);
         self::assertSame(PatrolStatus::Won, $won->status);
         self::assertStringContainsString('"first_move":true', $this->log());
@@ -308,7 +311,7 @@ final class PatrolsTest extends AccountTestCase
         self::assertFalse($fight->fight?->firstMove, 'The mechanic never moves first.');
         self::assertSame(0, $this->dice->left());
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
         $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
         $this->startEvent(Risk::Patrol, 'checkpoint', serial: 1);
         $this->dice->then(25, self::SEED);
@@ -461,7 +464,7 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame(14, $this->state()->patrolsLeft, 'Still one patrol.');
 
         // Hit 14, the halcón misses; hit 14, down.
-        $this->dice->then(1, 125, 80, 1, 125);
+        $this->dice->then(1, 125, 80, 1, 125, self::NO_DROP);
         $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
 
         self::assertSame(PatrolStatus::Won, $won->status);
@@ -523,7 +526,16 @@ final class PatrolsTest extends AccountTestCase
             $before += $weight;
         }
 
-        $this->dice->then(100, $before + 1, $enemy->faction->value === 'russia' ? 1 : 100, 0, self::SEED);
+        // The side's roll: the first number in its share of the weights.
+        $side = 1;
+        foreach ($this->rules()->factionWeights() as $faction => $weight) {
+            if ($faction === $enemy->faction->value) {
+                break;
+            }
+            $side += $weight;
+        }
+
+        $this->dice->then(100, $before + 1, $side, 0, self::SEED);
         if ($firstMoveRoll !== null) {
             $this->dice->then($firstMoveRoll);
         }
@@ -583,7 +595,7 @@ final class PatrolsTest extends AccountTestCase
 
     private function states(?Balance $balance = null): PlayerStates
     {
-        return new PlayerStates($this->db, $this->clock, $balance ?? $this->balance());
+        return new PlayerStates($this->db, $this->clock, $balance ?? $this->balance(), Catalog::load(self::ROOT . '/config'));
     }
 
     private function state(): PlayerState

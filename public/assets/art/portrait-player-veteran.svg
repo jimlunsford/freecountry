@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: the outline of a person in a field cap with dog tags</title>
+  <rect width="320" height="320" fill="#161a13"/>
+  <path d="M0 80 H320 M0 160 H320 M0 240 H320 M80 0 V320 M160 0 V320 M240 0 V320" stroke="#1f2519" stroke-width="2"/>
+  <circle cx="160" cy="136" r="50" fill="#3a4331"/>
+  <path d="M48 320 Q56 232 120 214 L160 236 L200 214 Q264 232 272 320 Z" fill="#3a4331"/>
+  <path d="M108 118 Q110 70 160 68 Q210 70 212 118 Z" fill="#5d6a4c"/>
+  <rect x="104" y="112" width="132" height="10" fill="#5d6a4c"/>
+  <path d="M140 228 L160 262 L180 228" stroke="#ebe8dc" stroke-width="2" fill="none" opacity="0.7"/>
+  <rect x="154" y="262" width="12" height="18" rx="3" fill="#ebe8dc" opacity="0.7"/>
+</svg>

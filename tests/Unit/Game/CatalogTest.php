@@ -7,6 +7,8 @@ namespace FreeCountry\Tests\Unit\Game;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\CatalogException;
 use FreeCountry\Game\Faction;
+use FreeCountry\Game\Gear\KitKind;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Role;
 use FreeCountry\Game\Size;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -204,24 +206,44 @@ final class CatalogTest extends TestCase
 
     public function testLoadsTheGearIdsByFile(): void
     {
-        $gear = Catalog::load(self::CONFIG)->gear();
+        $catalog = Catalog::load(self::CONFIG);
+        $gear = $catalog->gear();
 
         self::assertSame(['farm-shotgun', 'deer-rifle', 'patrol-carbine', 'captured-akm', 'm4-carbine'], $gear['dutch-weapons']);
         self::assertContains('ak-74m', $gear['drops-russia']);
         self::assertContains('6b23-vest', $gear['drops-russia']);
         self::assertSame([], Catalog::fromArrays(['grunt' => ['faction' => 'russia', 'role' => 'scout']], self::oneEvent())->gear(), 'No gear file, no gear.');
+
+        // Each item's slot and its tier, or its kit's kind and grade, and a drop's side.
+        $items = $catalog->gearItems();
+        self::assertSame(array_merge(...array_values($gear)), array_keys($items), 'The same ids, in the same order.');
+        $rifle = $items['deer-rifle'];
+        self::assertSame(['dutch-weapons', Slot::Weapon, 2, null], [$rifle->file, $rifle->slot, $rifle->tier, $rifle->faction]);
+        $vest = $items['6b23-vest'];
+        self::assertSame([Slot::Armor, Faction::Russia], [$vest->slot, $vest->faction]);
+        $scope = $items['hunting-scope'];
+        self::assertSame([Slot::Kit, KitKind::Scope, 2, null], [$scope->slot, $scope->kit, $scope->grade, $scope->tier]);
     }
 
     public function testRefusesGearMistakesAllAtOnce(): void
     {
         try {
             Catalog::fromArrays(['grunt' => ['faction' => 'russia', 'role' => 'scout']], self::oneEvent(), [
-                'Bad File' => ['rifle'],
+                'Bad File' => ['rifle' => ['slot' => 'weapon', 'tier' => 1]],
                 'empty' => [],
-                'keyed' => ['a' => 'rifle'],
-                'odd' => ['Rifle', 7],
-                'first' => ['vest'],
-                'second' => ['vest'],
+                'listed' => ['rifle'],
+                'odd' => [
+                    'Rifle' => ['slot' => 'weapon', 'tier' => 1],
+                    'no-slot' => ['tier' => 1],
+                    'boot' => ['slot' => 'feet', 'tier' => 1],
+                    'zero' => ['slot' => 'armor', 'tier' => 0],
+                    'spy' => ['slot' => 'armor', 'tier' => 1, 'faction' => 'mars'],
+                    'extra' => ['slot' => 'weapon', 'tier' => 1, 'price' => 5],
+                    'lens' => ['slot' => 'kit', 'kit' => 'telescope', 'grade' => 0],
+                    'bare-kit' => ['slot' => 'kit', 'grade' => 1],
+                ],
+                'first' => ['vest' => ['slot' => 'armor', 'tier' => 1]],
+                'second' => ['vest' => ['slot' => 'armor', 'tier' => 2]],
             ]);
             self::fail('The mistakes were not caught.');
         } catch (CatalogException $exception) {
@@ -230,10 +252,17 @@ final class CatalogTest extends TestCase
 
         foreach ([
             'gear.php: "Bad File" is not an id.',
-            'gear.php: empty must be a list of item ids.',
-            'gear.php: keyed must be a list of item ids.',
+            'gear.php: empty must hold its items, keyed by item id.',
+            'gear.php: listed must hold its items, keyed by item id.',
             'gear.php: odd holds "Rifle", which is not an id.',
-            'gear.php: odd holds "7", which is not an id.',
+            'gear.php: odd, no-slot: give its slot first: "weapon", "armor" or "kit".',
+            'gear.php: odd, boot: give its slot first: "weapon", "armor" or "kit".',
+            'gear.php: odd, zero: tier must be a whole number, 1 or more.',
+            'gear.php: odd, spy: has an unknown faction.',
+            'gear.php: odd, extra: a weapon or armor holds "slot" and "tier", and "faction" for a drop, nothing else.',
+            'gear.php: odd, lens: kit must be "scope", "trauma-kit", "insert" or "radio".',
+            'gear.php: odd, lens: grade must be a whole number, 1 or more.',
+            'gear.php: odd, bare-kit: kit holds "slot", "kit" and then "grade", nothing else.',
             'gear.php: second holds "vest", which first holds too. Each item id is used once.',
         ] as $expected) {
             self::assertStringContainsString($expected, $message);

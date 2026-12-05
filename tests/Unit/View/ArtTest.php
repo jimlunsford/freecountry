@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FreeCountry\Tests\Unit\View;
 
+use FreeCountry\Account\Background;
+use FreeCountry\Game\Catalog;
 use FreeCountry\Support\Files;
 use FreeCountry\Support\Logger;
 use FreeCountry\Tests\Support\TempDirectory;
@@ -17,6 +19,8 @@ final class ArtTest extends TestCase
     use TempDirectory;
 
     private const PUBLIC = __DIR__ . '/../../../public';
+
+    private const CONFIG = __DIR__ . '/../../../config';
 
     public function testFindsArtByName(): void
     {
@@ -83,6 +87,20 @@ final class ArtTest extends TestCase
 
         foreach ([Art::FALLBACK, 'icon-app', 'icon-town', 'icon-patrol', 'icon-gear', 'icon-safehouse', 'icon-map'] as $name) {
             self::assertNotNull($art->file($name), sprintf('public/assets/art/ needs %s.', $name));
+        }
+    }
+
+    public function testEveryEnemyHasItsPortraitAndEveryBackgroundItsPlayerPortrait(): void
+    {
+        $art = $this->art();
+
+        $enemies = array_keys(Catalog::load(self::CONFIG)->enemies());
+        self::assertCount(24, $enemies, 'All six sides, four enemies each.');
+        foreach ($enemies as $id) {
+            self::assertNotNull($art->file('enemy-' . $id), sprintf('public/assets/art/ needs enemy-%s.', $id));
+        }
+        foreach (Background::cases() as $background) {
+            self::assertNotNull($art->file('portrait-player-' . $background->value), sprintf('public/assets/art/ needs portrait-player-%s.', $background->value));
         }
     }
 

@@ -13,7 +13,8 @@ use FreeCountry\Game\Dice;
  * The career simulator. A careful player plays day after day from level 1, each day as the day
  * simulator plays it, in one sitting. Their XP and levels grow as they go: a win that crosses a
  * mark levels them up on the spot, they wear Dutch's tier for their level, and the enemies grow
- * with them. It reports the day they reach each level, on average over many careers.
+ * with them. It reports the day they reach each level, and the drops they would find in each
+ * tier, on average over many careers.
  */
 final class CareerSimulator
 {
@@ -46,6 +47,6 @@ final class CareerSimulator
             $list[] = $this->days->career($style, $maxDays, $background);
         }
 
-        return CareerResults::from($style, $background, $list, $this->days->players()->levels()->maxLevel);
+        return CareerResults::from($style, $background, $list, $this->days->players()->levels()->maxLevel, $this->days->armory()->rules()->tiers());
     }
 }

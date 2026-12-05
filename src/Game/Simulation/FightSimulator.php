@@ -12,6 +12,7 @@ use FreeCountry\Game\Combat\FightStatus;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Dice;
 use FreeCountry\Game\Enemy;
+use FreeCountry\Game\Gear\Armory;
 use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
@@ -24,7 +25,8 @@ use FreeCountry\Game\PlayerStats;
  * before any choice the player makes.
  *
  * It plays at one level: the player has that level's numbers, with no background, wearing Dutch's
- * tier for the level unless told otherwise, and the enemies have grown to it.
+ * weapon and armor for the level, with no kit, unless told otherwise, and the enemies have grown
+ * to it.
  *
  * Risk changes which enemies a patrol meets and what a win pays, not how a fight goes. So each
  * enemy is fought once for all three risks, and a risk's results weigh each enemy by how often a
@@ -36,6 +38,7 @@ final class FightSimulator
         private readonly Combat $combat,
         private readonly PatrolRules $patrolRules,
         private readonly PlayerRules $players,
+        private readonly Armory $armory,
         private readonly Catalog $catalog,
     ) {
     }
@@ -49,6 +52,7 @@ final class FightSimulator
             new Combat(CombatRules::fromBalance($balance), $dice),
             PatrolRules::fromBalance($balance),
             PlayerRules::fromBalance($balance),
+            Armory::fromBalance($balance, $catalog),
             $catalog,
         );
     }
@@ -63,9 +67,14 @@ final class FightSimulator
         return $this->players;
     }
 
+    public function armory(): Armory
+    {
+        return $this->armory;
+    }
+
     /**
      * Fight every enemy a patrol can meet $fights times, at a level, wearing $loadout: Dutch's
-     * tier for the level when null.
+     * weapon and armor for the level when null.
      *
      * @return list<EnemyFights> In the order config/enemies.php lists the enemies.
      */
@@ -80,7 +89,7 @@ final class FightSimulator
             $met += $this->patrolRules->enemyChances($risk, $this->catalog);
         }
 
-        $stats = $this->players->stats($level, null, $loadout);
+        $stats = $this->players->stats($level, null, $loadout ?? $this->armory->dutchLoadout($level));
         $results = [];
         foreach ($this->catalog->enemies() as $enemy) {
             if (isset($met[$enemy->id])) {

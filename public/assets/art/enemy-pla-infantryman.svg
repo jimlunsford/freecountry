@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a helmeted rifleman walking a dark road</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="270" width="640" height="90" fill="#121710"/>
+  <g fill="#3a4331">
+    <path d="M230 176 Q260 166 290 176 L298 270 L222 270 Z"/>
+    <path d="M224 270 H296 L292 336 H268 L260 296 L252 336 H228 Z"/>
+    <circle cx="260" cy="146" r="26"/>
+  </g>
+  <path d="M232 150 Q232 112 260 110 Q288 112 288 150 Z" fill="#5d6a4c"/>
+  <line x1="232" y1="214" x2="330" y2="196" stroke="#141a10" stroke-width="8" stroke-linecap="square"/>
+  <path d="M400 270 L640 270 L640 262 Z" fill="#1f2519"/>
+</svg>

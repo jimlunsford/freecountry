@@ -99,6 +99,15 @@ final class PatrolRules
     }
 
     /**
+     * The chance, in percent, that a patrol at this risk is an event for a player whose radio adds
+     * $radioPercent. Never more than 100.
+     */
+    public function eventChance(Risk $risk, int $radioPercent = 0): int
+    {
+        return min(100, $this->eventPercent($risk) + max(0, $radioPercent));
+    }
+
+    /**
      * What this risk pays in supplies, in percent of a Patrol's pay.
      */
     public function payPercent(Risk $risk): int
@@ -161,13 +170,15 @@ final class PatrolRules
     }
 
     /**
-     * What a patrol runs into. First the event chance; otherwise an enemy, by the risk's role
-     * weights and the faction weights. Every event, and every enemy that fits, is as likely as
-     * the next.
+     * What a patrol runs into. First the event chance, with what a radio adds; otherwise an enemy,
+     * by the risk's role weights and the faction weights. Every event, and every enemy that fits,
+     * is as likely as the next.
+     *
+     * @param int $radioPercent What the player's radio adds to the event chance, in percent.
      */
-    public function encounter(Risk $risk, Catalog $catalog, Dice $dice): Encounter
+    public function encounter(Risk $risk, Catalog $catalog, Dice $dice, int $radioPercent = 0): Encounter
     {
-        if ($dice->percent($this->eventPercent($risk))) {
+        if ($dice->percent($this->eventChance($risk, $radioPercent))) {
             return Encounter::event($dice->one(array_values($catalog->events())));
         }
 

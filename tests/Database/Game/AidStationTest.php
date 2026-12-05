@@ -443,7 +443,7 @@ final class AidStationTest extends AccountTestCase
 
     private function states(): PlayerStates
     {
-        return new PlayerStates($this->db, $this->clock, $this->balance());
+        return new PlayerStates($this->db, $this->clock, $this->balance(), Catalog::load(self::ROOT . '/config'));
     }
 
     private function state(): PlayerState

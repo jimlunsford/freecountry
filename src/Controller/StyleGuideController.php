@@ -7,10 +7,17 @@ namespace FreeCountry\Controller;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Faction;
+use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\Inventory;
+use FreeCountry\Game\Gear\OwnedItem;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
+use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
 use FreeCountry\View\View;
 
@@ -48,6 +55,8 @@ final class StyleGuideController
         private readonly ContentLoader $content,
         private readonly GameClock $clock,
         private readonly PlayerRules $players,
+        private readonly Armory $armory,
+        private readonly CombatRules $combat,
         private readonly string $cssFile,
         private readonly bool $testErrorButton = false,
     ) {
@@ -80,6 +89,9 @@ final class StyleGuideController
             'topState' => $this->topState($now),
             'levelUpLine' => $this->content->dialogueLines(PatrolText::LEVEL_UP, 'banner')[0],
             'levelUpGrowth' => $this->players->gained(3, 4, null),
+            'gearText' => new GearText($this->content, $this->combat),
+            'gearSample' => $this->armory->drop(Faction::Russia, Slot::Weapon, $this->armory->rules()->tier(3)),
+            'fullPack' => $this->fullPack(),
             'resetTime' => $this->clock->dailyReset(),
             'resetZone' => $this->clock->zoneLabel($nextReset),
             'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
@@ -97,10 +109,24 @@ final class StyleGuideController
     private function sampleState(\DateTimeImmutable $now): PlayerState
     {
         $levels = $this->players->levels();
-        $stats = $this->players->stats(3, null);
+        $stats = $this->players->stats(3, null, $this->armory->dutchLoadout(3));
         $xp = intdiv($levels->mark(3) + $levels->mark(4), 2);
 
         return new PlayerState(0, $this->clock->day($now), 0, $stats, intdiv(2 * $stats->maxHealth, 3), 50, 9, 15, false, $xp);
+    }
+
+    /**
+     * A small full pack for the drop panel's sample: three of Dutch's pieces in a pack of three.
+     */
+    private function fullPack(): Inventory
+    {
+        $items = [
+            new OwnedItem(1, $this->armory->dutch(Slot::Weapon, 1), false),
+            new OwnedItem(2, $this->armory->dutch(Slot::Armor, 1), false),
+            new OwnedItem(3, $this->armory->dutch(Slot::Armor, 2), false),
+        ];
+
+        return new Inventory($items, count($items));
     }
 
     /**
@@ -109,7 +135,7 @@ final class StyleGuideController
     private function topState(\DateTimeImmutable $now): PlayerState
     {
         $levels = $this->players->levels();
-        $stats = $this->players->stats($levels->maxLevel, null);
+        $stats = $this->players->stats($levels->maxLevel, null, $this->armory->dutchLoadout($levels->maxLevel));
 
         return new PlayerState(0, $this->clock->day($now), 0, $stats, $stats->maxHealth, 50, 15, 15, false, $levels->mark($levels->maxLevel) + 250);
     }

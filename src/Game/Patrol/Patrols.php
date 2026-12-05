@@ -13,6 +13,8 @@ use FreeCountry\Game\Combat\Fighter;
 use FreeCountry\Game\Combat\FightStatus;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Dice;
+use FreeCountry\Game\Gear\KitKind;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Support\Logger;
@@ -27,11 +29,16 @@ use FreeCountry\Support\Time;
  * can't play anything twice. Every form carries the patrol's serial, and a move's form the
  * fight's round too: a form for anything but the patrol and round as they stand now is refused,
  * and nothing changes. Nothing the player sends sets an outcome: the dice do.
+ *
+ * A win can drop gear: one win in gear.drop_one_in at the risk, from the beaten enemy's side, at
+ * the tier for the player's level, a weapon or armor at even odds. The drop waits on the result
+ * screen until the player wears it, packs it or leaves it (PlayerGear), and the next patrol waits
+ * for that.
  */
 final class Patrols
 {
     private const COLUMNS = 'player_id, serial, risk, status, event_id, choice_id, sometimes, fight, xp, supplies, health, level_from, level_to,'
-        . ' started_at, updated_at';
+        . ' drop_item, drop_status, started_at, updated_at';
 
     public function __construct(
         private readonly Database $db,
@@ -77,6 +84,7 @@ final class Patrols
         return match (true) {
             $latest?->status === PatrolStatus::Fight => Refusal::FightOpen,
             $latest?->status === PatrolStatus::Event => Refusal::EventOpen,
+            $latest !== null && $this->dropWaits($latest) => Refusal::DropWaiting,
             $state->outUntilReset => Refusal::OutUntilReset,
             $state->patrolsLeft <= 0 => Refusal::NoPatrolsLeft,
             $state->health <= 0 => Refusal::NoHealth,
@@ -114,7 +122,8 @@ final class Patrols
             }
 
             $state = $state->with(patrolsLeft: $state->patrolsLeft - 1);
-            $encounter = $this->rules->encounter($risk, $this->catalog, $this->dice);
+            $radio = $state->stats->loadout->kitBonus(KitKind::Radio);
+            $encounter = $this->rules->encounter($risk, $this->catalog, $this->dice, $radio);
             $fight = $encounter->enemy === null ? null : $this->combat->start($encounter->enemy, $this->fighter($state), $now->getTimestamp());
             $patrol = new Patrol(
                 $playerId,
@@ -203,19 +212,21 @@ final class Patrols
             $state = $state->with(health: $result->player->health, supplies: $result->player->supplies);
             $healthChange = $state->health - self::healthAtStart($fight);
 
-            [$status, $changes, $state, $levelUp] = match ($fight->status) {
-                FightStatus::Open => [PatrolStatus::Fight, new Changes(), $state, null],
+            [$status, $changes, $state, $levelUp, $drop] = match ($fight->status) {
+                FightStatus::Open => [PatrolStatus::Fight, new Changes(), $state, null, null],
                 FightStatus::Won => $this->won($fight, $patrol->risk, $state, $healthChange),
+                // A loss takes carried supplies, never gear.
                 FightStatus::Lost => [
                     PatrolStatus::Lost,
                     new Changes(0, -$state->supplies, $healthChange),
                     $state->with(health: 0, supplies: 0, outUntilReset: true),
                     null,
+                    null,
                 ],
-                FightStatus::FellBack => [PatrolStatus::FellBack, new Changes(0, 0, $healthChange), $state, null],
+                FightStatus::FellBack => [PatrolStatus::FellBack, new Changes(0, 0, $healthChange), $state, null, null],
             };
 
-            $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes, levelUp: $levelUp);
+            $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes, levelUp: $levelUp, drop: $drop);
             $this->states->save($state, $now);
             $this->store($next);
             if (!$next->isOpen()) {
@@ -227,28 +238,82 @@ final class Patrols
     }
 
     /**
-     * What a win pays, the hunter's bonus included, and the level-up when the XP crosses a mark.
-     * A level-up raises full health, and current health by the same amount. A win that crosses two
-     * marks is one level-up, to the higher level.
+     * What a win pays, the hunter's bonus included, the level-up when the XP crosses a mark, and the
+     * drop, if one falls. A level-up raises full health, and current health by the same amount. A
+     * win that crosses two marks is one level-up, to the higher level. The win counts toward the
+     * player's record.
      *
-     * @return array{PatrolStatus, Changes, PlayerState, LevelUp|null}
+     * @return array{PatrolStatus, Changes, PlayerState, LevelUp|null, Drop|null}
      */
     private function won(Fight $fight, Risk $risk, PlayerState $state, int $healthChange): array
     {
         $rules = $this->states->rules();
         $reward = $this->rules->reward($fight->enemy, $risk, $rules->bonuses()->suppliesPercent($state->background()));
         $xp = min(PlayerStates::MAX_XP, $state->xp + $reward->xp);
-        $state = $state->with(xp: $xp, supplies: $state->supplies + $reward->supplies);
+        $state = $state->with(
+            xp: $xp,
+            supplies: $state->supplies + $reward->supplies,
+            fightsWon: min(PlayerStates::MAX_FIGHTS_WON, $state->fightsWon + 1),
+        );
 
         $level = $rules->levels()->level($xp);
         $levelUp = null;
         if ($level > $state->level) {
-            $stats = $this->states->stats($state->playerId, $level);
+            $stats = $this->states->stats($state->playerId, $level, $state->stats->loadout);
             $levelUp = new LevelUp($state->level, $level);
             $state = $state->with(health: min($stats->maxHealth, $state->health + $stats->maxHealth - $state->maxHealth), stats: $stats);
         }
 
-        return [PatrolStatus::Won, new Changes($reward->xp, $reward->supplies, $healthChange), $state, $levelUp];
+        $drop = $this->drop($fight, $risk, $state);
+        if ($state->dropNextWin) {
+            $state = $state->with(dropNextWin: false);
+        }
+
+        return [PatrolStatus::Won, new Changes($reward->xp, $reward->supplies, $healthChange), $state, $levelUp, $drop];
+    }
+
+    /**
+     * Whether the patrol's drop waits for the player: a win's drop they haven't worn, packed or left,
+     * of an item the game knows. The result screen can't show an item config/gear.php no longer has,
+     * so a drop of one never holds up a patrol.
+     */
+    private function dropWaits(Patrol $patrol): bool
+    {
+        return $patrol->dropWaiting() && $this->states->armory()->find($patrol->drop->itemId ?? '') !== null;
+    }
+
+    /**
+     * The gear a win drops, or null. One win in gear.drop_one_in at the risk drops, and every win
+     * when the dev tools set the next one to. The drop is the beaten enemy's side's weapon or armor,
+     * at even odds, at the tier for the player's level after the win.
+     */
+    private function drop(Fight $fight, Risk $risk, PlayerState $state): ?Drop
+    {
+        $armory = $this->states->armory();
+        $oneIn = $armory->rules()->dropOneIn($risk);
+        if (!$state->dropNextWin && ($oneIn <= 0 || $this->dice->roll(1, $oneIn) !== 1)) {
+            return null;
+        }
+
+        $slot = $this->dice->one([Slot::Weapon, Slot::Armor]);
+        $faction = $this->catalog->enemy($fight->enemyId)->faction;
+
+        return new Drop($armory->drop($faction, $slot, $armory->rules()->tier($state->level))->id);
+    }
+
+    /**
+     * Store what the player did with the patrol's drop. Only for a patrol from lockLatest(), in the
+     * same transaction.
+     */
+    public function settleDrop(Patrol $patrol, DropStatus $status, \DateTimeImmutable $now): Patrol
+    {
+        if ($patrol->drop === null) {
+            throw new \LogicException('The patrol has no drop.');
+        }
+        $next = $this->with($patrol, $patrol->status, $now, drop: $patrol->drop->with($status));
+        $this->store($next);
+
+        return $next;
     }
 
     /**
@@ -268,6 +333,7 @@ final class Patrols
         ?Fight $fight = null,
         ?Changes $changes = null,
         ?LevelUp $levelUp = null,
+        ?Drop $drop = null,
     ): Patrol {
         return new Patrol(
             $patrol->playerId,
@@ -282,6 +348,7 @@ final class Patrols
             $patrol->startedAt,
             $now,
             $levelUp ?? $patrol->levelUp,
+            $drop ?? $patrol->drop,
         );
     }
 
@@ -299,11 +366,12 @@ final class Patrols
     private function store(Patrol $patrol): void
     {
         $this->db->execute(
-            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             . ' ON DUPLICATE KEY UPDATE serial = VALUES(serial), risk = VALUES(risk), status = VALUES(status),'
             . ' event_id = VALUES(event_id), choice_id = VALUES(choice_id), sometimes = VALUES(sometimes), fight = VALUES(fight),'
             . ' xp = VALUES(xp), supplies = VALUES(supplies), health = VALUES(health), level_from = VALUES(level_from),'
-            . ' level_to = VALUES(level_to), started_at = VALUES(started_at), updated_at = VALUES(updated_at)',
+            . ' level_to = VALUES(level_to), drop_item = VALUES(drop_item), drop_status = VALUES(drop_status),'
+            . ' started_at = VALUES(started_at), updated_at = VALUES(updated_at)',
             [
                 $patrol->playerId,
                 $patrol->serial,
@@ -318,6 +386,8 @@ final class Patrols
                 $patrol->changes->health,
                 $patrol->levelUp?->from,
                 $patrol->levelUp?->to,
+                $patrol->drop?->itemId,
+                $patrol->drop?->status->value,
                 Time::db($patrol->startedAt),
                 Time::db($patrol->updatedAt),
             ],
@@ -346,6 +416,8 @@ final class Patrols
             'patrols_left' => $state->patrolsLeft,
             'level_up' => $patrol->levelUp?->to,
             'first_move' => $patrol->fight?->firstMove,
+            'drop' => $patrol->drop?->itemId,
+            'fights_won' => $state->fightsWon,
         ]);
     }
 
@@ -362,6 +434,8 @@ final class Patrols
         $fight = Row::nullableString($row, 'fight');
         $levelFrom = Row::nullableInt($row, 'level_from');
         $levelTo = Row::nullableInt($row, 'level_to');
+        $dropItem = Row::nullableString($row, 'drop_item');
+        $dropStatus = DropStatus::tryFrom(Row::nullableString($row, 'drop_status') ?? '');
 
         return new Patrol(
             Row::int($row, 'player_id'),
@@ -376,6 +450,7 @@ final class Patrols
             Row::time($row, 'started_at'),
             Row::time($row, 'updated_at'),
             $levelFrom !== null && $levelTo !== null && $levelTo > $levelFrom ? new LevelUp($levelFrom, $levelTo) : null,
+            $dropItem !== null && $dropStatus !== null ? new Drop($dropItem, $dropStatus) : null,
         );
     }
 }

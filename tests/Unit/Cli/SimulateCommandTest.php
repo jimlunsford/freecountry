@@ -25,7 +25,13 @@ final class SimulateCommandTest extends TestCase
             "Enemy growth: against a player of each level, every enemy's health and Attack as a percent of its level 1 numbers.",
             "| Level | Health | Attack |\n| ---: | ---: | ---: |\n| 1 | 100% | 100% |",
             '| 10 | 220% | 285% |',
-            '| Tier | From level | Weapon Attack | Armor Defense |',
+            "| Tier | Level | Dutch's weapon | Dutch's armor | Drop weapon | Drop armor |",
+            '| 1 | 1 | +7 Attack | +3 Defense | +8 Attack | +4 Defense |',
+            '| 5 | 9 | +11 Attack | +7 Defense | +12 Attack | +8 Defense |',
+            'The pack holds 10 items.',
+            '| Kit | Grade | Level | Adds |',
+            '| Scope | 2 | 5 | Scope 2: aimed shot +75% damage |',
+            '| Plate carrier insert | 1 | 3 | Plate carrier insert 1: Take cover +5 Defense |',
             '## Fights',
             '| Enemy | Role | Win rate | Rounds | Health lost | XP a win: Q, P, H | Supplies a win: Q, P, H |',
             '| recon-scout | Scout | ',
@@ -48,6 +54,23 @@ final class SimulateCommandTest extends TestCase
             '| 5 | 140 | 9 | 7 | ',
             '## Careers',
             '| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |',
+            "one in 500 on\nQuiet, 55 on Patrol and 7 on Hunt.",
+            '| Player | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 | In all | A day | Days between |',
+            '## Gear',
+            '### Level 1',
+            '| Gear | Days lost: Q, P, H | Change: Q, P, H | XP a day: Q, P, H |',
+            "| Dutch's tier 1, no kit | ",
+            '| Drop weapon, +1 Attack | ',
+            '| Drop armor, +1 Defense | ',
+            '| Drop weapon and armor | ',
+            '| Scope 1: aimed shot +50% damage | ',
+            '| Trauma kit 1: Bandage +1% of full health | ',
+            '| Radio 1: +5% events | ',
+            '### Level 5',
+            '| Plate carrier insert 1: Take cover +5 Defense | ',
+            '### Level 10',
+            "| Dutch's tier 5, no kit | ",
+            '| Scope 3: aimed shot +90% damage | ',
             '## Backgrounds',
             '| Background | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Moved first: Q, P, H |',
             '| Firefighter | ',
@@ -61,6 +84,10 @@ final class SimulateCommandTest extends TestCase
             '| No level harder than level 1, Patrol player | At most ',
             '| Patrol player, level 10 | Around day 25 (22 to 28) | ',
             '| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | ',
+            '| Drops a tier, Patrol player | About 1 (0.7 to 1.4) | ',
+            '| Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | ',
+            '| Drops a tier, Hunter | About 3 (2.2 to 4.0) | ',
+            '| Drops a tier, Quiet player | Almost none (at most 0.5) | ',
             '| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | ',
         ] as $expected) {
             self::assertStringContainsString($expected, $out);
@@ -68,6 +95,9 @@ final class SimulateCommandTest extends TestCase
         self::assertSame(2, substr_count($out, '| Quiet player | Quiet every time | '), 'One row in each sitting pattern.');
         self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Days lost, '), 'At level 1 and at every level, in one sitting.');
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| No level harder than level 1, '), 'One for each player.');
+        $levelOne = explode('### Level 5', self::section($out, '## Gear'))[0];
+        self::assertStringNotContainsString('| Plate carrier insert', $levelOne, 'No row for a grade above the level: the insert needs level 3.');
+        self::assertStringNotContainsString('| Scope 2', $levelOne);
         self::assertSame(str_contains($out, '| No |') ? 1 : 0, $code, $err);
     }
 
@@ -98,6 +128,7 @@ final class SimulateCommandTest extends TestCase
             'levels' => ['## Every level', '| Days lost, Hunter, every level | '],
             'careers' => ['## Careers', '| Hunter, level 10, against Patrol | '],
             'backgrounds' => ['## Backgrounds', '| Backgrounds, XP a day, Quiet player | '],
+            'gear' => ['## Gear', '| Drop weapon and armor | '],
         ] as $section => [$heading, $target]) {
             [, $out] = $this->simulate([$section, '--days=20', '--careers=2']);
 
@@ -121,7 +152,7 @@ final class SimulateCommandTest extends TestCase
         foreach ([
             [['--days=0'], '--days must be 1 to 1000000.'],
             [['--seed=abc'], 'Unknown option: --seed=abc'],
-            [['fights', 'days'], 'Give at most one of fights, days, levels, careers, backgrounds.'],
+            [['fights', 'days'], 'Give at most one of fights, days, levels, careers, backgrounds, gear.'],
             [['--careers=0'], '--careers must be 1 to 1000000.'],
             [['--fast'], 'Unknown option: --fast'],
         ] as [$args, $message]) {

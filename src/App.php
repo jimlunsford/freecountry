@@ -29,6 +29,8 @@ use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Dice;
+use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\PlayerGear;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerStates;
@@ -104,6 +106,7 @@ final class App
     private ?Patrols $patrols = null;
     private ?AidStation $aidStation = null;
     private ?Stash $stash = null;
+    private ?PlayerGear $playerGear = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
@@ -354,15 +357,16 @@ final class App
     }
 
     /**
-     * Each player's game day: health, patrols, supplies and the 0400 reset.
+     * Each player's game day: health, patrols, supplies, gear and the 0400 reset.
      */
     public function playerStates(): PlayerStates
     {
-        return $this->playerStates ??= new PlayerStates($this->db(), $this->clock(), $this->balance());
+        return $this->playerStates ??= new PlayerStates($this->db(), $this->clock(), $this->balance(), $this->catalog());
     }
 
     /**
-     * The enemies and patrol events by id, from config/enemies.php and config/events.php.
+     * The enemies, patrol events and gear by id, from config/enemies.php, config/events.php and
+     * config/gear.php.
      */
     public function catalog(): Catalog
     {
@@ -407,6 +411,22 @@ final class App
     public function stash(): Stash
     {
         return $this->stash ??= new Stash($this->db(), $this->playerStates(), $this->patrols(), $this->logger);
+    }
+
+    /**
+     * Every gear item with its numbers, from config/gear.php and config/balance.php.
+     */
+    public function armory(): Armory
+    {
+        return $this->playerStates()->armory();
+    }
+
+    /**
+     * Gear: wearing, leaving, and a win's drop.
+     */
+    public function playerGear(): PlayerGear
+    {
+        return $this->playerGear ??= new PlayerGear($this->db(), $this->playerStates(), $this->patrols(), $this->logger);
     }
 
     /**

@@ -15,6 +15,9 @@ enum Refusal: string
     /** An event waits for a choice. */
     case EventOpen = 'event-open';
 
+    /** A win's drop waits to be worn, packed or left. */
+    case DropWaiting = 'drop-waiting';
+
     /** Lost a fight: no patrols until the next daily reset. */
     case OutUntilReset = 'out-until-reset';
 
@@ -47,6 +50,7 @@ enum Refusal: string
         return match ($this) {
             self::FightOpen => 'Finish this fight first.',
             self::EventOpen => 'Make your choice first.',
+            self::DropWaiting => 'Wear, pack or leave your drop first.',
             self::OutUntilReset => sprintf('Out until %s. No patrols until the new day.', $reset),
             self::NoPatrolsLeft => sprintf('No patrols left today. More at %s.', $reset),
             self::NoHealth => 'No health left. Heal up before you head out.',
@@ -66,6 +70,7 @@ enum Refusal: string
         return match ($this) {
             self::FightOpen => 'Fight in progress',
             self::EventOpen => 'Choice waiting',
+            self::DropWaiting => 'Drop waiting',
             self::OutUntilReset => 'Out until the new day',
             self::NoPatrolsLeft => 'None left today',
             self::NoHealth => 'No health left',

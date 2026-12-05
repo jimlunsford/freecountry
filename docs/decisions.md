@@ -1388,3 +1388,392 @@ The hardest level after level 1 is now level 3 on Quiet (6.6%) and level 8 on Pa
 - **On the server:** a cop's patrol fight and a fight from an event, the reload, the enemy waiting in
   round one, and the cop's line on the fight page.
 - **The simulator targets** with the restored windows and the new level check.
+
+## Phase 3, prompt 2: gear, drops and the other 16 enemies
+
+Real gear replaces the gear stand-in: three slots, a pack of 10, the gear screen and drops from wins.
+All six factions are on patrol. The content pull request capitalizes the gear names. Merge it first.
+
+### Content fixes
+
+- **Every gear name starts with a capital letter.** Eleven drop names started with a small letter. The
+  content pull request fixes them, and bin/content-check now refuses a gear name that starts with a
+  small letter. A digit or a caliber's dot is fine.
+- **Two of El Corredor's weapons lose the explanation in brackets** after their names. Their ids stay.
+- docs/content-format.md and the content repo's FORMAT.md say both.
+
+### Gear: where each number lives
+
+- **config/gear.php gives each item its slot and its tier or kit grade.** The prompt asked it for each
+  item's level and numbers too. CLAUDE.md puts every game number in config/balance.php, so the gear
+  section there gives each tier and each kit grade its level and numbers, and an item takes them from
+  its tier or grade. So an item's level is always its tier's level: 1, 3, 5, 7 or 9.
+- **The Armory** (src/Game/Gear/Armory.php) builds all 81 items with their numbers when the game loads:
+  Dutch's 5 weapons and 5 armor, 11 kit grades, and 60 drops, a weapon and an armor at every tier for
+  each of the six sides. It refuses gear.php or the gear numbers when anything is missing, doubled or
+  out of range, and names every problem: a tier without Dutch's weapon, a side without its tier 3 armor,
+  a kit grade with no item, a level above player.max_level.
+- **The numbers:**
+  - gear.tiers is unchanged from prompt 1. Dutch's weapon adds 7, 8, 9, 10 and 11 Attack at tiers 1 to
+    5, and his armor 3, 4, 5, 6 and 7 Defense.
+  - gear.drop_bonus is 1: a drop adds 1 more than Dutch's piece at its tier. It's the smallest whole step.
+  - gear.kit gives each kit grade its level and what it adds to its move. See Kit, below.
+  - gear.pack_size is 10.
+  - gear.drop_one_in is the drop chance at each risk. See Drops, below.
+- **No wearing above your level.** The Wear button says "Level 9 needed", and the server refuses it too.
+- **Gear never breaks, and a loss never takes it.** A loss still takes only carried supplies.
+
+### The stand-in goes
+
+- **GearStandIn is gone.** PlayerRules::stats() takes what the player wears, read from player_gear with
+  the player's day. A player wearing Dutch's tier for their level has exactly the stand-in's numbers. A
+  test checks every level from 1 to 10, so prompt 1's tables hold.
+- **Starting gear and the deploy grant are one rule.** The first time the game reads a player's day and
+  finds no weapon or no armor worn, it gives them Dutch's piece for their level's tier, worn. A new
+  player gets tier 1. An existing player gets the tier the stand-in gave them the first time the game
+  sees them after the deploy, so nobody is weaker.
+- **Why not in the migration.** The tier comes from the level, and the level from XP through levels.xp in
+  config/balance.php, which SQL can't read. In code there is one rule for new and existing players, and
+  the numbers stay in one place. A player who never comes back is never granted anything, and needs
+  nothing.
+- **Two pages at once grant one weapon and one armor.** The grant inserts against the unique key on
+  (player_id, worn), so a second insert for the same slot changes nothing.
+- **It only fills an empty slot.** A player who wears a weapon keeps it. Nothing empties a weapon or armor
+  slot: a swap puts the old piece in the pack, and worn gear can't be left.
+- **An item id config/gear.php no longer has is left out** of what the player owns, not an error, so a
+  later change to gear.php can't break anyone's pages.
+
+### Kit
+
+One kit item at a time, in the kit slot, which starts empty. Each kind works through one move. Each
+grade's level and number are in gear.kit.
+
+| Kit | Levels | Adds | What it does |
+| --- | --- | --- | --- |
+| Scope | 1, 5, 9 | 50, 75, 90 | Adds to an aimed shot's extra damage, combat.aim_damage_percent (50%). With a scope 2, an aimed shot does 125% more. |
+| Trauma kit | 1, 5, 9 | 1, 2, 3 | Adds to a Bandage's heal, in percent of full health, on top of combat.bandage_heal_percent (15%). |
+| Plate carrier insert | 3, 7 | 5, 10 | Adds to the Defense Take cover gives, combat.cover_defense (10). |
+| Radio | 1, 5, 9 | 5, 10, 15 | Adds percentage points to every risk's event chance. Patrol's 20% becomes 25%, 30% or 35%. Never above 100%. |
+
+- **Every gear level is a tier's level.** Three grades come in at levels 1, 5 and 9, and the inserts at 3
+  and 7, so nothing new turns up at an even level.
+- **The grades are starters,** sized so a scope 2 or a trauma kit 2 at level 5 is worth about a drop to a
+  careful Patrol player. Prompt 3 prices kit and decides whether the targets assume it.
+
+### The pack
+
+- **It holds gear.pack_size, 10 items,** besides what the player wears. The gear screen counts it: "3/10".
+- **A swap never changes the count:** the worn piece goes in the pack, and the pack piece comes out.
+  Wearing kit into the empty kit slot takes one item out of the pack.
+- **Leaving a pack item is for good,** after a confirm. Worn gear can only be swapped, never left.
+
+### Drops
+
+- **The chance:** one win in gear.drop_one_in at the patrol's risk: 500 on Quiet, 55 on Patrol and 7 on
+  Hunt, or 0.2%, 1.8% and 14.3% of wins. Every win on a patrol counts, a fight from an event too. A loss
+  or a fall back never drops.
+- **The item:** the beaten enemy's side's weapon or armor, at even odds, at the tier for the player's
+  level after the win. A win that levels a player into a new tier drops the new tier.
+- **The roll** comes after the win's rewards and level-up, in the same transaction, with the shared dice:
+  one roll for the chance and one for the slot. The dev tools' next-win drop skips the chance roll.
+- **The patrol keeps the drop** (patrols.drop_item and drop_status). It waits until the player wears it,
+  packs it or leaves it. Until then no new patrol starts ("Wear, pack or leave your drop first."), and
+  the patrol screen's button leads back to it. A tap on Next patrol can't lose a drop, and only each
+  player's latest patrol is stored, so one drop waits at a time.
+- **The result screen shows it** in a drop panel: the name, the side's card line, the slot, the level,
+  what it adds and what wearing it would change, with Wear it, Pack it and Leave it.
+- **With a full pack** the panel says so and lists the pack, each item with Leave. Leaving one, after the
+  confirm, comes back to the result with room. Pack it is off ("Pack is full"), and so is Wear it when
+  the slot has a piece, because that piece needs the room. Leave it always works. Nothing is lost unless
+  the player picks it.
+- **A drop of an item config/gear.php no longer has never holds up a patrol,** because the result screen
+  can't show it.
+
+### Locks and stale forms
+
+- **Each gear action is one transaction** that locks the player's day, then their latest patrol, then
+  their gear. Patrols and the town lock in the same order, so no two actions can wait on each other.
+- **Every gear form carries what the page showed:** the item's row id and item id, the row id of what the
+  slot wears, or none, and for a drop the patrol's serial and the drop's item. If anything changed,
+  nothing moves, and the page shows where things stand: "That page was out of date". So a resent form, a
+  double tap or a second tab can't copy, lose or wear an item twice.
+- **Gear waits while a fight or an event is open,** so a fight is fought in the gear it started in. The
+  buttons say why: "Fight in progress" or "Choice waiting".
+- **A form naming another player's gear** is refused as out of date.
+
+### All six factions on patrol
+
+- **patrol.factions:** Russia 4, El Corredor 4, China 1, North Korea 1, Iran's cells 1 and La Llave 1.
+  Russia and El Corredor each get a third of fights, two thirds together. The other four get a twelfth
+  each. A careful Patrol player fights about 11.5 times a day, so each of the four turns up about once a
+  day.
+- **The mix changes who a player fights and what drops, never how hard.** Every side has one enemy of
+  each role with the role's numbers, so the 16 new enemies fight like the eight, and the days tables
+  don't move.
+- **The 16 have placeholder portraits** named by id, like enemy-pathfinder. docs/design.md lists them as
+  upgrade candidates.
+
+### The gear screen
+
+- **Who you are:** the player's portrait by background (placeholder art), their name, their background,
+  and the level with its XP bar.
+- **Stats:** health, Attack and Defense, each with its parts: "5 base, +7 gear". Gear adds no health.
+- **Equipped:** weapon, armor and kit. Swap opens the slot's swap screen: what's worn, then each pack item
+  for the slot with what wearing it would change, as numbers, before the player taps Wear it. Kit of
+  another kind shows both moves: what the old kit takes away and what the new one adds.
+- **Pack:** each item's name, card line, slot, level and what it adds, with Wear and Leave. Leave asks
+  first.
+- **Your record:** fights won, counted from this deploy. The database keeps only each player's latest
+  patrol, so earlier wins can't be counted.
+- **The Gear tab is available.** Only Map still says "Soon".
+
+### Dev tools
+
+- **Give yourself an item:** any item, by id, into the pack, at any level, while the pack has room.
+- **Make your next win drop gear:** the next win drops, from the beaten side, at the level's tier. Then
+  it's off again. It's player_state.drop_next_win, which only the dev tools set.
+- **Empty your pack:** leaves every pack item behind. What you wear stays.
+- The page shows what you wear and whether your next win drops.
+
+### The database
+
+- **Migration 0015** adds:
+  - player_gear: one row an item, with worn holding the slot, or NULL for the pack. The unique key on
+    (player_id, worn) allows one worn item a slot. Deleting a player deletes their gear.
+  - patrols.drop_item and drop_status, empty unless a win dropped gear.
+  - player_state.fights_won and drop_next_win.
+- **A rollback keeps working.** The previous release reads none of it, and its inserts leave the new
+  columns at their defaults. Its stand-in gives the numbers Dutch's tier gives, so only a drop's or a
+  kit's bonus goes missing until the redeploy. A drop left waiting through a rollback stays on the
+  patrol's row, which the previous release's patrols reuse. After the redeploy it shows on the result
+  screen if that patrol is a win. If not, it's lost, and it blocks nothing: a drop only holds up a patrol
+  on a win.
+
+### The simulators
+
+- **The careful player wears Dutch's weapon and armor for their level, with no kit,** in every table and
+  target, as the stand-in did. Every prompt 1 table holds.
+- **bin/simulate gear** plays 3,000 days a player at levels 1, 5 and 10: once in Dutch's tier with no
+  kit, then once for each change: a drop weapon, a drop armor, both, and each kit grade the level can
+  wear. With a scope the player aims when aiming, then shooting, ends the fight after fewer enemy
+  attacks, on average, than shooting now (src/Game/Simulation/AimPlan.php). They never take cover.
+- **The career simulator counts drops per tier.** Every win adds its drop chance, so the counts are
+  averages without rolling. A tier's count runs while the player's level is in it. Tier 5 counts only
+  until level 10, where a career ends.
+- **New targets,** in src/Game/Simulation/Targets.php. SimulatorTest holds them with fixed seeds:
+  - Drops a tier, Patrol player: 0.7 to 1.4, averaged over tiers 1 to 4.
+  - Drops a day, Patrol player: 0.15 to 0.25, one every 4 to 7 days.
+  - Drops a tier, hunter: 2.2 to 4.0.
+  - Drops a tier, Quiet player: at most 0.5.
+- **SimulatorTest also checks the gear effects** at level 5 on Patrol: a drop weapon and armor together
+  cut days lost by more than 4 points, a scope 2 and a trauma kit 2 each by more than 2, an insert
+  changes nothing for the careful player, and a radio costs XP.
+
+### Results
+
+From `bin/simulate` (seed 1). Every table in Phase 3, prompt 1's Results holds unchanged, apart from the
+fights by risk, below, and the two rounds targets read from it. They moved by a hundredth or two: the
+table now weighs all 24 enemies, each fought 2,000 times. The 16 new enemies' fights at level 1 match
+their roles' within sampling.
+
+The gear: what Dutch's weapon adds to Attack and his armor to Defense at each tier, and a drop at the
+tier, which adds 1 more. Each item needs its tier's level.
+
+| Tier | Level | Dutch's weapon | Dutch's armor | Drop weapon | Drop armor |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | +7 Attack | +3 Defense | +8 Attack | +4 Defense |
+| 2 | 3 | +8 Attack | +4 Defense | +9 Attack | +5 Defense |
+| 3 | 5 | +9 Attack | +5 Defense | +10 Attack | +6 Defense |
+| 4 | 7 | +10 Attack | +6 Defense | +11 Attack | +7 Defense |
+| 5 | 9 | +11 Attack | +7 Defense | +12 Attack | +8 Defense |
+
+Every item, by id, from config/gear.php. The names are in the content.
+
+| Slot | Level 1 | Level 3 | Level 5 | Level 7 | Level 9 |
+| --- | --- | --- | --- | --- | --- |
+| Dutch's weapon | farm-shotgun | deer-rifle | patrol-carbine | captured-akm | m4-carbine |
+| Dutch's armor | canvas-work-coat | leather-riding-jacket | soft-vest | steel-plate-carrier | army-plate-carrier |
+| Scope | red-dot-sight | | hunting-scope | | combat-optic |
+| Trauma kit | first-aid-kit | | trauma-kit | | ifak |
+| Plate carrier insert | | steel-insert | | ceramic-insert | |
+| Radio | walkie-talkie | | scanner-radio | | prc-152 |
+
+The drops, by id: each side's weapon and armor at tiers 1 to 5, levels 1, 3, 5, 7 and 9.
+
+| Side | Weapons | Armor |
+| --- | --- | --- |
+| Russia | makarov-pm, aks-74u, ak-74m, ak-12, pkm | gorka-suit, 6b5-vest, 6b23-vest, 6b45-vest, 6b43-vest |
+| El Corredor | 38-super, sawed-off-shotgun, cuerno-de-chivo, erre-quince, 50-caliber | corredor-jacket, corredor-chest-rig, corredor-soft-vest, corredor-plate-carrier, corredor-heavy-plate-carrier |
+| China | qsz-92, qcw-05, type-95, qbz-191, qjy-88 | type-07-uniform, pla-chest-rig, pla-soft-vest, pla-plate-carrier, pla-heavy-plate-carrier |
+| North Korea | baekdusan, type-49, type-58, type-88, type-73 | kpa-uniform, kpa-chest-rig, kpa-soft-vest, kpa-plate-carrier, raider-plate-carrier |
+| Iran's cells | tondar, kl-762, masaf, nakhjir, am50-sayyad | insurgent-jacket, insurgent-chest-rig, insurgent-soft-vest, insurgent-plate-carrier, insurgent-heavy-plate-carrier |
+| La Llave | m9, breaching-shotgun, m16a2, m14, m249 | la-llave-jacket, la-llave-chest-rig, la-llave-soft-vest, la-llave-plate-carrier, breachers-armor |
+
+The drop pace: what a career finds in each tier, on average, while the player's level is in it. 200
+careers a player, from level 1.
+
+| Player | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 | In all | A day | Days between |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 0.10 | 0.29 | 0.30 | 0.31 | 0.17 | 1.17 | 0.023 | 43.7 |
+| Patrol player | 0.41 | 1.26 | 1.32 | 1.37 | 0.81 | 5.18 | 0.208 | 4.8 |
+| Hunter | 1.11 | 3.52 | 3.66 | 3.82 | 2.63 | 14.75 | 1.173 | 0.9 |
+
+- **Tier 1 is short.** A Patrol player reaches level 3 on day 2.6, so tier 1 brings 0.41 drops. Tiers 2 to
+  4 bring about 1.3 each. Tier 5 counts only level 9.
+- **Patrol:** one drop every 4.8 days. **Hunt:** about one a day. **Quiet:** about one every 44 days,
+  about one a career.
+
+What gear does to days lost: 3,000 days a player at each level, one change at a time. Change is days lost
+against the first row, in points.
+
+Level 1:
+
+| Gear | Days lost: Q, P, H | Change: Q, P, H | XP a day: Q, P, H |
+| --- | ---: | ---: | ---: |
+| Dutch's tier 1, no kit | 8.2%, 18.1%, 47.2% | +0.0, +0.0, +0.0 | 94, 195, 385 |
+| Drop weapon, +1 Attack | 4.6%, 12.2%, 34.8% | -3.7, -6.0, -12.4 | 97, 203, 431 |
+| Drop armor, +1 Defense | 6.5%, 15.4%, 38.9% | -1.7, -2.7, -8.3 | 95, 198, 418 |
+| Drop weapon and armor | 3.3%, 9.7%, 26.8% | -4.9, -8.5, -20.5 | 97, 206, 459 |
+| Scope 1: aimed shot +50% damage | 6.0%, 15.7%, 39.9% | -2.3, -2.4, -7.4 | 95, 198, 412 |
+| Trauma kit 1: Bandage +1% of full health | 7.3%, 16.8%, 44.2% | -0.9, -1.3, -3.0 | 95, 197, 396 |
+| Radio 1: +5% events | 8.4%, 17.1%, 46.4% | +0.1, -1.0, -0.8 | 90, 186, 369 |
+
+Level 5:
+
+| Gear | Days lost: Q, P, H | Change: Q, P, H | XP a day: Q, P, H |
+| --- | ---: | ---: | ---: |
+| Dutch's tier 3, no kit | 6.1%, 15.5%, 42.6% | +0.0, +0.0, +0.0 | 96, 197, 403 |
+| Drop weapon, +1 Attack | 4.5%, 10.7%, 34.9% | -1.6, -4.8, -7.8 | 97, 204, 429 |
+| Drop armor, +1 Defense | 5.0%, 12.0%, 37.7% | -1.1, -3.5, -4.9 | 96, 203, 420 |
+| Drop weapon and armor | 3.8%, 8.2%, 27.3% | -2.3, -7.3, -15.4 | 98, 208, 454 |
+| Scope 1: aimed shot +50% damage | 6.5%, 15.6%, 42.6% | +0.4, +0.1, +0.0 | 95, 197, 405 |
+| Scope 2: aimed shot +75% damage | 4.8%, 11.2%, 31.1% | -1.3, -4.4, -11.6 | 96, 203, 444 |
+| Trauma kit 1: Bandage +1% of full health | 5.6%, 14.6%, 39.8% | -0.5, -1.0, -2.8 | 96, 198, 415 |
+| Trauma kit 2: Bandage +2% of full health | 4.6%, 11.0%, 33.7% | -1.5, -4.5, -8.9 | 97, 204, 436 |
+| Plate carrier insert 1: Take cover +5 Defense | 6.1%, 15.5%, 42.6% | +0.0, +0.0, +0.0 | 96, 197, 403 |
+| Radio 1: +5% events | 6.0%, 16.8%, 42.3% | -0.2, +1.2, -0.3 | 91, 186, 385 |
+| Radio 2: +10% events | 5.1%, 13.9%, 39.3% | -1.0, -1.6, -3.4 | 87, 179, 371 |
+
+Level 10:
+
+| Gear | Days lost: Q, P, H | Change: Q, P, H | XP a day: Q, P, H |
+| --- | ---: | ---: | ---: |
+| Dutch's tier 5, no kit | 6.1%, 15.5%, 42.6% | +0.0, +0.0, +0.0 | 95, 198, 403 |
+| Drop weapon, +1 Attack | 4.9%, 12.9%, 34.0% | -1.2, -2.6, -8.6 | 96, 201, 436 |
+| Drop armor, +1 Defense | 5.1%, 12.6%, 37.1% | -1.0, -2.8, -5.5 | 96, 202, 421 |
+| Drop weapon and armor | 3.5%, 9.6%, 30.7% | -2.6, -5.9, -11.9 | 97, 206, 444 |
+| Scope 1: aimed shot +50% damage | 5.8%, 15.0%, 40.7% | -0.3, -0.4, -1.9 | 96, 198, 409 |
+| Scope 2: aimed shot +75% damage | 4.2%, 11.8%, 29.8% | -1.9, -3.7, -12.8 | 96, 202, 443 |
+| Scope 3: aimed shot +90% damage | 3.2%, 9.0%, 24.4% | -2.9, -6.5, -18.2 | 97, 205, 460 |
+| Trauma kit 1: Bandage +1% of full health | 5.5%, 15.2%, 41.5% | -0.6, -0.3, -1.1 | 96, 199, 409 |
+| Trauma kit 2: Bandage +2% of full health | 4.7%, 13.0%, 34.9% | -1.4, -2.5, -7.7 | 97, 201, 429 |
+| Trauma kit 3: Bandage +3% of full health | 3.8%, 10.9%, 29.7% | -2.3, -4.6, -12.9 | 97, 203, 447 |
+| Plate carrier insert 1: Take cover +5 Defense | 6.1%, 15.5%, 42.6% | +0.0, +0.0, +0.0 | 95, 198, 403 |
+| Plate carrier insert 2: Take cover +10 Defense | 6.1%, 15.5%, 42.6% | +0.0, +0.0, +0.0 | 95, 198, 403 |
+| Radio 1: +5% events | 5.3%, 15.0%, 39.5% | -0.8, -0.4, -3.1 | 91, 188, 393 |
+| Radio 2: +10% events | 5.8%, 13.5%, 38.3% | -0.3, -2.0, -4.3 | 86, 179, 376 |
+| Radio 3: +15% events | 5.2%, 13.3%, 35.2% | -0.9, -2.2, -7.4 | 81, 170, 362 |
+
+What the tables say, for prompt 3:
+
+- **Drops are strong.** One point of Attack is a twelfth of a level 1 player's, so a drop weapon cuts a
+  Patrol player's days lost from 18.1% to 12.2% at level 1. Weapon and armor together nearly halve them.
+  By level 10 a point counts for less: 5.9 points for both. A Patrol player finds about one piece a
+  tier, and wearing it puts them under the targets' floor for the rest of the tier: 10.7% at level 5
+  with a drop weapon, against a floor of 13%. 1 is the smallest whole step. Prompt 3's balance pass
+  decides whether that's the edge drops should have.
+- **Scopes and trauma kits of grade 2 and 3 take 4 to 6.5 points** off a Patrol player's days lost at
+  their levels: about what a drop does at level 5, and more than a drop at level 10. A scope 1 stops
+  paying by level 5, where enemies have grown and aiming rarely saves a round.
+- **The insert never pays the careful player,** who never takes cover. It changes Take cover only. If
+  Take cover is to matter, prompt 3 can make it worth playing, or give the insert another job.
+- **The radio trades XP for safety.** More events mean fewer fights: a Patrol day's XP drops by about 5%
+  to 14%, and days lost by up to about 2 points. At level 5 a radio 1 looks a little worse on Patrol (+1.2), which is
+  within sampling.
+- **The faction mix moved nothing,** as planned: every side fights alike by role.
+
+Every target, with the drop pace added. All hold.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet, every level | 3 to 5 | 3.31 to 3.52 | Yes |
+| Rounds a fight, Patrol, every level | 3 to 5 | 3.65 to 3.89 | Yes |
+| Rounds a fight, Hunt, every level | 3 to 5 | 4.10 to 4.39 | Yes |
+| Supplies against Patrol | Quiet half, Hunt double | Quiet 51%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 8.2% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 18.1% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 47.2% | Yes |
+| Days lost, Quiet player, every level | 4.0% to 13.0%, and 7.0% to 13.0% at level 1 | 5.8% (level 6) to 8.2% (level 1) | Yes |
+| No level harder than level 1, Quiet player | At most 10.2% (level 1 plus 2 points) | Highest 6.6% (level 3) | Yes |
+| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | 15.3% (level 7) to 18.1% (level 1) | Yes |
+| No level harder than level 1, Patrol player | At most 20.1% (level 1 plus 2 points) | Highest 17.2% (level 8) | Yes |
+| Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 41.1% (level 7) to 47.2% (level 1) | Yes |
+| No level harder than level 1, Hunter | At most 49.2% (level 1 plus 2 points) | Highest 45.2% (level 8) | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.1 | Yes |
+| Patrol player, level 4 | By day 7 | day 5.6 | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.9 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 50.6% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 48.2% | Yes |
+| Quiet player, level 10 | About 2 months (day 45 to 75) | day 51.0 | Yes |
+| Drops a tier, Patrol player | About 1 (0.7 to 1.4) | 1.09 | Yes |
+| Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | 0.208 (one every 4.8 days) | Yes |
+| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 3.03 | Yes |
+| Drops a tier, Quiet player | Almost none (at most 0.5) | 0.25 | Yes |
+| Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 1.3 points | Yes |
+| Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.9% | Yes |
+| Backgrounds, days lost, Patrol player | Fewest to most, at most 4.0 points | 1.9 points | Yes |
+| Backgrounds, XP a day, Patrol player | Most at most 8.0% over least | 1.5% | Yes |
+| Backgrounds, supplies kept a day, Patrol player | Most at most 25.0% over least | 24.4% | Yes |
+| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | 3.4 points | Yes |
+| Backgrounds, XP a day, Hunter | Most at most 8.0% over least | 3.5% | Yes |
+| Backgrounds, supplies kept a day, Hunter | Most at most 25.0% over least | 16.1% | Yes |
+
+Each risk's fights at every level, with all 24 enemies, each weighed by how often a patrol at that risk
+meets it. Health lost is a share of full health.
+
+| Level | Win rate: Q, P, H | Rounds: Q, P, H | Health lost: Q, P, H | Supplies a win: Q, P, H |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 100.0%, 99.9%, 99.6% | 3.32, 3.69, 4.23 | 18.4%, 26.9%, 40.6% | 19.9, 48.0, 119.4 |
+| 2 | 100.0%, 99.9%, 99.7% | 3.52, 3.89, 4.39 | 19.2%, 27.9%, 41.3% | 19.9, 48.0, 119.4 |
+| 3 | 100.0%, 100.0%, 99.9% | 3.40, 3.75, 4.21 | 19.5%, 28.1%, 40.7% | 19.9, 48.0, 119.5 |
+| 4 | 100.0%, 100.0%, 99.9% | 3.49, 3.85, 4.29 | 20.3%, 29.3%, 41.9% | 19.9, 48.0, 119.5 |
+| 5 | 100.0%, 100.0%, 99.9% | 3.40, 3.75, 4.20 | 19.4%, 28.0%, 40.8% | 19.9, 48.0, 119.5 |
+| 6 | 100.0%, 100.0%, 99.9% | 3.38, 3.72, 4.17 | 19.7%, 28.1%, 40.9% | 19.9, 48.0, 119.5 |
+| 7 | 100.0%, 100.0%, 99.9% | 3.31, 3.65, 4.10 | 19.1%, 27.4%, 40.0% | 19.9, 48.0, 119.5 |
+| 8 | 100.0%, 100.0%, 99.9% | 3.42, 3.76, 4.23 | 19.8%, 28.5%, 41.6% | 19.9, 48.0, 119.5 |
+| 9 | 100.0%, 100.0%, 99.9% | 3.41, 3.75, 4.21 | 19.5%, 28.0%, 40.9% | 19.9, 48.0, 119.5 |
+| 10 | 100.0%, 100.0%, 99.9% | 3.47, 3.82, 4.27 | 20.2%, 28.8%, 41.4% | 19.9, 48.0, 119.5 |
+
+### Screens
+
+- **The Gear tab** (/gear), its swap screen (/gear/swap) and its leave confirm (/gear/leave).
+- **A win's result** shows the drop panel. The patrol screen sends a player with a drop waiting back to it.
+- **The style guide** shows a gear item with what wearing it would change, and the drop panel with a full
+  pack.
+- **The drop panel's gold edge** is a new non-text pair, `color-loot` next to `color-surface`, 8.95:1.
+- **Interface lines in code.** The content has gear names and card lines, and nothing else for these
+  screens. Headings, buttons, refusals and notes like "Your pack is empty. Gear you pack goes here." are
+  plain interface wording in the templates and in GearRefusal. The pull request lists them.
+
+### Tests
+
+- **Gear rules:** every number from the balance file, the tier for each level, the kit grades, and every
+  bad number named (GearRulesTest). Every item built with its numbers, Dutch's tier at each level equal
+  to the stand-in's, and every mismatch between gear.php and the numbers named (ArmoryTest). What a
+  player owns and wears (InventoryTest).
+- **On the database** (PlayerGearTest): starting gear, the deploy grant at every level, the grant filling
+  only an empty slot, wearing, swapping, kit, the level limit, leaving, the pack of 10, a resent or stale
+  form, another player's gear, two tabs, a fight or an event open, drops for all six sides and each
+  risk's roll, no drop on a loss or a fall back, the tier after a level-up, the dev tools, every drop
+  choice, a full pack, a stale drop form, an unknown item's drop, and deleting a player.
+- **Through whole requests** (GearFlowTest): the gear screen, a swap with its numbers, a kit swap, the
+  level limit, the leave confirm, the drop on the result screen with a double tap, a full pack's make-room
+  path, and the dev tools.
+- **Each kit effect** in the fight engine (CombatTest), in a player's numbers (PlayerRulesTest) and in the
+  event chance (PatrolRulesTest), and the words for each (GearTextTest).
+- **The faction mix:** each side's share at every risk, and each outside side about once a Patrol day.
+- **The art:** a portrait for each of the 24 enemies and each background.
+- **The content check:** a gear name starting with a small letter is refused.
+- **The simulators:** the drop pace targets and the gear effects, and every new table in bin/simulate.

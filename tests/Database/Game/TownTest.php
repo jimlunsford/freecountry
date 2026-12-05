@@ -8,6 +8,7 @@ use FreeCountry\App;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Catalog;
 use FreeCountry\Game\DailyLine;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Http\Response;
@@ -162,8 +163,9 @@ final class TownTest extends AccountTestCase
 
         foreach ([
             [['tool' => 'supplies', 'value' => '25'], 'Added 25 supplies. You carry 75.'],
-            [['tool' => 'level', 'value' => '5'], 'Level set to 5, with XP at its mark, 1600. Health is 140/140, Attack 18, Defense 12.'],
-            [['tool' => 'xp', 'value' => '1599'], 'XP set to 1599. That is level 4. Health is 130/130, Attack 16, Defense 10.'],
+            // Setting the level changes no gear: the player still wears Dutch's tier 1, +7 and +3.
+            [['tool' => 'level', 'value' => '5'], 'Level set to 5, with XP at its mark, 1600. Health is 140/140, Attack 16, Defense 10.'],
+            [['tool' => 'xp', 'value' => '1599'], 'XP set to 1599. That is level 4. Health is 130/130, Attack 15, Defense 9.'],
             [['tool' => 'lock'], 'Out until 0400.'],
             [['tool' => 'unlock'], 'The lock is cleared.'],
             [['tool' => 'jump'], 'Jumped to 0400.'],
@@ -296,7 +298,7 @@ final class TownTest extends AccountTestCase
 
     private function states(): PlayerStates
     {
-        return new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php'));
+        return new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php'), Catalog::load(self::ROOT . '/config'));
     }
 
     private function id(string $email): int

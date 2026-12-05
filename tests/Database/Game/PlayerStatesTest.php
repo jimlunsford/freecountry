@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Tests\Database\Game;
 
 use FreeCountry\Balance\Balance;
+use FreeCountry\Game\Catalog;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Support\Time;
@@ -271,6 +272,8 @@ final class PlayerStatesTest extends AccountTestCase
         $this->states()->setLevel($this->playerId, 10, $this->now);
 
         // The real balance file, with a lower full health, a level cap of 5 and fewer patrols.
+        // Every gear level must be at or under the cap, so each one is halved, rounded up: the
+        // tiers come in at levels 1 to 5.
         $settings = [];
         foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing'] as $section) {
             $settings[$section] = $this->balance->array($section);
@@ -278,8 +281,9 @@ final class PlayerStatesTest extends AccountTestCase
         $settings['player']['max_health'] = 60;
         $settings['player']['max_level'] = 5;
         $settings['levels']['xp'] = array_slice($this->balance->array('levels.xp'), 0, 5, true);
+        $settings['gear'] = $this->halveGearLevels();
         $settings['patrol']['per_day'] = 12;
-        $state = (new PlayerStates($this->db, $this->clock, new Balance($settings)))->current($this->playerId, $this->now);
+        $state = (new PlayerStates($this->db, $this->clock, new Balance($settings), Catalog::load(self::ROOT . '/config')))->current($this->playerId, $this->now);
 
         // Level 5 adds 40 health to the lower 60.
         self::assertSame(100, $state->health);
@@ -455,9 +459,35 @@ final class PlayerStatesTest extends AccountTestCase
         self::assertFresh($this->states()->current($other, $this->now));
     }
 
+    /**
+     * The real gear section, with every level halved and rounded up: tiers at levels 1 to 5, and
+     * kit grades at 1, 3 and 5 or 2 and 4.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function halveGearLevels(): array
+    {
+        $halve = fn (string $key): int => (int) ceil($this->balance->int($key) / 2);
+
+        $tiers = [];
+        foreach (array_keys($this->balance->array('gear.tiers')) as $tier) {
+            $tiers[$tier] = $this->balance->array("gear.tiers.{$tier}");
+            $tiers[$tier]['level'] = $halve("gear.tiers.{$tier}.level");
+        }
+        $kit = [];
+        foreach (array_keys($this->balance->array('gear.kit')) as $kind) {
+            foreach (array_keys($this->balance->array("gear.kit.{$kind}")) as $grade) {
+                $kit[$kind][$grade] = $this->balance->array("gear.kit.{$kind}.{$grade}");
+                $kit[$kind][$grade]['level'] = $halve("gear.kit.{$kind}.{$grade}.level");
+            }
+        }
+
+        return ['tiers' => $tiers, 'kit' => $kit] + $this->balance->array('gear');
+    }
+
     private function states(): PlayerStates
     {
-        return new PlayerStates($this->db, $this->clock, $this->balance);
+        return new PlayerStates($this->db, $this->clock, $this->balance, Catalog::load(self::ROOT . '/config'));
     }
 
     private function current(): PlayerState

@@ -9,12 +9,15 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\EnemyStats;
 use FreeCountry\Game\Combat\Fighter;
 use FreeCountry\Game\Combat\FightStatus;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
 use FreeCountry\Game\Dice;
 use FreeCountry\Game\Enemy;
+use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\PatrolRules;
@@ -26,9 +29,11 @@ use FreeCountry\Game\PlayerStats;
  * no natural healing (the worst case, which the targets use), or in two sittings with natural
  * healing in the gap between them. A day ends early at a lost fight.
  *
- * run() plays at one level, wearing Dutch's tier for it unless told otherwise, against enemies
- * grown to that level. career() starts at level 1 and grows: a win that crosses a mark levels the
- * player up on the spot, as in the game, and they put on the next tier when they reach its level.
+ * run() plays at one level, wearing Dutch's weapon and armor for it, with no kit, unless told
+ * otherwise, against enemies grown to that level. career() starts at level 1 and grows: a win that
+ * crosses a mark levels the player up on the spot, as in the game, and they put on Dutch's next
+ * tier when they reach its level. The simulators never buy gear or wear drops: they count the drops
+ * a player would find, by each win's drop chance.
  *
  * Each day starts at full health, after the 0400 reset. Supplies carry over from day to day: the
  * first day starts with the starting supplies and an empty stash. Careful means:
@@ -40,11 +45,17 @@ use FreeCountry\Game\PlayerStats;
  * - In a fight they Attack, and Bandage instead when health is under the low-health line and
  *   they carry a bandage's cost. Never twice in a row: a bandage heals less than most hits, so
  *   bandaging every round only spends supplies and puts off the end.
+ * - Wearing a scope, they Aim when it ends the fight after fewer enemy attacks, on average, than
+ *   shooting now (AimPlan), and then take the aimed shot, even under the low-health line: a
+ *   Bandage would lose the aim. Without a scope they never aim.
+ * - They never take cover: it trades their shot for a weaker enemy hit, and the fight then lasts a
+ *   round longer, so it never pays, insert or not.
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
  *
  * A loss takes what they carry. The stash is safe. A background's bonus counts wherever the game
- * counts it: in fights, at the aid station, on a win's supplies and in events.
+ * counts it: in fights, at the aid station, on a win's supplies and in events. So does kit: a
+ * trauma kit in every Bandage, and a radio in every patrol's event chance.
  *
  * It runs the game's own rules: the same encounter, event, fight, level and healing code the
  * screens use.
@@ -68,11 +79,15 @@ final class DaySimulator
         'rounds' => 0, 'firstMoves' => 0,
     ];
 
+    /** @var array<string, AimPlan> Aim plans by fight numbers, worked out once each. */
+    private array $aimPlans = [];
+
     public function __construct(
         private readonly Combat $combat,
         private readonly PatrolRules $patrolRules,
         private readonly HealingRules $healing,
         private readonly PlayerRules $players,
+        private readonly Armory $armory,
         private readonly Catalog $catalog,
         private readonly Dice $dice,
         private readonly int $patrolsPerDay,
@@ -90,6 +105,7 @@ final class DaySimulator
             PatrolRules::fromBalance($balance),
             HealingRules::fromBalance($balance),
             PlayerRules::fromBalance($balance),
+            Armory::fromBalance($balance, $catalog),
             $catalog,
             $dice,
             $balance->int('patrol.per_day'),
@@ -102,6 +118,11 @@ final class DaySimulator
         return $this->players;
     }
 
+    public function armory(): Armory
+    {
+        return $this->armory;
+    }
+
     /**
      * Supplies the careful player carries on patrol.
      */
@@ -112,7 +133,8 @@ final class DaySimulator
 
     /**
      * Play $days days in a row at one level, in this style, with a background (null for none),
-     * wearing $loadout: Dutch's tier for the level when null. XP adds up, but the level stays.
+     * wearing $loadout: Dutch's weapon and armor for the level, with no kit, when null. XP adds up,
+     * but the level stays.
      */
     public function run(
         PlayStyle $style,
@@ -126,6 +148,7 @@ final class DaySimulator
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
+        $loadout ??= $this->armory->dutchLoadout($level);
         $player = new SimulatedPlayer($this->players->stats($level, $background, $loadout), $this->startingSupplies);
         $totals = self::TOTALS;
         for ($day = 0; $day < $days; $day++) {
@@ -152,15 +175,17 @@ final class DaySimulator
             $totals['stashGrowth'],
             $player->stats->level,
             $background,
-            $player->stats->loadout->tier ?? 0,
+            $player->stats->loadout->weapon->tier ?? 0,
             $totals['rounds'],
             $totals['firstMoves'],
+            array_sum($player->drops),
         );
     }
 
     /**
      * One career: from level 1, day after day, until the top level or $maxDays. A win that
      * crosses a mark levels the player up on the spot, and they wear Dutch's tier for their level.
+     * It counts the drops they would find in each tier.
      */
     public function career(PlayStyle $style, int $maxDays, ?Background $background = null, Sittings $sittings = Sittings::One): Career
     {
@@ -168,7 +193,7 @@ final class DaySimulator
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
-        $player = new SimulatedPlayer($this->players->stats(1, $background), $this->startingSupplies);
+        $player = new SimulatedPlayer($this->players->stats(1, $background, $this->armory->dutchLoadout(1)), $this->startingSupplies);
         $reached = [1 => 0];
         $totals = self::TOTALS;
         $top = $this->players->levels()->maxLevel;
@@ -181,7 +206,7 @@ final class DaySimulator
             }
         }
 
-        return new Career($style, $background, $reached, $day, $totals['xp'], $totals['lost']);
+        return new Career($style, $background, $reached, $day, $totals['xp'], $totals['lost'], $player->drops);
     }
 
     /**
@@ -205,7 +230,8 @@ final class DaySimulator
 
             $totals['patrols']++;
             $risk = $style->risk($patrol);
-            $encounter = $this->patrolRules->encounter($risk, $this->catalog, $this->dice);
+            $radio = $player->stats->loadout->kitBonus(KitKind::Radio);
+            $encounter = $this->patrolRules->encounter($risk, $this->catalog, $this->dice, $radio);
             $enemy = $encounter->enemy;
             if ($encounter->event !== null) {
                 $totals['events']++;
@@ -246,6 +272,10 @@ final class DaySimulator
             if ($grows) {
                 $this->levelUp($player);
             }
+            // The drop a win would bring, at the tier for the level after it: its chance, so the count
+            // is exact and no die is rolled.
+            $tier = $this->armory->rules()->tier($player->stats->level);
+            $player->drops[$tier] = ($player->drops[$tier] ?? 0.0) + $this->armory->rules()->dropChance($risk);
         }
 
         $this->keepReserve($player);
@@ -264,7 +294,7 @@ final class DaySimulator
             return;
         }
 
-        $stats = $this->players->stats($level, $player->stats->background);
+        $stats = $this->players->stats($level, $player->stats->background, $this->armory->dutchLoadout($level));
         $player->health = min($stats->maxHealth, $player->health + $stats->maxHealth - $player->stats->maxHealth);
         $player->stats = $stats;
     }
@@ -323,6 +353,7 @@ final class DaySimulator
         $low = $rules->lowHealth($player->maxHealth);
         $result = new MoveResult($this->combat->start($enemy, $player, 0), $player);
         $totals['firstMoves'] += $result->fight->firstMove ? 1 : 0;
+        $plan = $this->aimPlan($player, $result->fight->enemy);
         $bandaged = false;
 
         while ($result->fight->isOpen()) {
@@ -331,8 +362,14 @@ final class DaySimulator
             }
 
             $now = $result->player;
-            $bandage = !$bandaged && $now->health < $low && $now->supplies >= $rules->bandageCost;
-            $result = $this->combat->play($result->fight, $bandage ? Move::Bandage : Move::Attack, $now, 0);
+            // Once aimed, they take the shot: a Bandage would lose the aim.
+            $bandage = !$result->fight->aimed && !$bandaged && $now->health < $low && $now->supplies >= $rules->bandageCost;
+            $move = match (true) {
+                $bandage => Move::Bandage,
+                $plan !== null && !$result->fight->aimed && $plan->aimsAt($result->fight->enemyHealth) => Move::Aim,
+                default => Move::Attack,
+            };
+            $result = $this->combat->play($result->fight, $move, $now, 0);
             $bandaged = $bandage;
             $totals['bandages'] += $bandage ? 1 : 0;
             $totals['bandageCost'] += $bandage ? $now->supplies - $result->player->supplies : 0;
@@ -340,5 +377,26 @@ final class DaySimulator
         $totals['rounds'] += $result->fight->round;
 
         return $result;
+    }
+
+    /**
+     * The aim plan for a player wearing a scope against an enemy, or null without a scope. Worked
+     * out once for each set of fight numbers.
+     */
+    private function aimPlan(Fighter $player, EnemyStats $enemy): ?AimPlan
+    {
+        if ($player->aimDamageBonus <= 0) {
+            return null;
+        }
+        $key = implode(':', [$player->attack, $player->damagePercent, $player->aimDamageBonus, $enemy->defense, $enemy->health]);
+
+        return $this->aimPlans[$key] ??= AimPlan::for(
+            $this->combat->rules(),
+            $player->attack,
+            $player->damagePercent,
+            $player->aimDamageBonus,
+            $enemy->defense,
+            $enemy->health,
+        );
     }
 }

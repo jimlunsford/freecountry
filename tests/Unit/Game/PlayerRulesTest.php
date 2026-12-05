@@ -6,7 +6,11 @@ namespace FreeCountry\Tests\Unit\Game;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
+use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Growth;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\PlayerState;
@@ -14,36 +18,39 @@ use FreeCountry\Support\SettingsException;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A player's numbers at each level, with the gear stand-in and the background bonuses, from
+ * A player's numbers at each level, with what they wear and the background bonuses, from
  * config/balance.php.
  */
 final class PlayerRulesTest extends TestCase
 {
     private const BALANCE = __DIR__ . '/../../../config/balance.php';
 
+    private const CONFIG = __DIR__ . '/../../../config';
+
     public function testALevel1PlayerWithTier1GearHasPhase2sNumbers(): void
     {
-        $stats = self::rules()->stats(1, null);
+        $stats = self::rules()->stats(1, null, self::armory()->dutchLoadout(1));
 
         self::assertSame([1, 100, 12, 6], [$stats->level, $stats->maxHealth, $stats->attack, $stats->defense]);
-        self::assertSame(1, $stats->loadout?->tier);
+        self::assertSame(1, $stats->loadout->weapon?->tier);
         self::assertSame([0, 100], [$stats->mark, $stats->nextMark]);
     }
 
-    public function testEachLevelAddsItsGrowthAndTheStandInsTier(): void
+    public function testEachLevelAddsItsGrowthAndDutchsTierAddsItsGear(): void
     {
         $rules = self::rules();
+        $armory = self::armory();
 
         // Level 4: three levels add 30 health, 3 Attack and 3 Defense. Tier 2 came in at level 3.
-        $four = $rules->stats(4, null);
+        $four = $rules->stats(4, null, $armory->dutchLoadout(4));
         self::assertSame([130, 5 + 3 + 8, 3 + 3 + 4], [$four->maxHealth, $four->attack, $four->defense]);
-        self::assertSame(2, $four->loadout?->tier);
+        self::assertSame(2, $four->loadout->weapon?->tier);
         self::assertSame([1000, 1600], [$four->mark, $four->nextMark]);
 
         // Level 10: nine levels add 90, 9 and 9. Tier 5 adds 11 and 7, about what the levels add.
-        $ten = $rules->stats(10, null);
+        $ten = $rules->stats(10, null, $armory->dutchLoadout(10));
         self::assertSame([190, 5 + 9 + 11, 3 + 9 + 7], [$ten->maxHealth, $ten->attack, $ten->defense]);
-        self::assertSame(5, $ten->loadout?->tier);
+        self::assertSame(5, $ten->loadout->armor?->tier);
         self::assertSame([4800, null], [$ten->mark, $ten->nextMark], 'No next mark at the top level.');
     }
 
@@ -51,19 +58,47 @@ final class PlayerRulesTest extends TestCase
     {
         $rules = self::rules();
 
-        self::assertSame(1, $rules->stats(0, null)->level);
-        self::assertSame(10, $rules->stats(11, null)->level);
-        self::assertSame(190, $rules->stats(11, null)->maxHealth);
+        self::assertSame(1, $rules->stats(0, null, Loadout::none())->level);
+        self::assertSame(10, $rules->stats(11, null, Loadout::none())->level);
+        self::assertSame(190, $rules->stats(11, null, Loadout::none())->maxHealth);
     }
 
-    public function testWhatAPlayerWearsReplacesTheStandIn(): void
+    public function testAttackAndDefenseComeFromWhatThePlayerWears(): void
     {
         $rules = self::rules();
+        $armory = self::armory();
 
         $bare = $rules->stats(5, null, Loadout::none());
         self::assertSame([140, 9, 7], [$bare->maxHealth, $bare->attack, $bare->defense], 'No gear: the base and the levels.');
-        $worn = $rules->stats(5, null, new Loadout(5, 11, 7));
+        self::assertSame([9, 7], [$bare->baseAttack(), $bare->baseDefense()]);
+
+        $worn = $rules->stats(5, null, new Loadout($armory->dutch(Slot::Weapon, 5), $armory->dutch(Slot::Armor, 5)));
         self::assertSame([20, 14], [$worn->attack, $worn->defense]);
+        self::assertSame([9, 7], [$worn->baseAttack(), $worn->baseDefense()], 'The base leaves the gear out.');
+
+        // Kit works through the moves, not Attack and Defense.
+        $kit = $rules->stats(5, null, $armory->dutchLoadout(5)->with($armory->kit(KitKind::Scope, 2)));
+        self::assertSame([5 + 4 + 9, 3 + 4 + 5], [$kit->attack, $kit->defense]);
+        self::assertSame(75, $kit->fighter(140, 0)->aimDamageBonus);
+    }
+
+    public function testEachKitReachesItsMoveAndOnlyItsMove(): void
+    {
+        $rules = self::rules();
+        $armory = self::armory();
+        // What the fighter gets from the kit: the aimed shot's, the bandage's and cover's bonus.
+        $fighter = static function (KitKind $kind, int $grade) use ($rules, $armory): array {
+            $fighter = $rules->stats(9, null, $armory->dutchLoadout(9)->with($armory->kit($kind, $grade)))->fighter(180, 0);
+
+            return [$fighter->aimDamageBonus, $fighter->bandageHealBonus, $fighter->coverDefenseBonus];
+        };
+
+        self::assertSame([90, 0, 0], $fighter(KitKind::Scope, 3));
+        self::assertSame([0, 3, 0], $fighter(KitKind::TraumaKit, 3));
+        self::assertSame([0, 0, 10], $fighter(KitKind::Insert, 2));
+        self::assertSame([0, 0, 0], $fighter(KitKind::Radio, 3), 'The radio works on patrol, not in the fight.');
+        self::assertSame(15, $armory->dutchLoadout(9)->with($armory->kit(KitKind::Radio, 3))->kitBonus(KitKind::Radio));
+        self::assertSame(0, $armory->dutchLoadout(9)->kitBonus(KitKind::Radio), 'No kit, no bonus.');
     }
 
     public function testAFarmerHasALittleMoreFullHealthAtEveryLevel(): void
@@ -71,11 +106,11 @@ final class PlayerRulesTest extends TestCase
         $rules = self::rules();
 
         // farmer.health_percent 2: 102 at level 1, 193.8 rounded to 194 at level 10.
-        self::assertSame(102, $rules->stats(1, Background::Farmer)->maxHealth);
-        self::assertSame(194, $rules->stats(10, Background::Farmer)->maxHealth);
+        self::assertSame(102, $rules->stats(1, Background::Farmer, Loadout::none())->maxHealth);
+        self::assertSame(194, $rules->stats(10, Background::Farmer, Loadout::none())->maxHealth);
         foreach (Background::cases() as $background) {
             if ($background !== Background::Farmer) {
-                self::assertSame(100, $rules->stats(1, $background)->maxHealth, $background->value);
+                self::assertSame(100, $rules->stats(1, $background, Loadout::none())->maxHealth, $background->value);
             }
         }
     }
@@ -84,9 +119,9 @@ final class PlayerRulesTest extends TestCase
     {
         $rules = self::rules();
 
-        $veteran = $rules->stats(1, Background::Veteran);
+        $veteran = $rules->stats(1, Background::Veteran, self::armory()->dutchLoadout(1));
         self::assertSame([2, 0], [$veteran->damagePercent, $veteran->damageTakenPercent]);
-        $firefighter = $rules->stats(1, Background::Firefighter);
+        $firefighter = $rules->stats(1, Background::Firefighter, self::armory()->dutchLoadout(1));
         self::assertSame([0, 2], [$firefighter->damagePercent, $firefighter->damageTakenPercent]);
         $fighter = $firefighter->fighter(80, 20);
         self::assertSame([80, 100, 20, 12, 6, 1, 0, 2], [
@@ -133,7 +168,7 @@ final class PlayerRulesTest extends TestCase
         $real = self::rules();
 
         try {
-            new PlayerRules(0, 0, -1, $real->levels(), $real->gear(), $real->bonuses());
+            new PlayerRules(0, 0, -1, $real->levels(), $real->bonuses());
             self::fail('Bad numbers must be refused.');
         } catch (SettingsException $exception) {
             $message = $exception->getMessage();
@@ -150,7 +185,7 @@ final class PlayerRulesTest extends TestCase
 
     private static function state(PlayerRules $rules, int $level, int $xp): PlayerState
     {
-        $stats = $rules->stats($level, null);
+        $stats = $rules->stats($level, null, self::armory()->dutchLoadout($level));
 
         return new PlayerState(1, '2026-12-04', 0, $stats, $stats->maxHealth, 0, 15, 15, false, $xp);
     }
@@ -158,5 +193,10 @@ final class PlayerRulesTest extends TestCase
     private static function rules(): PlayerRules
     {
         return PlayerRules::fromBalance(Balance::load(self::BALANCE));
+    }
+
+    private static function armory(): Armory
+    {
+        return Armory::fromBalance(Balance::load(self::BALANCE), Catalog::load(self::CONFIG));
     }
 }

@@ -17,6 +17,7 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
+use FreeCountry\Game\Patrol\Refusal;
 use FreeCountry\Game\Patrol\Risk;
 
 $bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
@@ -45,7 +46,9 @@ foreach (Risk::cases() as $risk) {
         ]
         : ['label' => $risk->label(), 'disabled' => true, 'note' => $blocked->note()];
 }
-$actions[] = ['label' => 'Town', 'href' => '/town', 'primary' => $blocked !== null];
+$actions[] = $blocked === Refusal::DropWaiting
+    ? ['label' => 'Your drop', 'href' => '/patrol/result', 'primary' => true]
+    : ['label' => 'Town', 'href' => '/town', 'primary' => $blocked !== null];
 ?>
 <?= $view->scene([
     'kicker' => 'Patrol',

@@ -185,11 +185,14 @@ final class CombatRules
 
     /**
      * The health a Bandage brings back for a player whose full health is $maxHealth: its share of
-     * full health, rounded to the nearest whole number, halves up, and at least 1.
+     * full health, rounded to the nearest whole number, halves up, and at least 1. A trauma kit adds
+     * $bonusPercent to the share, which never goes past 100.
      */
-    public function bandageHeal(int $maxHealth): int
+    public function bandageHeal(int $maxHealth, int $bonusPercent = 0): int
     {
-        return max(1, intdiv(2 * $maxHealth * $this->bandageHealPercent + 100, 200));
+        $percent = min(100, $this->bandageHealPercent + max(0, $bonusPercent));
+
+        return max(1, intdiv(2 * $maxHealth * $percent + 100, 200));
     }
 
     /**

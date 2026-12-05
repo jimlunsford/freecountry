@@ -123,12 +123,14 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
   Controller/           Thin page handlers.
   Database/             PDO wrapper and the migration runner.
   Design/               Color tokens and WCAG contrast math.
-  Game/                 The game's rules: the enemies, events and gear ids (Catalog), the player's game day,
+  Game/                 The game's rules: the enemies, events and gear (Catalog), the player's game day,
                         natural healing and the 0400 reset (PlayerStates), levels from XP (Levels), a
                         player's numbers (PlayerRules), the background bonuses (BackgroundBonuses), the
                         daily lines (DailyLine), the dice (Dice) and the healing numbers (HealingRules).
     Combat/             The fight engine: moves, hit and damage, the log. Never touches the database.
-    Gear/               The gear stand-in: until real gear, every player wears Dutch's tier for their level.
+    Gear/               Gear: every item with its numbers (Armory, GearRules), what a player owns and wears
+                        (Inventories, Inventory, Loadout), and wearing, leaving and drops (PlayerGear),
+                        and why each can refuse (GearRefusal).
     Patrol/             Patrols: the risks, what a patrol runs into, events, and storing each fight.
     Simulation/         The fight, day and career simulators behind bin/simulate, and the targets they
                         check.
@@ -137,12 +139,13 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
   Security/             Sessions and CSRF.
   Support/              Logger, error handler, small helpers.
-  View/                 Templates, asset URLs, the art helper, HUD helpers.
+  View/                 Templates, asset URLs, the art helper, HUD helpers, and the words on the patrol and
+                        gear screens (PatrolText, GearText).
 templates/              Plain PHP templates. partials/ holds the scene card and its parts. email/ holds
                         the HTML email layout. dev/ holds the dev tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
-                        gear.php names the gear ids in each gear content file, a stand-in until real gear.
+                        gear.php gives every gear item its slot and its tier or kit grade, by content file.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve, invite, admin, player, simulate.
 resources/              Data the code reads that isn't content: the hashed common password list.
@@ -190,9 +193,20 @@ docs/                   Build plan, decisions, design, content format, the build
 - Levels and growth: the level comes from XP (`Levels`), and the stored level follows it the first time
   the game sees a player, quietly. A win that crosses a mark stores a level-up on the patrol for the
   result screen's banner. `PlayerRules::stats()` gives a player's full health, Attack and Defense from
-  the level, what they wear and their background. What they wear is decided in one place,
-  `GearStandIn::loadout()`, until real gear replaces it. Enemies grow to the player's level when a fight
+  the level, what they wear and their background. Enemies grow to the player's level when a fight
   starts: `enemy_growth` gives each level a percent of every enemy's level 1 health and Attack.
+- Gear: config/gear.php gives each item its slot and its tier or kit grade, and the gear section of
+  config/balance.php gives each tier and grade its level and numbers (`Armory`). A weapon adds Attack,
+  armor Defense, and kit its bonus to one move. Every player's day carries what they own
+  (`PlayerState::$inventory`), read from player_gear. The first read of a player with no weapon or armor
+  on gives them Dutch's for their level's tier, so new players start in tier 1 and players from before
+  gear got the stand-in's tier. `$app->playerGear()` wears, leaves and takes drops. Each action is one
+  transaction that locks the player's day, then their patrol, then their gear, and refuses while a fight
+  or an event is open (GearRefusal says why). Every gear form carries the rows and ids the page showed,
+  so a resent form or a second tab changes nothing. Gear never breaks, and a loss never takes it.
+- Drops: a win drops gear one time in `gear.drop_one_in` at its risk: the beaten enemy's side's weapon or
+  armor, at the tier for the player's level. The drop waits on the patrol until the player wears, packs
+  or leaves it, and no new patrol starts until then.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulator tests hold
   the Phase 2 and Phase 3 targets, and docs/decisions.md keeps the latest results tables.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a figure kneeling at a box trailing wires</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#22281d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <rect y="270" width="640" height="90" fill="#121710"/>
+  <g fill="#3a4331">
+    <path d="M210 200 Q240 190 270 200 L278 294 L202 294 Z"/>
+    <path d="M204 294 H276 L272 360 H248 L240 320 L232 360 H208 Z"/>
+    <circle cx="240" cy="170" r="26"/>
+  </g>
+  <path d="M210 200 Q208 132 240 130 Q272 132 270 200 Z" fill="#141a10"/>
+  <rect x="330" y="236" width="56" height="34" fill="#5d6a4c"/>
+  <path d="M386 252 Q440 230 470 262 T560 256" stroke="#ebe8dc" stroke-width="2" fill="none" opacity="0.6"/>
+</svg>
