@@ -102,6 +102,7 @@ final class FightPlan
             $none = [];
             $aimed = [];
             $steady = [];
+            /** @var array<int, float> $waitingRow Keyed by the player's health, 1 to full. */
             $waitingRow = [];
             for ($h = 1; $h <= $maxHealth; $h++) {
                 // The enemy's answer: in full, leading to no setup or to an aim, and under cover.
