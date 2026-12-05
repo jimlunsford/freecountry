@@ -130,6 +130,12 @@ final class Targets
      */
     public const BACKGROUND_SUPPLIES_SPREAD = 0.25;
 
+    /**
+     * The story pace (decision 54): the share of careers that find each set from the second on before
+     * the level its step waits on, at the worst step, for a careful Quiet or Patrol player.
+     */
+    public const STORY_SETS_IN_TIME = 0.95;
+
     public static function rounds(RiskFights $risk, int $level = 1): TargetCheck
     {
         return new TargetCheck(
@@ -416,6 +422,39 @@ final class Targets
             $days === [] ? 'none' : sprintf('%s to %s days', self::number($fewest, 1), self::number(max($days), 1)),
             $days !== [] && $fewest >= self::CAPTURED_PATROL_DAYS,
         );
+
+        return $checks;
+    }
+
+    /**
+     * The story pace (decision 54): a careful Quiet or Patrol player finds each set of story events,
+     * from the second on, before the level its step waits on, in nearly every career. Not the first
+     * set, and not the hunter: a player reaches level 2 on their first day, with few events behind
+     * them, and the hunter's patrols run into few events. The story pace table shows how long they
+     * wait.
+     *
+     * @param array<string, CareerResults> $careers Keyed by play style, played with the story.
+     * @return list<TargetCheck>
+     */
+    public static function story(array $careers): array
+    {
+        $checks = [];
+        foreach ([PlayStyle::Quiet, PlayStyle::Patrol] as $style) {
+            $results = $careers[$style->value] ?? throw new \InvalidArgumentException('The story targets need a Quiet and a Patrol career.');
+            $story = $results->story ?? throw new \InvalidArgumentException('The story targets need careers that played the story.');
+            $worst = 1.0;
+            foreach (array_keys($story->levels) as $step) {
+                if ($step >= 2) {
+                    $worst = min($worst, 1.0 - ($story->waitShare[$step] ?? 1.0));
+                }
+            }
+            $checks[] = new TargetCheck(
+                'Story sets in time, ' . $style->label(),
+                sprintf('Each set from the second found before its level, nearly every career (at least %s)', self::percent(self::STORY_SETS_IN_TIME)),
+                self::percent($worst) . ' at the worst step',
+                $worst >= self::STORY_SETS_IN_TIME,
+            );
+        }
 
         return $checks;
     }

@@ -48,7 +48,10 @@
     "scripts": {
         "lint": "@php bin/lint",
         "stan": "phpstan analyse --no-progress --memory-limit=1G",
-        "test": "phpunit",
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "phpunit"
+        ],
         "check": [
             "@lint",
             "@stan",

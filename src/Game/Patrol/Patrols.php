@@ -17,6 +17,8 @@ use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Story\PlayerStory;
+use FreeCountry\Game\Story\Stories;
 use FreeCountry\Support\Logger;
 use FreeCountry\Support\Time;
 
@@ -34,11 +36,20 @@ use FreeCountry\Support\Time;
  * the tier for the player's level, a weapon or armor at even odds. The drop waits on the result
  * screen until the player wears it, packs it or leaves it (PlayerGear), and the next patrol waits
  * for that.
+ *
+ * The story path (StoryRules): no patrol before invasion night, and none while one of Harlan's
+ * briefings is due. A patrol's event can be a story event from the open set, at the story's share,
+ * in place of a normal event. Making its choice finds it, once, whatever the choice: the player's
+ * story is locked after their patrol, and the event noted in player_story_events.
+ *
+ * A story patrol is stored so the release before can still read the row after a rollback (see
+ * migrations/0017_create_player_story.sql): event_id NULL, the story event in story_event under the
+ * patrol's serial, and an open story event as "done" with no choice. fromRow() reads it back.
  */
 final class Patrols
 {
     private const COLUMNS = 'player_id, serial, risk, status, event_id, choice_id, sometimes, fight, xp, supplies, health, level_from, level_to,'
-        . ' drop_item, drop_status, started_at, updated_at';
+        . ' drop_item, drop_status, story_event, story_serial, started_at, updated_at';
 
     public function __construct(
         private readonly Database $db,
@@ -48,6 +59,7 @@ final class Patrols
         private readonly Combat $combat,
         private readonly Dice $dice,
         private readonly Logger $logger,
+        private readonly Stories $stories,
     ) {
     }
 
@@ -66,6 +78,11 @@ final class Patrols
         return $this->catalog;
     }
 
+    public function stories(): Stories
+    {
+        return $this->stories;
+    }
+
     /**
      * The player's latest patrol, open or over, or null before their first.
      */
@@ -79,12 +96,14 @@ final class Patrols
     /**
      * Why the player can't start a patrol now, or null when they can.
      */
-    public function blocked(PlayerState $state, ?Patrol $latest): ?Refusal
+    public function blocked(PlayerState $state, ?Patrol $latest, PlayerStory $story): ?Refusal
     {
         return match (true) {
+            !$story->nightDone => Refusal::NightFirst,
             $latest?->status === PatrolStatus::Fight => Refusal::FightOpen,
             $latest?->status === PatrolStatus::Event => Refusal::EventOpen,
             $latest !== null && $this->dropWaits($latest) => Refusal::DropWaiting,
+            $this->stories->rules()->dueBriefing($story, $state->level) !== null => Refusal::BriefingWaiting,
             $state->outUntilReset => Refusal::OutUntilReset,
             $state->patrolsLeft <= 0 => Refusal::NoPatrolsLeft,
             $state->health <= 0 => Refusal::NoHealth,
@@ -112,18 +131,20 @@ final class Patrols
         return $this->db->transaction(function () use ($playerId, $serial, $risk, $now): Patrol {
             $state = $this->states->lock($playerId, $now);
             $latest = $this->lockLatest($playerId);
+            $story = $this->stories->lock($playerId, $now);
 
             if (($latest->serial ?? 0) !== $serial) {
                 throw new PatrolRefused(Refusal::PatrolStale);
             }
-            $refusal = $this->blocked($state, $latest);
+            $refusal = $this->blocked($state, $latest, $story);
             if ($refusal !== null) {
                 throw new PatrolRefused($refusal);
             }
 
             $state = $state->with(patrolsLeft: $state->patrolsLeft - 1);
             $radio = $state->stats->loadout->kitBonus(KitKind::Radio);
-            $encounter = $this->rules->encounter($risk, $this->catalog, $this->dice, $radio);
+            $chance = $this->stories->rules()->chance($story, $state->level);
+            $encounter = $this->rules->encounter($risk, $this->catalog, $this->dice, $radio, $chance);
             $fight = $encounter->enemy === null ? null : $this->combat->start($encounter->enemy, $this->fighter($state), $now->getTimestamp());
             $patrol = new Patrol(
                 $playerId,
@@ -137,10 +158,14 @@ final class Patrols
                 new Changes(),
                 $now,
                 $now,
+                story: $encounter->story,
             );
 
             $this->states->save($state, $now);
             $this->store($patrol);
+            if ($story->next && $encounter->story) {
+                $this->stories->save($story->with(next: false), $now);
+            }
 
             return $patrol;
         });
@@ -163,6 +188,10 @@ final class Patrols
 
             $choice = $this->catalog->event($patrol->eventId)->choice($choiceId) ?? throw new PatrolRefused(Refusal::NotAChoice);
             $result = $this->rules->choose($choice, $this->dice);
+            if ($patrol->story) {
+                // Found, whatever the choice and however it ends.
+                $this->stories->find($this->stories->lock($playerId, $now), $patrol->eventId, $now);
+            }
 
             if ($result->outcome->fight !== null) {
                 $fight = $this->combat->start($this->catalog->enemy($result->outcome->fight), $this->fighter($state), $now->getTimestamp());
@@ -349,6 +378,7 @@ final class Patrols
             $now,
             $levelUp ?? $patrol->levelUp,
             $drop ?? $patrol->drop,
+            $patrol->story,
         );
     }
 
@@ -363,21 +393,27 @@ final class Patrols
         return $row === null ? null : self::fromRow($row);
     }
 
+    /**
+     * Store the patrol. A story patrol keeps event_id NULL and its event in story_event, and an open
+     * story event is stored as "done": the release before reads neither (see the class comment).
+     */
     private function store(Patrol $patrol): void
     {
+        $storedStatus = $patrol->story && $patrol->status === PatrolStatus::Event ? PatrolStatus::Done : $patrol->status;
         $this->db->execute(
-            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             . ' ON DUPLICATE KEY UPDATE serial = VALUES(serial), risk = VALUES(risk), status = VALUES(status),'
             . ' event_id = VALUES(event_id), choice_id = VALUES(choice_id), sometimes = VALUES(sometimes), fight = VALUES(fight),'
             . ' xp = VALUES(xp), supplies = VALUES(supplies), health = VALUES(health), level_from = VALUES(level_from),'
             . ' level_to = VALUES(level_to), drop_item = VALUES(drop_item), drop_status = VALUES(drop_status),'
+            . ' story_event = VALUES(story_event), story_serial = VALUES(story_serial),'
             . ' started_at = VALUES(started_at), updated_at = VALUES(updated_at)',
             [
                 $patrol->playerId,
                 $patrol->serial,
                 $patrol->risk->value,
-                $patrol->status->value,
-                $patrol->eventId,
+                $storedStatus->value,
+                $patrol->story ? null : $patrol->eventId,
                 $patrol->choiceId,
                 $patrol->sometimes ? 1 : 0,
                 $patrol->fight?->toJson(),
@@ -388,6 +424,8 @@ final class Patrols
                 $patrol->levelUp?->to,
                 $patrol->drop?->itemId,
                 $patrol->drop?->status->value,
+                $patrol->story ? $patrol->eventId : null,
+                $patrol->story ? $patrol->serial : null,
                 Time::db($patrol->startedAt),
                 Time::db($patrol->updatedAt),
             ],
@@ -405,6 +443,7 @@ final class Patrols
             'serial' => $patrol->serial,
             'risk' => $patrol->risk->value,
             'event' => $patrol->eventId,
+            'story' => $patrol->story,
             'choice' => $patrol->choiceId,
             'enemy' => $patrol->fight?->enemyId,
             'result' => $patrol->status->value,
@@ -422,6 +461,10 @@ final class Patrols
     }
 
     /**
+     * The stored row as a patrol. Its story event counts only under the patrol's own serial: the
+     * release before leaves the story columns behind when it starts a patrol. A story event stored
+     * as "done" with no choice yet is still open.
+     *
      * @param array<string, mixed> $row
      */
     private static function fromRow(array $row): Patrol
@@ -430,6 +473,11 @@ final class Patrols
         $status = PatrolStatus::tryFrom(Row::string($row, 'status'));
         if ($risk === null || $status === null) {
             throw new \UnexpectedValueException('A stored patrol has an unknown risk or status.');
+        }
+        $storyEvent = Row::nullableInt($row, 'story_serial') === Row::int($row, 'serial') ? Row::nullableString($row, 'story_event') : null;
+        $choiceId = Row::nullableString($row, 'choice_id');
+        if ($storyEvent !== null && $status === PatrolStatus::Done && $choiceId === null) {
+            $status = PatrolStatus::Event;
         }
         $fight = Row::nullableString($row, 'fight');
         $levelFrom = Row::nullableInt($row, 'level_from');
@@ -442,8 +490,8 @@ final class Patrols
             Row::int($row, 'serial'),
             $risk,
             $status,
-            Row::nullableString($row, 'event_id'),
-            Row::nullableString($row, 'choice_id'),
+            $storyEvent ?? Row::nullableString($row, 'event_id'),
+            $choiceId,
             Row::int($row, 'sometimes') === 1,
             $fight === null ? null : Fight::fromJson($fight),
             new Changes(Row::int($row, 'xp'), Row::int($row, 'supplies'), Row::int($row, 'health')),
@@ -451,6 +499,7 @@ final class Patrols
             Row::time($row, 'updated_at'),
             $levelFrom !== null && $levelTo !== null && $levelTo > $levelFrom ? new LevelUp($levelFrom, $levelTo) : null,
             $dropItem !== null && $dropStatus !== null ? new Drop($dropItem, $dropStatus) : null,
+            $storyEvent !== null,
         );
     }
 }

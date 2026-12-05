@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * The buttons under a gear item: links, forms that post with the CSRF token, or buttons that do
- * nothing now and say why in their note. Smaller than a scene's actions, but still a full tap
- * target, and with no index numbers.
+ * The buttons under a gear item, or in a panel like Harlan's on the town: links, forms that post
+ * with the CSRF token, or buttons that do nothing now and say why in their note. Smaller than a
+ * scene's actions, but still a full tap target, and with no index numbers.
  *
  * @var \FreeCountry\View\View $view
  * @var list<array{label: string, href?: string, post?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}> $buttons

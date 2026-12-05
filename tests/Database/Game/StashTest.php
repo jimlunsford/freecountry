@@ -350,6 +350,7 @@ final class StashTest extends AccountTestCase
             new Combat(CombatRules::fromBalance($balance), $dice),
             $dice,
             $this->logger,
+            $this->stories($balance),
         );
 
         return new Stash($this->db, $this->states(), $patrols, $this->logger);

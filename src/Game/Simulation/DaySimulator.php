@@ -27,6 +27,8 @@ use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Story\PlayerStory;
+use FreeCountry\Game\Story\StoryRules;
 
 /**
  * The day simulator. A careful player plays day after day, each day's patrols in one sitting with
@@ -48,6 +50,14 @@ use FreeCountry\Game\Shop\ShopRules;
  *   what they wear and sell what comes off, or sell the drop.
  *
  * It still counts the drops by each win's chance too, so the drop pace has no dice in it.
+ *
+ * A career plays the story path too (decisions 47 and 54), by the game's own story rules
+ * (StoryRules): invasion night is done before the first patrol, and from then on a patrol's event
+ * can be a story event from the open set, at the story share. Back in town, before the aid station,
+ * they open Harlan's briefing as soon as it is due and carry its supply drop. Until Phase 4, prompt 3
+ * builds the Bakalar run, the Bakalar win comes story.simulated_bakalar_days after the last briefing.
+ * A career that reaches the top level before the last set is found plays on, to see how long City
+ * Hall waits for it, but none of those days count toward anything else.
  *
  * Each day starts at full health, after the 0400 reset. Supplies carry over from day to day: the
  * first day starts with the starting supplies and an empty stash. Careful means:
@@ -112,6 +122,7 @@ final class DaySimulator
         private readonly int $patrolsPerDay,
         private readonly int $startingSupplies,
         private readonly ShopRules $shop,
+        private readonly ?StoryRules $story = null,
     ) {
     }
 
@@ -133,6 +144,7 @@ final class DaySimulator
             $balance->int('patrol.per_day'),
             $balance->int('economy.starting_supplies'),
             ShopRules::fromBalance($balance, $armory->rules()),
+            StoryRules::fromBalance($balance, $catalog->story()),
         );
     }
 
@@ -162,6 +174,14 @@ final class DaySimulator
     public function shop(): ShopRules
     {
         return $this->shop;
+    }
+
+    /**
+     * The story rules a career plays by, or null for a simulator without the story.
+     */
+    public function story(): ?StoryRules
+    {
+        return $this->story;
     }
 
     /**
@@ -255,6 +275,8 @@ final class DaySimulator
 
         $player = new SimulatedPlayer($this->players->stats(1, $background, $this->armory->dutchLoadout(1)), $this->startingSupplies);
         $player->findsDrops = $drops;
+        // Invasion night is done before the first patrol. It pays nothing.
+        $player->story = $this->story === null ? null : PlayerStory::fresh(0)->with(nightDone: true);
         $this->noteGear($player);
         $reached = [1 => 0];
         $totals = self::TOTALS;
@@ -267,7 +289,7 @@ final class DaySimulator
             }
         }
 
-        return new Career(
+        $career = new Career(
             $style,
             $background,
             $reached,
@@ -285,6 +307,35 @@ final class DaySimulator
             $player->dropsSold,
             $totals['earned'] - $totals['healCost'] - $totals['bandageCost'] - $totals['suppliesLost'],
         );
+        if ($this->story === null) {
+            return $career;
+        }
+
+        // The story plays on past the top level until the last set is found, to see how long City
+        // Hall waits for it. Nothing after the top level counts toward the career's other numbers.
+        $after = self::TOTALS;
+        $sets = count($this->story->book()->sets);
+        while ($player->day < $maxDays && count($player->setClocks) < $sets) {
+            $player->day++;
+            $this->day($style, $sittings, $player, $after, true);
+        }
+
+        $gates = [];
+        for ($step = 1; $step <= $sets; $step++) {
+            $clock = $player->levelClocks[$this->story->gateLevel($step)] ?? null;
+            if ($clock !== null) {
+                $gates[$step] = $clock;
+            }
+        }
+
+        return $career->withStory(new StoryPace(
+            $player->setClocks,
+            $gates,
+            $player->briefingClocks,
+            $player->bakalarClock,
+            $player->day,
+            $player->storyDrops,
+        ));
     }
 
     /**
@@ -301,6 +352,7 @@ final class DaySimulator
         $background = $player->stats->background;
 
         for ($patrol = 1; $patrol <= $this->patrolsPerDay; $patrol++) {
+            $player->clock = $player->day - 1 + ($patrol - 1) / $this->patrolsPerDay;
             if ($patrol === $secondSitting) {
                 $maxHealth = $player->stats->maxHealth;
                 $player->health = min($maxHealth, $player->health + $this->healing->naturalHealing(Sittings::GAP_MINUTES * 60, $maxHealth));
@@ -310,10 +362,14 @@ final class DaySimulator
             $totals['patrols']++;
             $risk = $style->risk($patrol);
             $radio = $player->stats->loadout->kitBonus(KitKind::Radio);
-            $encounter = $this->patrolRules->encounter($risk, $this->catalog, $this->dice, $radio);
+            $chance = $player->story === null || $this->story === null ? null : $this->story->chance($player->story, $player->stats->level);
+            $encounter = $this->patrolRules->encounter($risk, $this->catalog, $this->dice, $radio, $chance);
             $enemy = $encounter->enemy;
             if ($encounter->event !== null) {
                 $totals['events']++;
+                if ($encounter->story) {
+                    $this->found($player, $encounter->event->id);
+                }
                 $choice = $this->patrolRules->choose($this->dice->one($encounter->event->choices), $this->dice);
                 if ($choice->outcome->fight === null) {
                     $changes = $this->patrolRules->apply($choice->outcome, $risk, $player->health, $player->stats->maxHealth, $player->carried);
@@ -376,9 +432,62 @@ final class DaySimulator
             return;
         }
 
+        for ($crossed = $player->stats->level + 1; $crossed <= $level; $crossed++) {
+            $player->levelClocks[$crossed] ??= $player->clock;
+        }
         $stats = $this->players->stats($level, $player->stats->background, $player->stats->loadout);
         $player->health = min($stats->maxHealth, $player->health + $stats->maxHealth - $player->stats->maxHealth);
         $player->stats = $stats;
+    }
+
+    /**
+     * A story event found: note it, and the time its set was complete, if it was the last of it.
+     */
+    private function found(SimulatedPlayer $player, string $eventId): void
+    {
+        if ($player->story === null || $this->story === null) {
+            return;
+        }
+
+        $player->story = $player->story->with(found: [...$player->story->found, $eventId]);
+        for ($set = 1; $set <= count($this->story->book()->sets); $set++) {
+            if (!isset($player->setClocks[$set]) && $this->story->isSetFound($player->story, $set)) {
+                $player->setClocks[$set] = $player->clock;
+            }
+        }
+    }
+
+    /**
+     * Harlan's side of town, in a career: the Bakalar stand-in's win once its days have passed,
+     * then the briefing that is due, opened at once, with its drop carried.
+     *
+     * @param array<string, int> $totals Added to.
+     */
+    private function atHarlans(SimulatedPlayer $player, array &$totals): void
+    {
+        $story = $player->story;
+        $rules = $this->story;
+        if ($story === null || $rules === null) {
+            return;
+        }
+
+        if ($player->bakalarClock === null && $rules->bakalarOpen($story)) {
+            $opened = $player->briefingClocks[$rules->briefingCount()] ?? $player->clock;
+            if ($player->clock >= $opened + $rules->simulatedBakalarDays) {
+                $player->bakalarClock = $player->clock;
+                $story = $story->with(bakalarBeaten: true);
+            }
+        }
+
+        while (($due = $rules->dueBriefing($story, $player->stats->level)) !== null) {
+            $story = $story->with(briefingsHad: $due);
+            $player->briefingClocks[$due] = $player->clock;
+            $drop = $rules->drop($due);
+            $player->carried += $drop;
+            $player->storyDrops += $drop;
+            $totals['earned'] += $drop;
+        }
+        $player->story = $story;
     }
 
     /**
@@ -525,6 +634,7 @@ final class DaySimulator
         }
 
         if ($career) {
+            $this->atHarlans($player, $totals);
             $this->atDutchs($player);
         }
         $this->keepReserve($player);

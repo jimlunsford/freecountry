@@ -17,6 +17,10 @@ declare(strict_types=1);
  * @var string $lossLine The line under every loss. Empty unless the fight was lost.
  * @var list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}> $log Empty for an event.
  * @var \FreeCountry\Game\Patrol\Refusal|null $blocked Why the next patrol can't start now.
+ * @var string|null $intel A story event's intel line, which ends every one of its results. Null for
+ *     every other patrol.
+ * @var array{story: int, briefing: int}|null $briefing Harlan's briefing, when it is what stops the
+ *     next patrol: the story's serial and the briefing's number for the form that opens it.
  * @var array{level: int, line: string, growth: \FreeCountry\Game\Growth}|null $levelUp The banner, when the win crossed a mark.
  * @var array{item: \FreeCountry\Game\Gear\GearItem, status: \FreeCountry\Game\Patrol\DropStatus, worn: \FreeCountry\Game\Gear\OwnedItem|null, changes: list<array{label: string, from: string, to: string, change: string, sign: int}>, packFull: bool}|null $drop The win's drop, if it had one.
  * @var \FreeCountry\View\GearText $gearText
@@ -81,6 +85,9 @@ if ($drop !== null) {
 if ($lossLine !== '') {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]);
 }
+if ($intel !== null) {
+    $bodyHtml .= $view->render('partials/intel', ['line' => $intel]);
+}
 $bodyHtml .= $view->render('partials/status', [
     'state' => $state,
     'resetTime' => $resetTime,
@@ -118,6 +125,17 @@ if ($drop !== null && $dropWaiting) {
 } elseif ($patrol->status === PatrolStatus::Lost) {
     $actions = [
         ['label' => 'Aid station', 'href' => '/aid-station', 'primary' => true],
+        ['label' => 'Town', 'href' => '/town'],
+    ];
+} elseif ($briefing !== null) {
+    $actions = [
+        [
+            'label' => 'Harlan wants to see you.',
+            'post' => '/briefing',
+            'fields' => ['story' => (string) $briefing['story'], 'briefing' => (string) $briefing['briefing']],
+            'note' => 'Before the next patrol',
+            'primary' => true,
+        ],
         ['label' => 'Town', 'href' => '/town'],
     ];
 } else {

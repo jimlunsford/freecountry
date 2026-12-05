@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace FreeCountry\Game\Simulation;
 
 use FreeCountry\Game\PlayerStats;
+use FreeCountry\Game\Story\PlayerStory;
 
 /**
  * The day simulator's player as they play: their numbers, health, XP, supplies carried and stashed,
- * the drops they would have found, and in a career what they bought, sold and wore when. It
- * changes as they go.
+ * the drops they would have found, and in a career what they bought, sold and wore when, and how
+ * their story went. It changes as they go.
  */
 final class SimulatedPlayer
 {
@@ -51,6 +52,30 @@ final class SimulatedPlayer
 
     /** True in a career where a win can drop gear for them to wear or sell. */
     public bool $findsDrops = false;
+
+    /** Their story, in a career: invasion night is done before the first patrol. Null outside one. */
+    public ?PlayerStory $story = null;
+
+    /**
+     * Days from the career's start at the patrol being played: day 1 runs from 0 to 1, and each
+     * patrol of the day takes its share of it, so patrol 8 of 15 on day 3 starts at 2.47.
+     */
+    public float $clock = 0.0;
+
+    /** @var array<int, float> When each level was reached, by the clock, keyed by level from 2. */
+    public array $levelClocks = [];
+
+    /** @var array<int, float> When each set of story events was complete, keyed by set from 1. */
+    public array $setClocks = [];
+
+    /** @var array<int, float> When each of Harlan's briefings was had, keyed by briefing from 1. */
+    public array $briefingClocks = [];
+
+    /** When Bakalar fell: the stand-in's win, some days after the last briefing. */
+    public ?float $bakalarClock = null;
+
+    /** Supplies Harlan's briefings paid. */
+    public int $storyDrops = 0;
 
     public function __construct(
         public PlayerStats $stats,

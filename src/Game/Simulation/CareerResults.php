@@ -8,8 +8,8 @@ use FreeCountry\Account\Background;
 
 /**
  * The career simulator's results for one play style: the average day each level is reached, the
- * drops a career finds in each tier, and the shopping: how long after reaching a tier's level the
- * player wears its weapon and armor, and how long after a kit level its kit.
+ * drops a career finds in each tier, the shopping: how long after reaching a tier's level the
+ * player wears its weapon and armor, and how long after a kit level its kit, and the story pace.
  */
 final class CareerResults
 {
@@ -40,6 +40,7 @@ final class CareerResults
      * @param float $keptPerDay Supplies kept a day, before Dutch's: earned, less what heals,
      *     bandages, events and losses took.
      * @param float $kept Supplies kept a career, on average, the same way.
+     * @param StoryResults|null $story The story pace, when the careers played the story.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -63,6 +64,7 @@ final class CareerResults
         public readonly float $dropsSold = 0.0,
         public readonly float $keptPerDay = 0.0,
         public readonly float $kept = 0.0,
+        public readonly ?StoryResults $story = null,
     ) {
     }
 
@@ -70,8 +72,10 @@ final class CareerResults
      * @param non-empty-list<Career> $careers
      * @param array<int, int> $tierLevels The level each gear tier comes in at, keyed by tier.
      * @param list<int> $kitLevels The levels the best kit changes at.
+     * @param array<int, int> $storyLevels Each story step's level, keyed by step from 1, when the
+     *     careers played the story.
      */
-    public static function from(PlayStyle $style, ?Background $background, array $careers, int $maxLevel, array $tierLevels = [], array $kitLevels = []): self
+    public static function from(PlayStyle $style, ?Background $background, array $careers, int $maxLevel, array $tierLevels = [], array $kitLevels = [], array $storyLevels = []): self
     {
         $days = 0;
         $xp = 0;
@@ -124,6 +128,12 @@ final class CareerResults
         }
 
         $count = count($careers);
+        $paces = [];
+        foreach ($careers as $career) {
+            if ($career->story !== null) {
+                $paces[] = $career->story;
+            }
+        }
 
         return new self(
             $style,
@@ -147,6 +157,7 @@ final class CareerResults
             $shop['dropsSold'] / $count,
             $days > 0 ? $kept / $days : 0.0,
             $kept / $count,
+            $paces === [] || $storyLevels === [] ? null : StoryResults::from($paces, $storyLevels),
         );
     }
 

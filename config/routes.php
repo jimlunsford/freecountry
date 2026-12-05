@@ -5,11 +5,14 @@ declare(strict_types=1);
 use FreeCountry\App;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Controller\AidStationController;
+use FreeCountry\Controller\BriefingController;
 use FreeCountry\Controller\DevToolsController;
 use FreeCountry\Controller\EnlistController;
 use FreeCountry\Controller\GearController;
 use FreeCountry\Controller\HomeController;
+use FreeCountry\Controller\InvasionNightController;
 use FreeCountry\Controller\LoginController;
+use FreeCountry\Controller\NightGate;
 use FreeCountry\Controller\PageController;
 use FreeCountry\Controller\PatrolController;
 use FreeCountry\Controller\ResetController;
@@ -24,6 +27,7 @@ use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
 use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
+use FreeCountry\View\StoryText;
 
 /**
  * Every address the game answers. Handlers stay thin: build a controller, call it.
@@ -105,8 +109,26 @@ return static function (Router $router, App $app): void {
     $router->get('/reset', static fn (Request $request): Response => $reset()->show($request));
     $router->post('/reset', static fn (Request $request): Response => $reset()->submit($request));
 
-    // Logged in.
-    $router->get('/town', static fn (Request $request): Response => (new TownController(
+    // Logged in. Invasion night comes first: until it is done, every route wrapped in $afterNight
+    // sends a logged-in player back to it (decision 55).
+    $afterNight = static fn (\Closure $handler): NightGate => new NightGate($app, $handler);
+
+    $night = static fn (): InvasionNightController => new InvasionNightController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->invasionNight(),
+        $app->stories(),
+        $app->catalog(),
+        new PatrolText($app->content(), $app->clock()),
+        new StoryText($app->content()),
+        $app->flash(),
+    );
+    $router->get('/invasion-night', static fn (Request $request): Response => $night()->show($request));
+    $router->post('/invasion-night', static fn (Request $request): Response => $night()->next($request));
+    $router->post('/invasion-night/move', static fn (Request $request): Response => $night()->move($request));
+
+    $router->get('/town', $afterNight(static fn (Request $request): Response => (new TownController(
         $app->view(),
         $app->clock(),
         $app->auth(),
@@ -115,8 +137,23 @@ return static function (Router $router, App $app): void {
         $app->aidStation(),
         $app->stash(),
         $app->content(),
+        new StoryText($app->content()),
         $app->flash(),
-    ))($request));
+    ))($request)));
+
+    // Harlan's briefings: open the one that is due, then read it card by card, or replay one.
+    $briefing = static fn (): BriefingController => new BriefingController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->briefings(),
+        $app->stories(),
+        new StoryText($app->content()),
+        $app->content(),
+        $app->flash(),
+    );
+    $router->post('/briefing', $afterNight(static fn (Request $request): Response => $briefing()->open($request)));
+    $router->get('/briefing', $afterNight(static fn (Request $request): Response => $briefing()->show($request)));
 
     // Patrols, events and fights.
     $patrol = static fn (): PatrolController => new PatrolController(
@@ -127,13 +164,14 @@ return static function (Router $router, App $app): void {
         $app->patrols(),
         new PatrolText($app->content(), $app->clock()),
         new GearText($app->content(), $app->patrols()->combat()->rules()),
+        new StoryText($app->content()),
         $app->flash(),
     );
-    $router->get('/patrol', static fn (Request $request): Response => $patrol()->show($request));
-    $router->post('/patrol', static fn (Request $request): Response => $patrol()->start($request));
-    $router->post('/patrol/choice', static fn (Request $request): Response => $patrol()->choose($request));
-    $router->post('/patrol/move', static fn (Request $request): Response => $patrol()->move($request));
-    $router->get('/patrol/result', static fn (Request $request): Response => $patrol()->result($request));
+    $router->get('/patrol', $afterNight(static fn (Request $request): Response => $patrol()->show($request)));
+    $router->post('/patrol', $afterNight(static fn (Request $request): Response => $patrol()->start($request)));
+    $router->post('/patrol/choice', $afterNight(static fn (Request $request): Response => $patrol()->choose($request)));
+    $router->post('/patrol/move', $afterNight(static fn (Request $request): Response => $patrol()->move($request)));
+    $router->get('/patrol/result', $afterNight(static fn (Request $request): Response => $patrol()->result($request)));
 
     // The Gear tab, and a win's drop.
     $gear = static fn (): GearController => new GearController(
@@ -146,13 +184,13 @@ return static function (Router $router, App $app): void {
         new GearText($app->content(), $app->patrols()->combat()->rules()),
         $app->flash(),
     );
-    $router->get('/gear', static fn (Request $request): Response => $gear()->show($request));
-    $router->get('/gear/swap', static fn (Request $request): Response => $gear()->swap($request));
-    $router->post('/gear/wear', static fn (Request $request): Response => $gear()->wear($request));
-    $router->post('/gear/take-off', static fn (Request $request): Response => $gear()->takeOff($request));
-    $router->get('/gear/leave', static fn (Request $request): Response => $gear()->confirmLeave($request));
-    $router->post('/gear/leave', static fn (Request $request): Response => $gear()->leave($request));
-    $router->post('/gear/drop', static fn (Request $request): Response => $gear()->takeDrop($request));
+    $router->get('/gear', $afterNight(static fn (Request $request): Response => $gear()->show($request)));
+    $router->get('/gear/swap', $afterNight(static fn (Request $request): Response => $gear()->swap($request)));
+    $router->post('/gear/wear', $afterNight(static fn (Request $request): Response => $gear()->wear($request)));
+    $router->post('/gear/take-off', $afterNight(static fn (Request $request): Response => $gear()->takeOff($request)));
+    $router->get('/gear/leave', $afterNight(static fn (Request $request): Response => $gear()->confirmLeave($request)));
+    $router->post('/gear/leave', $afterNight(static fn (Request $request): Response => $gear()->leave($request)));
+    $router->post('/gear/drop', $afterNight(static fn (Request $request): Response => $gear()->takeDrop($request)));
 
     // The aid station.
     $aidStation = static fn (): AidStationController => new AidStationController(
@@ -165,8 +203,8 @@ return static function (Router $router, App $app): void {
         $app->content(),
         $app->flash(),
     );
-    $router->get('/aid-station', static fn (Request $request): Response => $aidStation()->show($request));
-    $router->post('/aid-station/heal', static fn (Request $request): Response => $aidStation()->heal($request));
+    $router->get('/aid-station', $afterNight(static fn (Request $request): Response => $aidStation()->show($request)));
+    $router->post('/aid-station/heal', $afterNight(static fn (Request $request): Response => $aidStation()->heal($request)));
 
     // Dutch's shop, the town's scavenger.
     $shop = static fn (): ShopController => new ShopController(
@@ -180,9 +218,9 @@ return static function (Router $router, App $app): void {
         $app->content(),
         $app->flash(),
     );
-    $router->get('/shop', static fn (Request $request): Response => $shop()->show($request));
-    $router->post('/shop/buy', static fn (Request $request): Response => $shop()->buy($request));
-    $router->post('/shop/sell', static fn (Request $request): Response => $shop()->sell($request));
+    $router->get('/shop', $afterNight(static fn (Request $request): Response => $shop()->show($request)));
+    $router->post('/shop/buy', $afterNight(static fn (Request $request): Response => $shop()->buy($request)));
+    $router->post('/shop/sell', $afterNight(static fn (Request $request): Response => $shop()->sell($request)));
 
     // The safehouse and its stash.
     $safehouse = static fn (): SafehouseController => new SafehouseController(
@@ -193,12 +231,13 @@ return static function (Router $router, App $app): void {
         $app->patrols(),
         $app->stash(),
         $app->content(),
+        new StoryText($app->content()),
         $app->flash(),
     );
-    $router->get('/safehouse', static fn (Request $request): Response => $safehouse()->show($request));
-    $router->post('/safehouse/stash-all', static fn (Request $request): Response => $safehouse()->stashAll($request));
-    $router->post('/safehouse/stash', static fn (Request $request): Response => $safehouse()->stashSome($request));
-    $router->post('/safehouse/take-out', static fn (Request $request): Response => $safehouse()->takeOut($request));
+    $router->get('/safehouse', $afterNight(static fn (Request $request): Response => $safehouse()->show($request)));
+    $router->post('/safehouse/stash-all', $afterNight(static fn (Request $request): Response => $safehouse()->stashAll($request)));
+    $router->post('/safehouse/stash', $afterNight(static fn (Request $request): Response => $safehouse()->stashSome($request)));
+    $router->post('/safehouse/take-out', $afterNight(static fn (Request $request): Response => $safehouse()->takeOut($request)));
 
     // Development only. In production these addresses do not exist.
     // The style guide always reads content-sample/, so it never shows private writing.
@@ -230,6 +269,7 @@ return static function (Router $router, App $app): void {
             $app->playerStates(),
             $app->patrols(),
             $app->playerGear(),
+            $app->stories(),
             new GearText($app->content(), $app->patrols()->combat()->rules()),
             $app->flash(),
             $app->logger(),

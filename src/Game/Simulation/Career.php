@@ -8,7 +8,7 @@ use FreeCountry\Account\Background;
 
 /**
  * One simulated career: the day the player reached each level, counted from day 1, the drops they
- * would have found in each tier, and what they did at Dutch's.
+ * would have found in each tier, what they did at Dutch's, and how their story went.
  */
 final class Career
 {
@@ -30,7 +30,9 @@ final class Career
      * @param int $bought Items bought.
      * @param int $dropsWorn Drops worn.
      * @param int $dropsSold Drops sold.
-     * @param int $kept Supplies earned, less what heals, bandages, events and losses took.
+     * @param int $kept Supplies earned, less what heals, bandages, events and losses took. Harlan's
+     *     supply drops count as earned.
+     * @param StoryPace|null $story The career's story path, when the simulator plays the story.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -49,6 +51,33 @@ final class Career
         public readonly int $dropsWorn = 0,
         public readonly int $dropsSold = 0,
         public readonly int $kept = 0,
+        public readonly ?StoryPace $story = null,
     ) {
+    }
+
+    /**
+     * The same career, with its story path.
+     */
+    public function withStory(StoryPace $story): self
+    {
+        return new self(
+            $this->style,
+            $this->background,
+            $this->reached,
+            $this->days,
+            $this->xp,
+            $this->daysLost,
+            $this->drops,
+            $this->weaponDays,
+            $this->armorDays,
+            $this->kitDays,
+            $this->spent,
+            $this->sold,
+            $this->bought,
+            $this->dropsWorn,
+            $this->dropsSold,
+            $this->kept,
+            $story,
+        );
     }
 }

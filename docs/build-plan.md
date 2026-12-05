@@ -77,7 +77,7 @@ Three prompts and a close-out:
 4. The close-out: Take cover blocks most of the enemy's hit and steadies the next Attack (decision 46),
    the careful player takes cover when it pays, and every target checked again. Done (#12).
 
-Phase 3 was done Dec 5, 2026, in four pull requests: #9, #10, #11 and #12. Phase 4 is next.
+Phase 3 was done Dec 5, 2026, in four pull requests: #9, #10, #11 and #12.
 
 ### Decisions (Dec 4, 2026)
 
@@ -113,14 +113,55 @@ prompt 1 built to them, and the simulator's results.
 
 ## Phase 4: Story
 
-Next.
+Three prompts, then the close-out:
 
-- The opening night, with a tutorial fight.
-- Story briefings at level milestones.
-- Daily bounties.
-- The second-wind item.
-- Story events: patrol events that carry pieces of the story.
-- The town's two bosses.
+1. The story path: Writing Batch 3 saved as content (content format 4), invasion night with the guided
+   fight, Harlan's briefings at levels 2, 4, 6 and 8, and the 15 story events in order with the intel
+   they leave. Done (pull request #13).
+2. Bounties and the second wind: the safehouse board with three jobs at 0400, and earning, holding and
+   using a second wind.
+3. The bosses: the Bakalar and City Hall runs, their signature moves, boss gear, the win scenes, the
+   loudspeaker and town changes, and freed Columbus. Then the Phase 4 close-out.
+
+The story itself is decided and written (decision 57). It lives only in the content repo, so neither
+this plan nor any other file in this repo tells it.
+
+### Decisions (Dec 5, 2026)
+
+Each number goes in config/balance.php when the code that uses it is built. docs/decisions.md has what
+each prompt built to them, and the simulator's results.
+
+- 47, briefings: Harlan calls the player in at levels 2, 4, 6 and 8. The level 8 briefing opens
+  Bakalar. City Hall opens at level 10, once Bakalar is beaten. For a careful Patrol player that's about
+  days 1, 6, 12 and 18, with City Hall around day 25.
+- 48, boss difficulty: a careful player at the boss's level, in Dutch's weapon, armor and best kit for
+  that level (decision 44), wins about 1 run in 2, guards included. A boss takes about 2 days.
+- 49, a boss run: two guard fights, then the boss, back to back. Health carries through. Bandages work.
+  There's no aid station between fights and no falling back. Lose any fight and the run is over, the
+  usual loss.
+- 50, what a run costs: one patrol, any time of day. A loss is the usual loss (out until 0400, carried
+  supplies gone), so in practice it's one losing try a day.
+- 51, boss gear: a step ahead. The Bakalar boss's piece has tier 5 drop numbers and can be worn at
+  level 8. The City Hall boss's piece is the best in Columbus, above any tier 5 drop. Every player who
+  reaches the next fight has the piece, so the next fight is tuned with it on.
+- 52, bounties: three small jobs on the safehouse board at 0400. Each finishes on its own as the player
+  patrols, and each can be finished in a day on every risk. They pay supplies only. XP stays with
+  fights, so the level pace holds.
+- 53, the second wind: used after a loss, it puts the player back on their feet at half health and
+  lifts the lock. Carried supplies stay lost. One a day. Earned every fifth day the player finishes all
+  three bounties, and from each boss win. A player holds at most two. The balance targets are measured
+  without it.
+- 54, story events: 15 story events in five sets of three. A set unlocks after invasion night, after
+  the briefings at levels 2, 4 and 6, and after the Bakalar win. Sets come in order; within a set, any
+  order. Each event turns up once, and all three of a set come before the next step: the next briefing,
+  or City Hall for the last set. A story event takes the place of a normal event; it doesn't add events
+  to the day. Every result ends with an intel line the briefings can count on.
+- 55, invasion night: about three minutes. Scene cards, a guided fight the player can't lose that asks
+  for each move, two cards meeting Harlan, then the town.
+- 56, after City Hall: Columbus stays live. Mop-up patrols meet weaker holdouts, bounties keep running,
+  the town shows freed, XP keeps counting, and a closing card points to the next town, marked as coming.
+- 57, the story: decided and written. It lives in the content repo only.
+- 58, Writing Batch 3: approved Dec 5, 2026, all four parts.
 
 ## Phase 5: Social
 

@@ -17,12 +17,15 @@ use FreeCountry\Game\Town\TownRefused;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
+use FreeCountry\View\StoryText;
 use FreeCountry\View\View;
 
 /**
- * The Safehouse tab. For now it holds only the stash: the radio net and the rest come in Phase 5.
+ * The Safehouse tab: the stash, then Harlan's corner, with every briefing the player has had to
+ * replay and every intel line they have found, in order. The radio net and the rest come in
+ * Phase 5.
  *
- *   GET  /safehouse            The stash: what is carried and what is stashed.
+ *   GET  /safehouse            The stash, what is carried and what is stashed, and Harlan's corner.
  *   POST /safehouse/stash-all  Stash everything carried. The town has this button too.
  *   POST /safehouse/stash      Stash an amount.
  *   POST /safehouse/take-out   Take an amount out, to carry.
@@ -47,6 +50,7 @@ final class SafehouseController
         private readonly Patrols $patrols,
         private readonly Stash $stash,
         private readonly ContentLoader $content,
+        private readonly StoryText $storyText,
         private readonly Flash $flash,
     ) {
     }
@@ -60,6 +64,7 @@ final class SafehouseController
         }
 
         $state = $this->states->current($player->id, $now);
+        $story = $this->patrols->stories()->current($player->id);
 
         return Response::html($this->view->page('safehouse', [
             'pageTitle' => 'Safehouse',
@@ -67,6 +72,9 @@ final class SafehouseController
             'state' => $state,
             'walkIn' => DailyLine::pick($this->content->dialogueLines(self::DIALOGUE, 'walk_in'), $state->gameDay, self::DIALOGUE . ':walk_in'),
             'blocked' => $this->stash->blocked($this->patrols->latest($player->id)),
+            'briefingsHad' => $story->briefingsHad,
+            'firstBriefingLevel' => $this->patrols->stories()->rules()->briefingLevel(1),
+            'intel' => array_map($this->storyText->intel(...), $story->found),
             'reset' => ClockData::reset($this->clock, $now),
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));

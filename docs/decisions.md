@@ -2434,3 +2434,453 @@ Every target. All hold.
 - **The simulators** (SimulatorTest, SimulateCommandTest): every target, the careful player taking cover
   at every level, cover cutting days lost at level 1 on Patrol and hunting, and taking cover more than
   half again as often when hurt, and the new cover table.
+
+## Phase 4, prompt 1: the story path
+
+Writing Batch 3 is saved in the content repo as content format 4. The game plays the start of the story:
+invasion night with its guided fight, Harlan's briefings at levels 2, 4, 6 and 8, and the 15 story
+events in five sets, each leaving an intel line. The story itself lives only in the content repo
+(decision 57), so this section names ids, rules and numbers, never what the story says.
+
+Merge the content pull request first, then this one, then deploy. Each release reads only its own
+content format, so a deploy between the two merges stops at the content check and the site keeps running
+the release before.
+
+### Decisions 47 to 58 (Dec 5, 2026)
+
+Rules for all of Phase 4, so prompts 2 and 3 build to them. Each number goes in config/balance.php when
+the code that uses it is built.
+
+- **Decision 47, briefings:** Harlan calls the player in at levels 2, 4, 6 and 8. The level 8 briefing
+  opens Bakalar. City Hall opens at level 10, once Bakalar is beaten. For a careful Patrol player that's
+  about days 1, 6, 12 and 18, with City Hall around day 25.
+- **Decision 48, boss difficulty:** a careful player at the boss's level, in Dutch's weapon, armor and
+  best kit for that level (decision 44), wins about 1 run in 2, guards included. A boss takes about 2
+  days.
+- **Decision 49, a boss run:** two guard fights, then the boss, back to back. Health carries through.
+  Bandages work. There's no aid station between fights and no falling back. Lose any fight and the run
+  is over, the usual loss.
+- **Decision 50, what a run costs:** one patrol, any time of day. A loss is the usual loss (out until
+  0400, carried supplies gone), so in practice it's one losing try a day.
+- **Decision 51, boss gear:** a step ahead. The Bakalar boss's piece has tier 5 drop numbers and can be
+  worn at level 8. The City Hall boss's piece is the best in Columbus, above any tier 5 drop. Every player
+  who reaches the next fight has the piece, so the next fight is tuned with it on.
+- **Decision 52, bounties:** three small jobs on the safehouse board at 0400. Each finishes on its own as
+  the player patrols, and each can be finished in a day on every risk. They pay supplies only. XP stays
+  with fights, so the level pace holds.
+- **Decision 53, the second wind:** used after a loss, it puts the player back on their feet at half
+  health and lifts the lock. Carried supplies stay lost. One a day. Earned every fifth day the player
+  finishes all three bounties, and from each boss win. A player holds at most two. The balance targets
+  are measured without it.
+- **Decision 54, story events:** 15 story events in five sets of three. A set unlocks after invasion
+  night, after the briefings at levels 2, 4 and 6, and after the Bakalar win. Sets come in order; within
+  a set, any order. Each event turns up once, and all three of a set come before the next step: the next
+  briefing, or City Hall for the last set. A story event takes the place of a normal event; it doesn't
+  add events to the day. Every result ends with an intel line the briefings can count on.
+- **Decision 55, invasion night:** about three minutes. Scene cards, a guided fight the player can't lose
+  that asks for each move, two cards meeting Harlan, then the town.
+- **Decision 56, after City Hall:** Columbus stays live. Mop-up patrols meet weaker holdouts, bounties
+  keep running, the town shows freed, XP keeps counting, and a closing card points to the next town,
+  marked as coming.
+- **Decision 57, the story:** decided and written. It lives in the content repo only.
+- **Decision 58, Writing Batch 3:** approved Dec 5, 2026, all four parts.
+
+### Content: format 4
+
+- **Scene cards are a second shape of story file.** story/ held passages: a title and paragraphs. A
+  scene card file holds `"cards"` instead, shown one a screen. A card has paragraphs, a line for each of
+  the seven backgrounds, or both, and may end with a short `"label"`. A file may end with Harlan's new
+  `"order"`. The player sees only their own background's line. A file is a passage or cards, never both.
+  Card titles are for the writers and stay out of the files.
+- **An event may end with `"intel"`.** A story event needs one, and an event on patrol has none. It ends
+  every result of the event, whatever the choice.
+- **Everything else fits the folders as they were.** The guided fight's lines, the bosses, the second
+  loudspeaker set, the freed town, the freed orders, the holdouts, the bounty board and the second wind
+  are dialogue files. The boss gear is a gear file, gear/boss-gear.json.
+- **One placeholder is new: `{count}`,** for the bounty jobs. Holdout lines take `{enemy}`, filled and
+  capitalized as in the combat log. Story cards, story events, intel, the bosses' lines and every other
+  new list take none. bin/content-check allows each list only its own.
+- **Why this is the smallest change.** Two optional keys and one placeholder hold the whole batch.
+  Passages, dialogue, events and gear read as they did, and no older file changed shape. The format
+  number went from 3 to 4, so a release refuses content it can't read instead of misreading it.
+- **bin/content-check knows the story.** Every file config/story.php names is required, with its shape:
+  invasion night has at least four cards, the first with backgrounds; each briefing has at least two
+  cards and an order, and a card of briefing 4 has backgrounds; only the briefings and the first boss win
+  end with an order; the closing's last card has a label. events/ must match config/events.php and
+  config/story.php together, the bounty board needs a list for every job, and the boss gear must match
+  config/story.php. docs/content-format.md has the details.
+- **content-sample/ has a placeholder for every new id and list,** in the same format, with no story in
+  it, and the code still runs on content-sample/ alone. ContentContractTest checks that the logic and
+  content-sample/ name the same ids.
+
+### The story logic by id
+
+config/story.php records the story path by id, with no text. StoryBook reads and checks it, and Catalog
+loads it with the enemies, events and gear.
+
+- **events:** story-1 to story-15, as the batch numbers them. Each has two choices, `first` and
+  `second`, with the result from the batch's brackets, written the way config/events.php writes them:
+  "always", or "usually" and then "sometimes"; supplies gained, small or medium; supplies lost, small;
+  health lost, small; or a fight with an existing enemy by its id.
+- **sets:** set-1 to set-5, three events each, in order.
+- **invasion_night:** its cards file, the guided fight after card 3 against the recon scout, its lines
+  file, and its five steps: Attack, Take cover, Bandage, Aim, then Attack again to finish.
+- **briefings:** briefing-1 to briefing-4, in order. Their levels and drops are in the story section of
+  config/balance.php.
+
+Stand-ins, recorded so the content check can match the ids. Nothing plays them yet:
+
+- **runs:** bakalar and city-hall, each with its two guards by their existing enemy ids, its boss
+  (bakalar-boss, city-hall-boss), the id of its signature move (warned-strike, extra-guard) and the boss
+  gear its win gives. Names only. Prompt 3 gives the bosses their numbers and builds the runs and the
+  moves.
+- **boss_gear:** bakalar-weapon, a weapon, and city-hall-armor, armor. Slots only. Prompt 3 gives them
+  their numbers (decision 51).
+- **closing,** and the after-bakalar, town-freed, orders-freed and holdout dialogue files: the content
+  check requires them, and prompt 3 shows them.
+- **bounties:** the 12 job ids, and **second_wind:** its dialogue file. Prompt 2 builds the board and the
+  second wind.
+- **The "Bakalar beaten" flag** is stored now, and only the dev tools set it. Prompt 3's run sets it.
+- **story.simulated_bakalar_days:** in the career simulator, Bakalar falls 2 days after the level 8
+  briefing (decision 48). Prompt 3 replaces it with the run.
+- **The town's Bakalar button** shows "Soon" once the level 8 briefing opens it.
+- **City Hall waits for set 5** the way a briefing waits for its set. The share already rises once the
+  player has level 10 and set 5 is open. Prompt 3 enforces the wait.
+
+### The database
+
+migrations/0017_create_player_story.sql:
+
+- **player_story,** one row a player, made when they first move through invasion night: the story's
+  serial, the night's step and its guided fight, when the night was done, the briefings had, the
+  "Bakalar beaten" flag, and the dev tools' "the next patrol is a story event".
+- **player_story_events,** one row for each story event a player has found, in the order found.
+- **patrols.story_event and patrols.story_serial** name the story event a patrol ran into.
+- **The current order and the intel list aren't stored.** The current order is the latest briefing's,
+  from the briefings had. The intel list is each found event's intel line, from the content, in the
+  order found. Storing either would store it twice.
+- **No row means the night isn't done.** Every new player, and every player from before this release,
+  sees invasion night first, then starts at set 1. The briefings for levels they've already passed come
+  in order, each after its set.
+- **A rollback keeps working.** The release before never reads the new tables or columns, and its
+  INSERTs leave them at their defaults. A story patrol stores event_id NULL, so the release before never
+  asks the content for an event it doesn't know, and an open story event is stored as done with no
+  choice. story_serial holds the patrol's serial, and the story event counts only under it, so a patrol
+  the release before starts leaves the old values behind and they don't count. After a rollback an open
+  story event ends unplayed, and it comes back on a later patrol.
+- **Deleting a player deletes their story,** by cascade. bin/player delete counts both tables in what it
+  removed.
+
+### Invasion night
+
+- **One screen a step:** a step for each card before the fight, one for the guided fight, and one for
+  each card after it. The content has six cards and the fight comes after card 3, so the night has seven
+  steps. The first card shows the player's background line. The last card's button, Report in, ends the
+  night, opens set 1 and goes to the town. GET /invasion-night shows the step, POST /invasion-night is
+  Next, and POST /invasion-night/move plays a move.
+- **The guided fight runs on the real fight screen against the recon scout,** at the player's level, with
+  the real log. It plays from a script and never rolls (GuidedFight), so it can't be lost. Each step shows
+  the soldier's line above the moves and asks for one move: Attack, Take cover, Bandage, Aim, then Attack
+  again to finish. The asked move's note says what it does. The other moves show with "Wait", and Fall
+  back and Fight it out with "Not tonight". A form for any other move is refused: "Not yet. Play the move
+  he asks for."
+- **The script,** from the story section of config/balance.php: the first Attack takes 40% of the
+  scout's health, and the scout answers for 20% of the player's full health. Take cover takes a 5% hit
+  and steadies the next shot. The Bandage, from the soldier's kit, is free and puts the player back to
+  full. The scout misses after the Bandage and after Aim, and the last Attack, an aimed shot, finishes
+  it. The fight's health is its own, from full, and never drops below 1.
+- **It pays nothing.** No XP, no supplies, no patrol, no win and no drop. It locks only the story and
+  never touches the player's day.
+- **Health, read for the prompt's "leaves the player at full health":** because the night never changes
+  the player's day, a new player reports in at full health. A player from before Phase 4 keeps the
+  health they had, hurt or not: the night neither heals nor hurts them. Listed for Jim.
+- **Every action is one transaction that locks the player's story.** Every form carries the story's
+  serial, Next its step and a move its round. A reload shows the same step, and a double tap, a resent
+  form or a second tab changes nothing. A stale form says "That was already done. Here is where the night
+  stands."
+- **The night gate.** Until the night is done, the town and every game screen behind it go back to
+  /invasion-night: the town, patrol, gear, the aid station, the shop, the safehouse and the briefings.
+  config/routes.php wraps each of those routes in NightGate, which reads the story only on those routes.
+  A GET gets a 302 and a POST a 303. A visitor who isn't logged in passes through to the page's own
+  redirect to /login. Starting a patrol refuses too: "Invasion night comes first."
+
+### Briefings
+
+- **When one is due** (StoryRules::dueBriefing): the night is done, the player has the briefing's level,
+  its set is found and the briefing before it is had. Only the next one in order can be due, so a player
+  past several levels gets them one at a time, each after its set.
+- **The town:** Harlan's standing order becomes a button, "Harlan wants to see you." While a fight or an
+  event is open, the button is off and its note says why.
+- **A patrol waits.** No patrol starts while a briefing is due: "Harlan wants to see you before you head
+  out again." The patrol screen says so, and its button opens the briefing. A result that leaves a
+  briefing due, like the one that finds the last event of its set at the level, offers it too: "Before
+  the next patrol".
+- **Opening it is what counts** (POST /briefing). It pays the briefing's drop into carried supplies,
+  once, makes its order the current order, and counts the briefing as had. The drop stops at the most a
+  player can carry. Opening runs in one transaction that locks the player's day, then their patrol, then
+  their story, the order every action locks in. Its form carries the story's serial and the briefing's
+  number, so nothing opens twice. It refuses while a fight or an event is open. A stale form says "That
+  briefing isn't waiting for you. Here is where things stand."
+- **Reading it pays nothing** (GET /briefing?number=N&card=K). One card a screen, with Next, and Skip,
+  which goes straight to the last card. The last card shows the new order and the supply drop, so
+  skipping never costs the drop: it was paid when the briefing opened.
+- **The level 8 briefing** shows the player's background line on its card with backgrounds, and opens
+  Bakalar. The town then shows a Bakalar button marked "Soon" until prompt 3 builds the run.
+- **Harlan's corner, in the safehouse,** lists every briefing the player has had, each replayed from its
+  first card: "Replay. No second drop." Under it, the intel list: every intel line the player has found,
+  in the order they found them.
+
+### Orders
+
+- **The current order is the latest briefing's.** The town shows it under "Current order", above the
+  standing order for the game day, which still rotates at 0400. The next briefing's order replaces it.
+  Before the first briefing there is only the standing order. While a briefing is due, its button takes
+  the standing order's place.
+
+### Story events
+
+- **The share rule** (decision 54). While the open set has events the player hasn't found, a patrol's
+  event is a story event from it story.share_percent of the time, 75. Once the player has the level the
+  next step waits on but not the set, it's story.waiting_share_percent, 100: every event is a story event
+  until the set is found. A story event takes the place of a normal event, so a day has as many events as
+  before.
+- **The roll order:** the event roll, as before. Then, while story events are open, the share roll. Then
+  the story event, each open one as likely as the next, or a normal event as before.
+- **They play like events.** The choices are buttons, "sometimes" comes at events.sometimes_percent, a
+  result never takes health below 1 or supplies below 0, a fight starts and pays at the patrol's risk,
+  and the cop's first move applies. The same locks, serials and stale-form refusals as events.
+- **Found when its choice is made,** whatever the choice and however its result ends, and only once:
+  player_story_events has one row a player and event. Every result ends with the event's intel line, and
+  the intel list keeps it.
+- **Sets in order:** set 1 opens after invasion night, sets 2 to 4 after briefings 1 to 3, and set 5
+  after briefing 4 and the "Bakalar beaten" flag. The step after each set waits for it: the next
+  briefing, or City Hall after set 5.
+
+### The share and the story pace
+
+- **Why 75, rising to 100.** The open set takes most events, and one in four stays a normal event, so
+  the 40 events on patrol still turn up while a set is open. Once the player has the level, every event
+  is a story event, and the wait is as short as the events allow. Against the others tried (seed 1, 200
+  careers a player): at 50, rising to 100, Patrol's briefing 2 waits in 14.5% of careers, missing the
+  target below. At 100 throughout, Patrol never waits from briefing 2 on, but no normal event comes
+  while a set is open, and the Hunter has a set open for most of the career. At 75 with no rise, the
+  Hunter's waits grow from 1.1 to 1.5 days on average to 2.0 to 2.7, and the longest from 7.2 days to
+  11.1.
+- **The simulator's clock.** Time counts in days from the start of day 1, and each of the day's 15
+  patrols takes an equal part of it, so patrol 8 of 15 on day 3 starts at 2.47. A set is complete at the
+  patrol that finds its last event, and a level comes at the patrol whose win crosses its mark.
+- **The careers play the story by the game's own rules** (StoryRules). Invasion night is done before the
+  first patrol. Back in town, before the aid station, they open the briefing that is due and carry its
+  drop. Bakalar falls 2 days after the level 8 briefing. A career that reaches level 10 before set 5 is
+  found plays on, to see how long City Hall waits, and those days count toward nothing else.
+- **The new target, "Story sets in time":** on Quiet and Patrol, each set from the second is found before
+  its step's level in at least 95% of careers. Quiet: 100.0% at the worst step. Patrol: 97.5%.
+- **What the target leaves out, for Jim to decide.** The prompt asks for every risk, and two cases can't
+  get there under decision 54:
+  - **Briefing 1 on Patrol and Hunt.** Level 2 comes on day 1.1, about 17 patrols in. At Patrol's 20%
+    event chance that's about 3 events, and set 1 needs 3 story events. So 86% of Patrol careers and 99%
+    of the Hunter's reach level 2 first, and briefing 1 waits 0.79 days on average on Patrol, 1.39
+    hunting.
+  - **The Hunter at every step.** Hunt has the fewest events, 15%, and the fastest levels, so the story
+    trails the level: 37% to 99% of careers wait, 1.1 to 1.5 days on average, 7.2 at most.
+  - **No share fixes them.** A story event never adds an event, so at 100 the open set takes every event
+    and they are still too few.
+  - **The wait is soft.** Nothing stops. The player keeps patrolling, every event is a story event until
+    the set is found, and the briefing comes that much after the level.
+  - **Two ways to close it, if Jim wants:** while a step waits, a story event could also take the place of
+    a fight, at some share; or Hunt could get more events. The first bends decision 54, and the second
+    changes the Phase 2 event chances.
+- **The drops: 25, 50, 75 and 100 supplies,** for briefings 1 to 4, 250 a career. The biggest is under a
+  Quiet player's day of keep (148). The careers carry them and count them as earned, and every price pace
+  target holds. Spent at Dutch's: Quiet 73.3% (75.2% before), Patrol 84.0% (86.2%), Hunter 65.8%
+  (67.3%). The captured piece costs 3.9 to 13.4 days of Patrol savings (4.1 to 13.8).
+- **The careers moved a little against the Phase 3 tables.** The Hunter's XP a day went from 403 to 417
+  and days lost from 42.4% to 40.7%. That's the dice, not the story: each event while a set is open rolls
+  one more die, so every roll after it changes. Over seeds 1 to 4, the Hunter's careers ran 403 to 413
+  XP a day before and 409 to 417 now, and lost 40.0% to 42.6% of days before and 40.0% to 42.7% now.
+  With story events made rare (a share of 1), seed 1 gives 414 and 40.2%. With no drops, 419 and 38.7%.
+
+### Results
+
+From `bin/simulate` (seed 1, 3,000 days a player at each level, 200 careers a player). Every target
+holds.
+
+The story pace, in the careers. Set is the day the step's set was complete, Level the day its level
+came, on average. Waits is how often the level came first, and Wait how long the step then waited for
+its set, in days, on average and at most.
+
+| Player | Step | Set | Level | Waits | Wait: average, most |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Quiet player | Briefing 1, level 2 | 1.4 | 1.6 | 40.5% | 0.38, 1.40 |
+| Quiet player | Briefing 2, level 4 | 2.8 | 11.0 | 0.0% | 0.00, 0.00 |
+| Quiet player | Briefing 3, level 6 | 12.0 | 23.4 | 0.0% | 0.00, 0.00 |
+| Quiet player | Briefing 4, level 8 | 24.6 | 36.9 | 0.0% | 0.00, 0.00 |
+| Quiet player | City Hall, level 10 | 39.9 | 50.3 | 0.0% | 0.00, 0.00 |
+| Patrol player | Briefing 1, level 2 | 1.7 | 1.1 | 86.0% | 0.79, 3.73 |
+| Patrol player | Briefing 2, level 4 | 3.1 | 5.6 | 2.5% | 0.33, 0.60 |
+| Patrol player | Briefing 3, level 6 | 7.0 | 11.7 | 0.0% | 0.00, 0.00 |
+| Patrol player | Briefing 4, level 8 | 13.3 | 18.2 | 0.0% | 0.00, 0.00 |
+| Patrol player | City Hall, level 10 | 21.7 | 24.8 | 0.5% | 0.07, 0.07 |
+| Hunter | Briefing 1, level 2 | 2.2 | 1.1 | 99.0% | 1.39, 4.87 |
+| Hunter | Briefing 2, level 4 | 4.0 | 3.0 | 78.5% | 1.44, 7.20 |
+| Hunter | Briefing 3, level 6 | 6.1 | 5.9 | 57.5% | 1.20, 5.87 |
+| Hunter | Briefing 4, level 8 | 8.6 | 9.1 | 37.0% | 1.10, 4.47 |
+| Hunter | City Hall, level 10 | 13.2 | 12.1 | 82.5% | 1.53, 6.40 |
+
+Careers without drops, 200 a player: XP a day, days lost, and the day each level is reached.
+
+| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 97 | 6.9% | 1.6 | 4.7 | 11.0 | 17.2 | 23.4 | 30.1 | 36.9 | 43.5 | 50.3 |
+| Patrol player | 197 | 16.1% | 1.1 | 2.4 | 5.6 | 8.6 | 11.7 | 15.0 | 18.2 | 21.6 | 24.8 |
+| Hunter | 417 | 40.7% | 1.1 | 1.4 | 3.0 | 4.5 | 5.9 | 7.5 | 9.1 | 10.5 | 12.1 |
+
+Supplies, a career, with Harlan's drops counted as earned.
+
+| Player | Kept a day | Kept | Spent at Dutch's | Dutch paid | Items bought | Spent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 148 | 7,427 | 6,400 | 1,305 | 13.0 | 73.3% |
+| Patrol player | 254 | 6,310 | 6,400 | 1,305 | 13.0 | 84.0% |
+| Hunter | 696 | 8,417 | 6,400 | 1,305 | 13.0 | 65.8% |
+| Patrol player, mechanic | 259 | 6,342 | 5,760 | 1,438 | 13.0 | 74.0% |
+
+Every level is as in the Phase 3 close-out: the level runs play no story, so they come out the same.
+
+Every target. All hold.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet, every level | 3 to 5 | 3.32 to 3.53 | Yes |
+| Rounds a fight, Patrol, every level | 3 to 5 | 3.65 to 3.89 | Yes |
+| Rounds a fight, Hunt, every level | 3 to 5 | 4.10 to 4.39 | Yes |
+| Supplies against Patrol | Hunt double, Quiet set by the price pace | Quiet 76%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.09 (100 supplies, 48.0 a win) | Yes |
+| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 7.8% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 17.7% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 43.2% | Yes |
+| Days lost, Quiet player, every level | 4.0% to 13.0%, and 7.0% to 13.0% at level 1 | 6.5% (level 4) to 7.8% (level 1) | Yes |
+| No level harder than level 1, Quiet player | At most 9.8% (level 1 plus 2 points) | Highest 7.8% (level 3) | Yes |
+| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | 15.1% (level 8) to 17.7% (level 1) | Yes |
+| No level harder than level 1, Patrol player | At most 19.7% (level 1 plus 2 points) | Highest 17.0% (level 10) | Yes |
+| Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 39.0% (level 10) to 43.2% (level 1) | Yes |
+| No level harder than level 1, Hunter | At most 45.2% (level 1 plus 2 points) | Highest 41.6% (level 2) | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.1 | Yes |
+| Patrol player, level 4 | By day 7 | day 5.6 | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.8 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 48.8% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 49.0% | Yes |
+| Quiet player, level 10 | About 2 months (day 45 to 75) | day 50.3 | Yes |
+| Dutch's weapon and armor, Quiet player | Around the level's day (at most 2 days after) | 0.4 days at most (tier 2 armor) | Yes |
+| Best kit, Quiet player | Within a few days of its level (at most 3) | 1.5 days at most (level 1) | Yes |
+| Spent at Dutch's, Quiet player | At least 50.0% of what they keep and sell | 73.3% | Yes |
+| Dutch's weapon and armor, Patrol player | Around the level's day (at most 2 days after) | 0.6 days at most (tier 2 armor) | Yes |
+| Best kit, Patrol player | Within a few days of its level (at most 3) | 1.2 days at most (level 3) | Yes |
+| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | 84.0% | Yes |
+| Dutch's weapon and armor, Hunter | Around the level's day (at most 2 days after) | 0.0 days at most (tier 4 weapon) | Yes |
+| Best kit, Hunter | Within a few days of its level (at most 3) | 1.1 days at most (level 1) | Yes |
+| Spent at Dutch's, Hunter | At least 50.0% of what they keep and sell | 65.8% | Yes |
+| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | 3.9 to 13.4 days | Yes |
+| Drops a tier, Patrol player | About 1 (0.7 to 1.4) | 1.10 | Yes |
+| Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | 0.208 (one every 4.8 days) | Yes |
+| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 3.01 | Yes |
+| Drops a tier, Quiet player | Almost none (at most 0.5) | 0.25 | Yes |
+| Story sets in time, Quiet player | Each set from the second found before its level, nearly every career (at least 95.0%) | 100.0% at the worst step | Yes |
+| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | 97.5% at the worst step | Yes |
+| Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 0.8 points | Yes |
+| Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.6% | Yes |
+| Backgrounds, days lost, Patrol player | Fewest to most, at most 4.0 points | 3.0 points | Yes |
+| Backgrounds, XP a day, Patrol player | Most at most 8.0% over least | 1.6% | Yes |
+| Backgrounds, supplies kept a day, Patrol player | Most at most 25.0% over least | 22.7% | Yes |
+| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | 3.8 points | Yes |
+| Backgrounds, XP a day, Hunter | Most at most 8.0% over least | 2.4% | Yes |
+| Backgrounds, supplies kept a day, Hunter | Most at most 25.0% over least | 15.4% | Yes |
+
+### The dev tools
+
+At /dev/tools, for admins, in development only, every use logged, as before. The story panel shows where
+the admin's story stands: the night, the briefings had, the sets and events found, the open set and its
+share, the briefing that is due, Bakalar, and the next-patrol switch.
+
+- **Replay invasion night:** from its first card. Briefings and story events stay. The town sends the
+  admin to it.
+- **Set the story step:** invasion night done, briefings had (0 to 4) and sets found (0 to 5). No drop is
+  paid. With the level tools, an admin reaches levels 4, 6 and 8 and gets each briefing after its set.
+- **Make the next patrol a story event:** on or off. The next patrol runs into an open story event, with
+  no event roll and no share roll, once.
+- **Set or clear "Bakalar beaten":** a stand-in until prompt 3's run sets it.
+- **Reset the story:** invasion night first, no briefings had and no story events found.
+
+### Interface words in code
+
+The content has the story cards, Harlan's orders, the soldier's lines and the intel. The rest is plain
+interface wording in code: StoryRefusal, the patrol's Refusal, the controllers and the templates.
+
+- The town and patrol: "Harlan wants to see you.", "Harlan wants to see you before you head out again.",
+  "Before the next patrol", "Standing orders", "Current order", and the Bakalar button's "Soon".
+- Invasion night: "Next", "Report in", "Wait", "Not tonight", "Now", "Free tonight", "Not yet. Play the
+  move he asks for.", "Invasion night comes first." and "Invasion night is behind you."
+- Briefings: "Next", "Skip", "To the order and the drop", "New order", "Supply drop", "Paid once, into
+  what you carry, the first time you open the briefing." and the stale form's line.
+- The safehouse: "Harlan's corner", "Replay. No second drop.", "Intel", "No briefings yet. Harlan calls
+  you in at level 2." and "No intel yet. Story events on patrol leave it."
+
+### Placeholder art
+
+scene-night for invasion night's cards and scene-briefing for the briefings, listed in docs/design.md as
+upgrade candidates. Their titles and alt text say only what the picture shows.
+
+### Screens
+
+On a phone, with content-sample/ and its placeholder lines, for a nurse:
+
+- docs/screenshots/invasion-night-phone.png: invasion night's first card, with the background line.
+- docs/screenshots/guided-fight-phone.png: the guided fight's first step. Attack is live, Aim, Take cover
+  and Bandage wait, and Fall back and Fight it out say "Not tonight".
+- docs/screenshots/town-briefing-phone.png: the town at level 2 with set 1 found: "Harlan wants to see
+  you."
+- docs/screenshots/briefing-phone.png: a briefing's last card, with the new order and the supply drop.
+- docs/screenshots/town-orders-phone.png: the town at level 8, with the current order above the standing
+  order, and Bakalar's button marked "Soon".
+- docs/screenshots/harlans-corner-phone.png: the safehouse, with Harlan's corner and the intel list.
+- docs/screenshots/story-event-phone.png: a story event's result, ending with its intel line.
+
+### Tests
+
+- **Content** (ContentContractTest, ContentLoaderTest, CatalogTest): the story logic names the ids the
+  prompt gives; every story file the logic names is required; what each story file holds; each list gets
+  only its own placeholders; scene cards load, and every kind of scene card mistake is reported; a
+  story file is a passage or cards, never both; an event can end with an intel line; the story path
+  loads, a folder with no story file has no story, and every story mistake is refused.
+- **The rules** (StoryRulesTest, GuidedFightTest, PlayerStoryTest, PatrolRulesTest): briefing levels and
+  drops from the balance file; nothing opens before invasion night; sets open in order, each after its
+  step; a briefing is due at its level once its set is found, one at a time; the latest briefing gives
+  the current order and the last opens Bakalar; the share rises while a step waits; bad story numbers
+  are refused; the guided fight asks for each move in order with Attack twice, plays the same every
+  time, plays only the move it asks for, can't be lost at any level or health, and grows the scout to
+  the player's level; a story event takes the place of a normal event at the share, and the dev tools
+  can make the patrol one.
+- **The database** (StoryTest): invasion night plays once through its cards and the guided fight, pays
+  nothing and leaves the player's day as it was; only the asked move plays, and a resent form changes
+  nothing; no patrol before the night; briefings come at their level after their set, one at a time, in
+  order; opening pays the drop once into carried supplies, never past the most a player can carry; the
+  last briefing opens Bakalar; a briefing waits while a fight is open; a story event takes the place of
+  a normal event and is found once; past the share the patrol runs into a normal event; story event
+  choices work like any event's at the patrol's risk, with "sometimes" at the events' share, never below
+  1 health or supplies below 0; set 5 waits for the "Bakalar beaten" flag; the dev tools make the next
+  patrol a story event once; and a story patrol is stored so the release before can still read it.
+- **Through whole requests** (StoryFlowTest): a new player is sent to invasion night from every game
+  screen; the night plays through the guided fight to the town and pays nothing; a reload shows the same
+  step and a resent form changes nothing; existing players start at invasion night and then at set 1;
+  Harlan calls the player in and the briefing pays its drop once; the level 8 briefing shows the
+  background line and opens Bakalar; Harlan's corner replays every briefing with no second drop and
+  lists the intel; every story event result ends with its intel line; the result that finds a set offers
+  the briefing; the dev tools set the story and every use is logged; and the story dev tools don't exist
+  in production.
+- **Deleting a player** (PlayerCommandTest): the story rows go with them, counted.
+- **The simulators** (SimulatorTest, SimulateCommandTest): every target, the story pace on every risk,
+  every set found in every career, the drops a career is paid, and the story table and paragraph.
+- **`composer test` runs with no time limit.** Composer stops a script after 300 seconds. On main, CI's
+  PHPUnit step took about 3m45s, this pull request adds to it, and on a slower machine the suite runs
+  past 300 seconds, so `composer check` failed there with every test still passing. The script now
+  calls `Composer\Config::disableProcessTimeout` first. CI's job still stops at 15 minutes.

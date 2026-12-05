@@ -13,6 +13,7 @@ use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Size;
+use FreeCountry\Game\Story\StoryChance;
 use FreeCountry\Support\SettingsException;
 use FreeCountry\Tests\Support\ScriptedDice;
 use PHPUnit\Framework\TestCase;
@@ -147,6 +148,48 @@ final class PatrolRulesTest extends TestCase
         foreach ([9 => 'pla-infantryman', 10 => 'kpa-rifleman', 11 => 'insurgent-rifleman', 12 => 'gunrunner'] as $roll => $id) {
             self::assertSame($id, self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(100, 58, $roll, 0))->enemy?->id);
         }
+    }
+
+    public function testAStoryEventTakesThePlaceOfANormalEventAtTheStoryShare(): void
+    {
+        $catalog = Catalog::load(self::CONFIG);
+        $story = new StoryChance([$catalog->event('story-1'), $catalog->event('story-2'), $catalog->event('story-3')], 75);
+
+        // The event roll, then the story's share, then any of the open story events.
+        $dice = new ScriptedDice(20, 75, 1);
+        $encounter = self::rules()->encounter(Risk::Patrol, $catalog, $dice, 0, $story);
+        self::assertTrue($encounter->story);
+        self::assertSame('story-2', $encounter->event?->id);
+        self::assertSame([[1, 100], [1, 100], [0, 2]], $dice->asked);
+
+        // Past the share, a normal event.
+        $normal = self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(20, 76, 0), 0, $story);
+        self::assertFalse($normal->story);
+        self::assertSame(array_key_first($catalog->events()), $normal->event?->id);
+
+        // A story event never adds an event: past the event roll it is a fight, and the share isn't rolled.
+        $dice = new ScriptedDice(21, 23, 4, 0);
+        $fight = self::rules()->encounter(Risk::Patrol, $catalog, $dice, 0, $story);
+        self::assertSame('motor-rifleman', $fight->enemy?->id);
+        self::assertFalse($fight->story);
+        self::assertCount(4, $dice->asked);
+
+        // With no story event open, nothing about the story is rolled.
+        $dice = new ScriptedDice(20, 0);
+        self::assertFalse(self::rules()->encounter(Risk::Patrol, $catalog, $dice, 0, StoryChance::none())->story);
+        self::assertCount(2, $dice->asked);
+    }
+
+    public function testTheDevToolsCanMakeThePatrolAStoryEvent(): void
+    {
+        $catalog = Catalog::load(self::CONFIG);
+        $dice = new ScriptedDice(0);
+
+        $encounter = self::rules()->encounter(Risk::Hunt, $catalog, $dice, 0, new StoryChance([$catalog->event('story-4')], 75, true));
+
+        self::assertTrue($encounter->story);
+        self::assertSame('story-4', $encounter->event?->id);
+        self::assertSame([[0, 0]], $dice->asked, 'No event roll and no share roll.');
     }
 
     public function testASideWithoutTheRoleFallsBackToAnyEnemyOfTheRole(): void

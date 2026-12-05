@@ -72,6 +72,13 @@ final class SimulateCommandTest extends TestCase
             'one win in 500 on Quiet, 55 on Patrol and 7 on Hunt drops',
             "| Player | Days lost | Level 10 | Drops worn | Drops sold | Items bought | Spent at Dutch's | Dutch paid | After, tier 2 | After, tier 3 | After, tier 4 | After, tier 5 |",
             '| Player | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 | In all | A day | Days between |',
+            'The story path, in the careers above (decisions 47 and 54).',
+            'a story event from it 75% of the time, and 100% once the player has the level the next step',
+            "Harlan's briefings at levels 2 (25 supplies), 4 (50 supplies), 6 (75 supplies), 8 (100 supplies),",
+            "Harlan's drops come to 250 supplies",
+            '| Player | Step | Set | Level | Waits | Wait: average, most |',
+            '| Quiet player | Briefing 1, level 2 | ',
+            '| Hunter | City Hall, level 10 | ',
             '## Gear',
             '### Level 1',
             '| Gear | Days lost: Q, P, H | Change: Q, P, H | XP a day: Q, P, H |',
@@ -111,6 +118,8 @@ final class SimulateCommandTest extends TestCase
             "| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | ",
             '| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | ',
             '| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | ',
+            '| Story sets in time, Quiet player | Each set from the second found before its level, nearly every career (at least 95.0%) | ',
+            '| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | ',
         ] as $expected) {
             self::assertStringContainsString($expected, $out);
         }

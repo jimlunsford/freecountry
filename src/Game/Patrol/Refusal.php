@@ -18,6 +18,12 @@ enum Refusal: string
     /** A win's drop waits to be worn, packed or left. */
     case DropWaiting = 'drop-waiting';
 
+    /** Invasion night comes before the first patrol. */
+    case NightFirst = 'night-first';
+
+    /** Harlan's briefing is due: it must be opened before the next patrol. */
+    case BriefingWaiting = 'briefing-waiting';
+
     /** Lost a fight: no patrols until the next daily reset. */
     case OutUntilReset = 'out-until-reset';
 
@@ -51,6 +57,8 @@ enum Refusal: string
             self::FightOpen => 'Finish this fight first.',
             self::EventOpen => 'Make your choice first.',
             self::DropWaiting => 'Wear, pack or leave your drop first.',
+            self::NightFirst => 'Invasion night comes first.',
+            self::BriefingWaiting => 'Harlan wants to see you before you head out again.',
             self::OutUntilReset => sprintf('Out until %s. No patrols until the new day.', $reset),
             self::NoPatrolsLeft => sprintf('No patrols left today. More at %s.', $reset),
             self::NoHealth => 'No health left. Heal up before you head out.',
@@ -71,6 +79,8 @@ enum Refusal: string
             self::FightOpen => 'Fight in progress',
             self::EventOpen => 'Choice waiting',
             self::DropWaiting => 'Drop waiting',
+            self::NightFirst => 'Invasion night first',
+            self::BriefingWaiting => 'Harlan wants to see you',
             self::OutUntilReset => 'Out until the new day',
             self::NoPatrolsLeft => 'None left today',
             self::NoHealth => 'No health left',

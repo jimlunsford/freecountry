@@ -6,13 +6,13 @@ declare(strict_types=1);
  * A fight's moves as big buttons, in one form. Attack leads, four moves share two columns, and
  * Fight it out sits apart at the bottom.
  *
- * The form carries the patrol's serial and the round, so a resent form or a second tab can't
- * play a round twice. A move that can't be played now, like Bandage at full health, is disabled
- * and says why.
+ * The form posts to $action with $fields: a patrol's serial and the round, or the story's, so a
+ * resent form or a second tab can't play a round twice. A move that can't be played now, like
+ * Bandage at full health, is disabled and says why.
  *
  * @var \FreeCountry\View\View $view
- * @var int $serial
- * @var int $round Rounds played so far.
+ * @var string $action Where the form posts, like "/patrol/move".
+ * @var array<string, string|int> $fields Hidden fields, like the patrol's serial and the round.
  * @var list<array{move: \FreeCountry\Game\Combat\Move, allowed: bool, note: string}> $moves
  */
 
@@ -36,10 +36,11 @@ $autoHtml = $buttons[Move::FightItOut->value] ?? '';
 unset($buttons[Move::FightItOut->value]);
 $gridHtml = implode("\n    ", $buttons);
 ?>
-<form class="moves" method="post" action="/patrol/move" aria-label="Your move">
+<form class="moves" method="post" action="<?= e($action) ?>" aria-label="Your move">
   <?= $view->csrfField() ?>
-  <input type="hidden" name="patrol" value="<?= e($serial) ?>">
-  <input type="hidden" name="round" value="<?= e($round) ?>">
+<?php foreach ($fields as $fieldName => $fieldValue): ?>
+  <input type="hidden" name="<?= e($fieldName) ?>" value="<?= e($fieldValue) ?>">
+<?php endforeach ?>
   <div class="moves__grid">
     <?= $gridHtml ?>
   </div>

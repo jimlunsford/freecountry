@@ -9,6 +9,8 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\PlayerState $state
  * @var int $serial The latest patrol's serial, 0 before the first. The forms carry it.
  * @var \FreeCountry\Game\Patrol\Refusal|null $blocked Why no patrol can start now.
+ * @var array{story: int, briefing: int}|null $briefing Harlan's briefing, when it is what waits: the
+ *     story's serial and the briefing's number for the form that opens it.
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
  * @var string $resetZone
@@ -46,9 +48,16 @@ foreach (Risk::cases() as $risk) {
         ]
         : ['label' => $risk->label(), 'disabled' => true, 'note' => $blocked->note()];
 }
-$actions[] = $blocked === Refusal::DropWaiting
-    ? ['label' => 'Your drop', 'href' => '/patrol/result', 'primary' => true]
-    : ['label' => 'Town', 'href' => '/town', 'primary' => $blocked !== null];
+$actions[] = match (true) {
+    $blocked === Refusal::DropWaiting => ['label' => 'Your drop', 'href' => '/patrol/result', 'primary' => true],
+    $briefing !== null => [
+        'label' => 'Harlan wants to see you.',
+        'post' => '/briefing',
+        'fields' => ['story' => (string) $briefing['story'], 'briefing' => (string) $briefing['briefing']],
+        'primary' => true,
+    ],
+    default => ['label' => 'Town', 'href' => '/town', 'primary' => $blocked !== null],
+};
 ?>
 <?= $view->scene([
     'kicker' => 'Patrol',

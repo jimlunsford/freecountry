@@ -14,6 +14,7 @@ use FreeCountry\Game\Faction;
 use FreeCountry\Game\Outcome;
 use FreeCountry\Game\Role;
 use FreeCountry\Game\Size;
+use FreeCountry\Game\Story\StoryChance;
 use FreeCountry\Support\SettingsException;
 
 /**
@@ -174,11 +175,24 @@ final class PatrolRules
      * by the risk's role weights and the faction weights. Every event, and every enemy that fits,
      * is as likely as the next.
      *
+     * While the story has events open, an event is a story event at the story's share, in place of
+     * a normal one (decision 54): a story event never adds an event. Then the open events are each
+     * as likely as the next. When the dev tools made the patrol a story event, it is one, with no
+     * roll for the event chance or the share.
+     *
      * @param int $radioPercent What the player's radio adds to the event chance, in percent.
      */
-    public function encounter(Risk $risk, Catalog $catalog, Dice $dice, int $radioPercent = 0): Encounter
+    public function encounter(Risk $risk, Catalog $catalog, Dice $dice, int $radioPercent = 0, ?StoryChance $story = null): Encounter
     {
+        $storyEvents = $story->events ?? [];
+        if ($story !== null && $story->next && $storyEvents !== []) {
+            return Encounter::event($dice->one($storyEvents), true);
+        }
         if ($dice->percent($this->eventChance($risk, $radioPercent))) {
+            if ($story !== null && $storyEvents !== [] && $dice->percent($story->share)) {
+                return Encounter::event($dice->one($storyEvents), true);
+            }
+
             return Encounter::event($dice->one(array_values($catalog->events())));
         }
 

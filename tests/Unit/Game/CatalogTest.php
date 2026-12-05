@@ -348,6 +348,7 @@ final class CatalogTest extends TestCase
         ];
         yield 'a fall back step' => [self::story(night: self::night(steps: ['shoot' => 'attack', 'run' => 'fall-back'])), 'step "run" must ask for attack, aim, take-cover or bandage.'];
         yield 'a step named win' => [self::story(night: self::night(steps: ['win' => 'attack'])), 'step "win" needs a line list name'];
+        yield 'a last step that is not an attack' => [self::story(night: self::night(steps: ['shoot' => 'attack', 'duck' => 'take-cover'])), 'the last step must ask for attack'];
         yield 'an unknown night enemy' => [self::story(night: self::night(enemy: 'dragon')), 'invasion_night: enemy must name an enemy from config/enemies.php.'];
         yield 'no card before the fight' => [self::story(night: self::night(fightAfter: 0)), 'fight_after must be a whole number, 1 or more'];
         yield 'one guard' => [self::story(runs: ['first-run' => self::bossRun(guards: ['grunt'])]), 'runs: first-run: guards must list 2 enemy ids.'];

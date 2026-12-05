@@ -415,7 +415,7 @@ final class PatrolsTest extends AccountTestCase
         self::assertSame([0, 0, -10], [$away->changes->xp, $away->changes->supplies, $away->changes->health]);
         self::assertSame(0, $this->state()->xp);
         self::assertSame(14, $this->state()->patrolsLeft);
-        self::assertNull($this->patrols()->blocked($this->state(), $away), 'The next patrol can start.');
+        self::assertNull($this->patrols()->blocked($this->state(), $away, $this->stories()->current($this->playerId)), 'The next patrol can start.');
     }
 
     public function testAnEventPaysSuppliesAtTheRisksPay(): void
@@ -498,7 +498,7 @@ final class PatrolsTest extends AccountTestCase
         $latest = $this->patrols()->latest($this->playerId);
         self::assertSame(PatrolStatus::Fight, $latest?->status);
         self::assertSame(1, $latest->fight?->round);
-        self::assertSame(Refusal::FightOpen, $this->patrols()->blocked($state, $latest));
+        self::assertSame(Refusal::FightOpen, $this->patrols()->blocked($state, $latest, $this->stories()->current($this->playerId)));
 
         // It ends where it left off: a loss still locks until the next 0400.
         $this->states()->setHealth($this->playerId, 8, $this->now);
@@ -585,6 +585,7 @@ final class PatrolsTest extends AccountTestCase
             new Combat(CombatRules::fromBalance($balance), $this->dice),
             $this->dice,
             $this->logger,
+            $this->stories($balance),
         );
     }
 
@@ -615,7 +616,7 @@ final class PatrolsTest extends AccountTestCase
     {
         $real = $this->balance();
         $settings = [];
-        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing'] as $section) {
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story'] as $section) {
             $settings[$section] = $real->array($section);
         }
         $settings['levels']['xp'] = array_replace($real->array('levels.xp'), [2 => 10, 3 => 20]);

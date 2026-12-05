@@ -8,21 +8,29 @@ use FreeCountry\Account\Auth;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\DailyLine;
+use FreeCountry\Game\Patrol\Patrol;
 use FreeCountry\Game\Patrol\Patrols;
+use FreeCountry\Game\Patrol\Refusal;
+use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Story\PlayerStory;
 use FreeCountry\Game\Town\AidStation;
 use FreeCountry\Game\Town\Stash;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
+use FreeCountry\View\StoryText;
 use FreeCountry\View\View;
 
 /**
- * The town, the first screen after login: the player's day, Stash all, Harlan's standing order,
- * Starikov's loudspeaker line, the countdown to 0400, and the ways to patrol and the aid station.
+ * The town, the first screen after login once invasion night is done: the player's day, Stash all,
+ * Harlan's orders, Starikov's loudspeaker line, the countdown to 0400, and the ways to patrol, the
+ * aid station and Dutch's shop.
  *
- * Both lines come from the player's game day, so they need no stored state: everyone sees the
- * same line on the same day, and it changes at 0400.
+ * The standing order and the loudspeaker line come from the player's game day, so they need no
+ * stored state: everyone sees the same line on the same day, and it changes at 0400. Harlan's
+ * current order comes from the last briefing the player had. When a briefing is due, the standing
+ * order becomes the button that opens it.
  */
 final class TownController
 {
@@ -40,6 +48,7 @@ final class TownController
         private readonly AidStation $aidStation,
         private readonly Stash $stash,
         private readonly ContentLoader $content,
+        private readonly StoryText $storyText,
         private readonly Flash $flash,
     ) {
     }
@@ -54,21 +63,50 @@ final class TownController
 
         $state = $this->states->current($player->id, $now);
         $latest = $this->patrols->latest($player->id);
+        $story = $this->patrols->stories()->current($player->id);
+        $blocked = $this->patrols->blocked($state, $latest, $story);
 
         return Response::html($this->view->page('town', [
             'pageTitle' => 'Town',
             'activeTab' => 'town',
             'player' => $player,
             'state' => $state,
-            'blocked' => $this->patrols->blocked($state, $latest),
+            'blocked' => $blocked,
             'heal' => $this->aidStation->quote($state),
             'aidBlocked' => $this->aidStation->blocked($state, $latest),
             'stashBlocked' => $this->stash->blocked($latest),
-            'order' => $this->line(self::HARLAN, 'standing_orders', $state->gameDay),
+            'orders' => $this->orders($state, $latest, $story, $blocked),
             'broadcast' => $this->line(self::STARIKOV, 'loudspeaker', $state->gameDay),
             'devTools' => $this->view->isDevelopment() && $player->isAdmin,
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));
+    }
+
+    /**
+     * Harlan's panel: the standing order for the game day, the current order from the last briefing
+     * had, the briefing that is due, if one is, and whether Bakalar's button shows.
+     *
+     * @return array{speaker: string, standing: string, current: string|null, due: array{story: int, briefing: int, note: string|null}|null, bakalar: bool}
+     */
+    private function orders(PlayerState $state, ?Patrol $latest, PlayerStory $story, ?Refusal $blocked): array
+    {
+        $rules = $this->patrols->stories()->rules();
+        $standing = $this->line(self::HARLAN, 'standing_orders', $state->gameDay);
+        $current = $rules->currentOrder($story);
+        $due = $rules->dueBriefing($story, $state->level);
+
+        return [
+            'speaker' => $standing['speaker'],
+            'standing' => $standing['line'],
+            'current' => $current === null ? null : $this->storyText->order($rules->briefingId($current)),
+            'due' => $due === null ? null : [
+                'story' => $story->serial,
+                'briefing' => $due,
+                // A fight or an event must end before Harlan's door opens: the button says which.
+                'note' => $latest !== null && $latest->isOpen() && $blocked !== null ? $blocked->note() : null,
+            ],
+            'bakalar' => $rules->bakalarOpen($story) && !$story->bakalarBeaten,
+        ];
     }
 
     /**

@@ -266,6 +266,11 @@ final class StoryBook
             }
         }
 
+        if ($ok && end($steps) !== Move::Attack) {
+            $problems[] = sprintf('%s: the last step must ask for attack: it finishes the fight.', $where);
+            $ok = false;
+        }
+
         return $ok && $steps !== [] ? $steps : null;
     }
 

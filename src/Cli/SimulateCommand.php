@@ -31,8 +31,10 @@ use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
 use FreeCountry\Game\Simulation\RiskFights;
 use FreeCountry\Game\Simulation\Sittings;
+use FreeCountry\Game\Simulation\StoryResults;
 use FreeCountry\Game\Simulation\TargetCheck;
 use FreeCountry\Game\Simulation\Targets;
+use FreeCountry\Game\Story\StoryRules;
 
 /**
  * bin/simulate: run the simulators with the numbers in config/balance.php, and print the results
@@ -77,7 +79,9 @@ final class SimulateCommand
                        they take it, and with no gear at levels 5 and 10.
           careers      Careful players from level 1, day after day, buying their gear from Dutch:
                        the day they reach each level and wear each tier's gear, what they spend,
-                       the same with drops, and the drops they find in each tier.
+                       the same with drops, the drops they find in each tier, and the story pace:
+                       the day each set of story events is found against the day its step's level
+                       comes, and how often and how long a briefing waits for its set.
           backgrounds  Each background's days at levels 1, 5 and 10.
           gear         What a drop and each kit grade do to a careful player's days at levels 1, 5
                        and 10.
@@ -594,11 +598,77 @@ final class SimulateCommand
             ['left', ...array_map(static fn (int $tier): string => 'right', $allTiers), 'right', 'right', 'right'],
         ));
 
+        $this->storyPace(StoryRules::fromBalance($balance, $catalog->story()), $balance->int('patrol.per_day'), $results);
+
         return [
             ...Targets::career($results),
             ...Targets::prices($results, $shop, $armory),
             ...Targets::drops($results, $gear->tiers()),
+            ...Targets::story($results),
         ];
+    }
+
+    /**
+     * The story pace in the careers that buy from Dutch: for each step, the day its set was found
+     * against the day its level came, and how often and how long the step waited for its set.
+     *
+     * @param array<string, CareerResults> $results Keyed by play style.
+     */
+    private function storyPace(StoryRules $rules, int $patrolsPerDay, array $results): void
+    {
+        $briefings = [];
+        $drops = 0;
+        for ($number = 1; $number <= $rules->briefingCount(); $number++) {
+            $briefings[] = sprintf('%d (%d supplies)', $rules->briefingLevel($number), $rules->drop($number));
+            $drops += $rules->drop($number);
+        }
+        $paid = [];
+        foreach ($results as $result) {
+            $paid[] = sprintf('%s %s', $result->style->label(), Targets::number($result->story->drops ?? 0.0, 0));
+        }
+        $this->write($this->out, sprintf(
+            "\nThe story path, in the careers above (decisions 47 and 54). Invasion night is done before the first patrol. While a set of story\n"
+            . "events is open, a patrol's event is a story event from it %d%% of the time, and %d%% once the player has the level the next step\n"
+            . "waits on. The steps are Harlan's briefings at levels %s,\n"
+            . "each opened as soon as it is due and its drop carried, then City Hall at level %d, once Bakalar is beaten and the last set found.\n"
+            . "Until Phase 4, prompt 3 builds the run, Bakalar is beaten %d days after the last briefing. Set is the day the step's set was\n"
+            . "complete, Level the day its level came, on average. Waits is how often the level came first, and Wait how long the step then waited\n"
+            . "for its set, in days, on average and at most. Days count from the start of day 1, and each of the day's %d patrols takes an equal\n"
+            . "part of it. A career that reaches the top level before the last set plays on until it has it, to see City Hall's wait, and nothing\n"
+            . "else counts those days. Harlan's drops come to %d supplies, and the careers above count them as earned. Paid a career, on average:\n"
+            . "%s.\n\n",
+            $rules->sharePercent,
+            $rules->waitingSharePercent,
+            implode(', ', $briefings),
+            $rules->cityHallLevel,
+            $rules->simulatedBakalarDays,
+            $patrolsPerDay,
+            $drops,
+            implode(', ', $paid),
+        ));
+
+        $rows = [];
+        foreach ($results as $result) {
+            $story = $result->story;
+            if (!$story instanceof StoryResults) {
+                continue;
+            }
+            foreach ($story->levels as $step => $level) {
+                $rows[] = [
+                    $result->style->label(),
+                    sprintf('%s, level %d', $step <= $rules->briefingCount() ? 'Briefing ' . $step : 'City Hall', $level),
+                    ($story->setsDone[$step] ?? 0) === $story->careers ? Targets::number($story->setDay[$step] ?? INF, 1) : 'not all',
+                    ($story->gatesReached[$step] ?? 0) === $story->careers ? Targets::number($story->gateDay[$step] ?? INF, 1) : 'not all',
+                    Targets::percent($story->waitShare[$step] ?? 0.0),
+                    sprintf('%s, %s', Targets::number($story->wait[$step] ?? 0.0, 2), Targets::number($story->longest[$step] ?? 0.0, 2)),
+                ];
+            }
+        }
+        $this->write($this->out, self::table(
+            ['Player', 'Step', 'Set', 'Level', 'Waits', 'Wait: average, most'],
+            $rows,
+            ['left', 'left', 'right', 'right', 'right', 'right'],
+        ));
     }
 
     /**

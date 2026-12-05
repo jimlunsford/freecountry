@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: a table in the safehouse under a single lamp</title>
+  <defs>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a2c1b" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#4a2c1b" stop-opacity="0.15"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="#0b0e09"/>
+  <rect width="640" height="236" fill="#0e110c"/>
+  <path d="M0 70 H640 M0 140 H640" stroke="#141a10" stroke-width="3"/>
+  <path d="M120 0 V236 M520 0 V236" stroke="#141a10" stroke-width="3"/>
+  <path d="M320 0 V58" stroke="#3a4331" stroke-width="2"/>
+  <path d="M296 76 L344 76 L332 58 L308 58 Z" fill="#3a4331"/>
+  <circle cx="320" cy="80" r="5" fill="#a4a694"/>
+  <polygon points="300,80 340,80 476,250 164,250" fill="url(#light)"/>
+  <rect x="150" y="236" width="340" height="18" fill="#3a4331"/>
+  <rect x="166" y="254" width="12" height="74" fill="#1f2519"/>
+  <rect x="462" y="254" width="12" height="74" fill="#1f2519"/>
+  <g fill="#5d6a4c">
+    <rect x="214" y="226" width="96" height="10" transform="rotate(-3 262 231)"/>
+    <rect x="330" y="228" width="70" height="8" transform="rotate(4 365 232)"/>
+  </g>
+  <rect x="236" y="222" width="52" height="6" fill="#a4a694" transform="rotate(-3 262 225)"/>
+  <rect x="414" y="214" width="18" height="22" fill="#1f2519" stroke="#5d6a4c" stroke-width="2"/>
+  <g fill="#141a10">
+    <path d="M86 328 V200 H118 V262 H142 V328 Z"/>
+    <path d="M554 328 V200 H522 V262 H498 V328 Z"/>
+  </g>
+</svg>

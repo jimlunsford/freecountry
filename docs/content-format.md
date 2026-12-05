@@ -123,7 +123,7 @@ The game reads these story files by id. The scene card files are named in config
 | --- | --- | --- |
 | `story/intercept.json` | A passage | The radio intercept on the landing page. The title is the intercept's header line, like `INTERCEPT // CITY HALL // 0400`, and each paragraph is one line of the broadcast. |
 | `story/invasion-night.json` | Cards: at least four, the first with backgrounds | Invasion night, the first screens a new player sees. The guided fight comes after card 3. The last card's button, Report in, opens the town. |
-| `story/briefing-1.json` to `story/briefing-4.json` | Cards, at least two, and an order. A card of briefing 4 has backgrounds. | Harlan's briefings at levels 2, 4, 6 and 8. Reaching the last card pays the supply drop, and the order goes on the town screen. The safehouse replays them. |
+| `story/briefing-1.json` to `story/briefing-4.json` | Cards, at least two, and an order. A card of briefing 4 has backgrounds. | Harlan's briefings at levels 2, 4, 6 and 8. Opening a briefing pays its supply drop, once, and its order goes on the town screen. The last card shows the order and the drop. Harlan's corner in the safehouse replays them. |
 | `story/bakalar.json`, `story/city-hall.json` | Cards | The boss runs. Phase 4, prompt 3 shows them. |
 | `story/bakalar-won.json` | Cards and an order | The first boss win. Phase 4, prompt 3 shows it. |
 | `story/city-hall-won.json` | Cards | The second boss win. Phase 4, prompt 3 shows it. |

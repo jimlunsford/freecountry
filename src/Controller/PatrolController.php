@@ -20,11 +20,13 @@ use FreeCountry\Game\Patrol\Refusal;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Story\PlayerStory;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
 use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
+use FreeCountry\View\StoryText;
 use FreeCountry\View\View;
 
 /**
@@ -52,6 +54,7 @@ final class PatrolController
         private readonly Patrols $patrols,
         private readonly PatrolText $text,
         private readonly GearText $gearText,
+        private readonly StoryText $storyText,
         private readonly Flash $flash,
     ) {
     }
@@ -161,7 +164,8 @@ final class PatrolController
         }
 
         $fight = $patrol->fight;
-        $blocked = $this->patrols->blocked($state, $patrol);
+        $story = $this->patrols->stories()->current($player->id);
+        $blocked = $this->patrols->blocked($state, $patrol, $story);
 
         if ($patrol->status === PatrolStatus::Done) {
             $event = $this->text->event($patrol->eventId ?? '');
@@ -200,9 +204,24 @@ final class PatrolController
             'drop' => $this->drop($patrol, $state),
             'gearText' => $this->gearText,
             'log' => $fight === null ? [] : $this->text->log($fight),
+            'intel' => $patrol->story && $patrol->eventId !== null ? $this->storyText->intel($patrol->eventId) : null,
             'blocked' => $blocked,
+            'briefing' => $this->briefing($state, $story, $blocked),
             'flash' => $this->flash->take(),
         ] + $this->clockData($now)));
+    }
+
+    /**
+     * The briefing that waits for the player, with the values its form carries: only when it is
+     * what stops the next patrol.
+     *
+     * @return array{story: int, briefing: int}|null
+     */
+    private function briefing(PlayerState $state, PlayerStory $story, ?Refusal $blocked): ?array
+    {
+        $due = $this->patrols->stories()->rules()->dueBriefing($story, $state->level);
+
+        return $blocked === Refusal::BriefingWaiting && $due !== null ? ['story' => $story->serial, 'briefing' => $due] : null;
     }
 
     /**
@@ -249,12 +268,16 @@ final class PatrolController
 
     private function pickPage(PlayerState $state, ?Patrol $latest, \DateTimeImmutable $now): Response
     {
+        $story = $this->patrols->stories()->current($state->playerId);
+        $blocked = $this->patrols->blocked($state, $latest, $story);
+
         return Response::html($this->view->page('patrol/pick', [
             'pageTitle' => 'Patrol',
             'activeTab' => 'patrol',
             'state' => $state,
             'serial' => $latest->serial ?? 0,
-            'blocked' => $this->patrols->blocked($state, $latest),
+            'blocked' => $blocked,
+            'briefing' => $this->briefing($state, $story, $blocked),
             'flash' => $this->flash->take(),
         ] + $this->clockData($now)));
     }
@@ -309,16 +332,21 @@ final class PatrolController
         return Response::html($this->view->page('patrol/fight', [
             'pageTitle' => $name,
             'activeTab' => 'patrol',
-            'state' => $state,
-            'patrol' => $patrol,
+            'kicker' => $patrol->risk->title() . ', round ' . ($fight->round + 1),
             'fight' => $fight,
             'enemyName' => $name,
             'role' => $enemy->role->label(),
             'card' => $this->text->card($fight),
-            'eventLines' => $this->text->choiceLines($patrol),
+            'paragraphs' => $this->text->choiceLines($patrol),
+            'health' => $state->health,
+            'maxHealth' => $state->maxHealth,
             'lastRound' => $this->text->lastRound($fight),
             'log' => $this->text->log($fight),
-            'moves' => $moves,
+            'controlsHtml' => $this->view->render('partials/moves', [
+                'action' => '/patrol/move',
+                'fields' => ['patrol' => $patrol->serial, 'round' => $fight->round],
+                'moves' => $moves,
+            ]),
             'flash' => $this->flash->take(),
         ] + $this->clockData($now)));
     }

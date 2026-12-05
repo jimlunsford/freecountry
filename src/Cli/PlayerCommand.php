@@ -135,6 +135,8 @@ final class PlayerCommand
             'Game state' => (string) $removed['player_state'],
             'Patrol' => (string) $removed['patrols'],
             'Gear items' => (string) $removed['player_gear'],
+            'Story' => (string) $removed['player_story'],
+            'Story events found' => (string) $removed['player_story_events'],
             'Login attempts' => (string) $removed['login_attempts'],
             'Rate-limit counts' => (string) $removed['rate_limits'],
         ]));

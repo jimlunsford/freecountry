@@ -21,6 +21,7 @@ final class Patrol
      * @param Changes $changes What the patrol changed, once it is over.
      * @param LevelUp|null $levelUp The level-up a win brought, for the banner.
      * @param Drop|null $drop The gear a win dropped, and what the player did with it.
+     * @param bool $story True when the event is a story event, from config/story.php.
      */
     public function __construct(
         public readonly int $playerId,
@@ -36,6 +37,7 @@ final class Patrol
         public readonly \DateTimeImmutable $updatedAt,
         public readonly ?LevelUp $levelUp = null,
         public readonly ?Drop $drop = null,
+        public readonly bool $story = false,
     ) {
     }
 
