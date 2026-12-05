@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 /**
- * A patrol's result: won, lost, fell back, or how an event ended. What changed, as numbers,
- * then the way to the next patrol and the town. A fight's whole log sits under it.
+ * A patrol's result: won, lost, fell back, or how an event ended. What changed, as numbers, the
+ * safehouse jobs it finished and their pay, then the way to the next patrol and the town. After a
+ * loss, the second wind's button, if the player holds one. A fight's whole log sits under it.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Patrol\Patrol $patrol
@@ -24,6 +25,10 @@ declare(strict_types=1);
  * @var array{level: int, line: string, growth: \FreeCountry\Game\Growth}|null $levelUp The banner, when the win crossed a mark.
  * @var array{item: \FreeCountry\Game\Gear\GearItem, status: \FreeCountry\Game\Patrol\DropStatus, worn: \FreeCountry\Game\Gear\OwnedItem|null, changes: list<array{label: string, from: string, to: string, change: string, sign: int}>, packFull: bool}|null $drop The win's drop, if it had one.
  * @var \FreeCountry\View\GearText $gearText
+ * @var array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null $boardNews
+ *     What the patrol did on the safehouse board, if anything. See partials/board-news.php.
+ * @var array{name: string, held: int, most: int, line: string|null, health: int, day: string, back: string}|null $wind
+ *     The second wind, after a loss while out until 0400. See partials/second-wind.php.
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
  * @var string $resetZone
@@ -72,6 +77,9 @@ if ($patrol->status === PatrolStatus::Won) {
         ? 'Top level. Your XP keeps counting.'
         : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
 }
+if ($boardNews !== null) {
+    $bodyHtml .= $view->render('partials/board-news', $boardNews);
+}
 if ($drop !== null) {
     $bodyHtml .= $view->render('partials/drop', [
         'item' => $drop['item'],
@@ -84,6 +92,9 @@ if ($drop !== null) {
 }
 if ($lossLine !== '') {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]);
+}
+if ($wind !== null) {
+    $bodyHtml .= $view->render('partials/second-wind', $wind);
 }
 if ($intel !== null) {
     $bodyHtml .= $view->render('partials/intel', ['line' => $intel]);

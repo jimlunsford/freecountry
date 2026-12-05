@@ -6,6 +6,10 @@ namespace FreeCountry\Game\Patrol;
 
 use FreeCountry\Database\Database;
 use FreeCountry\Database\Row;
+use FreeCountry\Game\Board\BoardNews;
+use FreeCountry\Game\Board\Boards;
+use FreeCountry\Game\Board\Tally;
+use FreeCountry\Game\Board\WindNews;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\Fight;
@@ -45,11 +49,17 @@ use FreeCountry\Support\Time;
  * A story patrol is stored so the release before can still read the row after a rollback (see
  * migrations/0017_create_player_story.sql): event_id NULL, the story event in story_event under the
  * patrol's serial, and an open story event as "done" with no choice. fromRow() reads it back.
+ *
+ * The safehouse board (Boards) counts every patrol that ends: a fight won, lost or fallen back from,
+ * one from an event included, and a patrol that ends as an event. It counts in the same transaction,
+ * after the patrol, and pays the jobs it finishes into carried supplies. What it did is stored with
+ * the patrol, in the board columns under the patrol's serial (migrations/0018_create_player_board.sql),
+ * so the result screen shows it on every reload.
  */
 final class Patrols
 {
     private const COLUMNS = 'player_id, serial, risk, status, event_id, choice_id, sometimes, fight, xp, supplies, health, level_from, level_to,'
-        . ' drop_item, drop_status, story_event, story_serial, started_at, updated_at';
+        . ' drop_item, drop_status, story_event, story_serial, board_jobs, board_pay, board_wind, board_serial, started_at, updated_at';
 
     public function __construct(
         private readonly Database $db,
@@ -60,6 +70,7 @@ final class Patrols
         private readonly Dice $dice,
         private readonly Logger $logger,
         private readonly Stories $stories,
+        private readonly Boards $boards,
     ) {
     }
 
@@ -205,7 +216,8 @@ final class Patrols
 
             $changes = $this->rules->apply($result->outcome, $patrol->risk, $state->health, $state->maxHealth, $state->supplies);
             $state = $state->with(health: $state->health + $changes->health, supplies: $state->supplies + $changes->supplies);
-            $next = $this->with($patrol, PatrolStatus::Done, $now, choiceId: $choiceId, sometimes: $result->sometimes, changes: $changes);
+            [$state, $board] = $this->boards->count($state, Tally::event(), $now);
+            $next = $this->with($patrol, PatrolStatus::Done, $now, choiceId: $choiceId, sometimes: $result->sometimes, changes: $changes, board: $board);
 
             $this->states->save($state, $now);
             $this->store($next);
@@ -255,7 +267,12 @@ final class Patrols
                 FightStatus::FellBack => [PatrolStatus::FellBack, new Changes(0, 0, $healthChange), $state, null, null],
             };
 
-            $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes, levelUp: $levelUp, drop: $drop);
+            $board = BoardNews::none();
+            if ($fight->status !== FightStatus::Open) {
+                [$state, $board] = $this->boards->count($state, Tally::fight($fight, $this->catalog->enemy($fight->enemyId)), $now);
+            }
+
+            $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes, levelUp: $levelUp, drop: $drop, board: $board);
             $this->states->save($state, $now);
             $this->store($next);
             if (!$next->isOpen()) {
@@ -363,6 +380,7 @@ final class Patrols
         ?Changes $changes = null,
         ?LevelUp $levelUp = null,
         ?Drop $drop = null,
+        ?BoardNews $board = null,
     ): Patrol {
         return new Patrol(
             $patrol->playerId,
@@ -379,6 +397,7 @@ final class Patrols
             $levelUp ?? $patrol->levelUp,
             $drop ?? $patrol->drop,
             $patrol->story,
+            $board ?? $patrol->board,
         );
     }
 
@@ -395,18 +414,21 @@ final class Patrols
 
     /**
      * Store the patrol. A story patrol keeps event_id NULL and its event in story_event, and an open
-     * story event is stored as "done": the release before reads neither (see the class comment).
+     * story event is stored as "done": the release before reads neither (see the class comment). What
+     * the patrol did on the board is stored under its serial.
      */
     private function store(Patrol $patrol): void
     {
         $storedStatus = $patrol->story && $patrol->status === PatrolStatus::Event ? PatrolStatus::Done : $patrol->status;
+        $board = !$patrol->board->isNothing();
         $this->db->execute(
-            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO patrols (' . self::COLUMNS . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             . ' ON DUPLICATE KEY UPDATE serial = VALUES(serial), risk = VALUES(risk), status = VALUES(status),'
             . ' event_id = VALUES(event_id), choice_id = VALUES(choice_id), sometimes = VALUES(sometimes), fight = VALUES(fight),'
             . ' xp = VALUES(xp), supplies = VALUES(supplies), health = VALUES(health), level_from = VALUES(level_from),'
             . ' level_to = VALUES(level_to), drop_item = VALUES(drop_item), drop_status = VALUES(drop_status),'
             . ' story_event = VALUES(story_event), story_serial = VALUES(story_serial),'
+            . ' board_jobs = VALUES(board_jobs), board_pay = VALUES(board_pay), board_wind = VALUES(board_wind), board_serial = VALUES(board_serial),'
             . ' started_at = VALUES(started_at), updated_at = VALUES(updated_at)',
             [
                 $patrol->playerId,
@@ -426,6 +448,10 @@ final class Patrols
                 $patrol->drop?->status->value,
                 $patrol->story ? $patrol->eventId : null,
                 $patrol->story ? $patrol->serial : null,
+                $board ? implode(',', $patrol->board->finished) : null,
+                $board ? $patrol->board->pay : null,
+                $board ? $patrol->board->wind?->value : null,
+                $board ? $patrol->serial : null,
                 Time::db($patrol->startedAt),
                 Time::db($patrol->updatedAt),
             ],
@@ -457,13 +483,15 @@ final class Patrols
             'first_move' => $patrol->fight?->firstMove,
             'drop' => $patrol->drop?->itemId,
             'fights_won' => $state->fightsWon,
+            'board_jobs' => $patrol->board->finished === [] ? null : implode(',', $patrol->board->finished),
+            'board_pay' => $patrol->board->pay,
         ]);
     }
 
     /**
-     * The stored row as a patrol. Its story event counts only under the patrol's own serial: the
-     * release before leaves the story columns behind when it starts a patrol. A story event stored
-     * as "done" with no choice yet is still open.
+     * The stored row as a patrol. Its story event and its board news count only under the patrol's
+     * own serial: the release before leaves those columns behind when it starts a patrol. A story
+     * event stored as "done" with no choice yet is still open.
      *
      * @param array<string, mixed> $row
      */
@@ -484,6 +512,7 @@ final class Patrols
         $levelTo = Row::nullableInt($row, 'level_to');
         $dropItem = Row::nullableString($row, 'drop_item');
         $dropStatus = DropStatus::tryFrom(Row::nullableString($row, 'drop_status') ?? '');
+        $boardJobs = Row::nullableInt($row, 'board_serial') === Row::int($row, 'serial') ? Row::nullableString($row, 'board_jobs') : null;
 
         return new Patrol(
             Row::int($row, 'player_id'),
@@ -500,6 +529,11 @@ final class Patrols
             $levelFrom !== null && $levelTo !== null && $levelTo > $levelFrom ? new LevelUp($levelFrom, $levelTo) : null,
             $dropItem !== null && $dropStatus !== null ? new Drop($dropItem, $dropStatus) : null,
             $storyEvent !== null,
+            $boardJobs === null ? BoardNews::none() : new BoardNews(
+                $boardJobs === '' ? [] : explode(',', $boardJobs),
+                Row::nullableInt($row, 'board_pay') ?? 0,
+                WindNews::tryFrom(Row::nullableString($row, 'board_wind') ?? ''),
+            ),
         );
     }
 }

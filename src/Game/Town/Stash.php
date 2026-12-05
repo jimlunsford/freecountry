@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FreeCountry\Game\Town;
 
 use FreeCountry\Database\Database;
+use FreeCountry\Game\Board\Boards;
+use FreeCountry\Game\Board\Tally;
 use FreeCountry\Game\Patrol\Patrol;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\Patrol\PatrolStatus;
@@ -17,9 +19,13 @@ use FreeCountry\Support\Logger;
  * an amount out. Whole numbers only, never more than the player has, never below 0.
  *
  * The stash works only in town: nothing moves while a fight or an event is open. Each move runs in
- * one transaction that locks the player's game day, then their patrol, the same order as patrols.
- * Its form carries the supplies, carried and stashed, the page was shown with, and a form for
- * other supplies is refused, so a double tap or a resent form moves supplies once.
+ * one transaction that locks the player's game day, then their patrol, then their board, the same
+ * order as patrols. Its form carries the supplies, carried and stashed, the page was shown with, and
+ * a form for other supplies is refused, so a double tap or a resent form moves supplies once.
+ *
+ * The board's stash job counts what goes in, and what comes out counts against it until it is done,
+ * so moving the same supplies in and out finishes nothing. Paying from the stash at the aid station
+ * or at Dutch's doesn't count against it.
  */
 final class Stash
 {
@@ -27,6 +33,7 @@ final class Stash
         private readonly Database $db,
         private readonly PlayerStates $states,
         private readonly Patrols $patrols,
+        private readonly Boards $boards,
         private readonly Logger $logger,
     ) {
     }
@@ -44,13 +51,13 @@ final class Stash
     }
 
     /**
-     * Stash everything carried. Returns the state after the move.
+     * Stash everything carried. Returns the state after the move, and what it did on the board.
      *
      * @param int $carried The carried supplies the page was shown with.
      * @param int $stashed The stashed supplies the page was shown with.
      * @throws TownRefused
      */
-    public function stashAll(int $playerId, int $carried, int $stashed, \DateTimeImmutable $now): PlayerState
+    public function stashAll(int $playerId, int $carried, int $stashed, \DateTimeImmutable $now): StashMove
     {
         return $this->move($playerId, $carried, $stashed, 'stash-all', static function (PlayerState $state): int {
             if ($state->supplies <= 0) {
@@ -62,11 +69,11 @@ final class Stash
     }
 
     /**
-     * Stash this many carried supplies. Returns the state after the move.
+     * Stash this many carried supplies. Returns the state after the move, and what it did on the board.
      *
      * @throws TownRefused
      */
-    public function stash(int $playerId, int $carried, int $stashed, int $amount, \DateTimeImmutable $now): PlayerState
+    public function stash(int $playerId, int $carried, int $stashed, int $amount, \DateTimeImmutable $now): StashMove
     {
         return $this->move($playerId, $carried, $stashed, 'stash', static function (PlayerState $state) use ($amount): int {
             return match (true) {
@@ -79,11 +86,12 @@ final class Stash
     }
 
     /**
-     * Take this many supplies out of the stash, to carry. Returns the state after the move.
+     * Take this many supplies out of the stash, to carry. Returns the state after the move, and what
+     * it did on the board.
      *
      * @throws TownRefused
      */
-    public function takeOut(int $playerId, int $carried, int $stashed, int $amount, \DateTimeImmutable $now): PlayerState
+    public function takeOut(int $playerId, int $carried, int $stashed, int $amount, \DateTimeImmutable $now): StashMove
     {
         return $this->move($playerId, $carried, $stashed, 'take-out', static function (PlayerState $state) use ($amount): int {
             return match (true) {
@@ -102,9 +110,9 @@ final class Stash
      * @param \Closure(PlayerState): int $amount
      * @throws TownRefused
      */
-    private function move(int $playerId, int $carried, int $stashed, string $kind, \Closure $amount, \DateTimeImmutable $now): PlayerState
+    private function move(int $playerId, int $carried, int $stashed, string $kind, \Closure $amount, \DateTimeImmutable $now): StashMove
     {
-        return $this->db->transaction(function () use ($playerId, $carried, $stashed, $kind, $amount, $now): PlayerState {
+        return $this->db->transaction(function () use ($playerId, $carried, $stashed, $kind, $amount, $now): StashMove {
             $state = $this->states->lock($playerId, $now);
             $refusal = $this->blocked($this->patrols->lockLatest($playerId));
             if ($refusal !== null) {
@@ -121,6 +129,7 @@ final class Stash
             }
 
             $state = $state->with(supplies: $state->supplies - $moved, stashed: $state->stashed + $moved);
+            [$state, $board] = $this->boards->count($state, Tally::stash($moved), $now);
             $this->states->save($state, $now);
 
             // One line for every move, for balance checks. No names, no emails.
@@ -132,7 +141,7 @@ final class Stash
                 'stashed_now' => $state->stashed,
             ]);
 
-            return $state;
+            return new StashMove($state, $board);
         });
     }
 }

@@ -7,6 +7,9 @@ namespace FreeCountry\Controller;
 use FreeCountry\Account\Auth;
 use FreeCountry\Account\Player;
 use FreeCountry\Clock\GameClock;
+use FreeCountry\Game\Board\BoardNews;
+use FreeCountry\Game\Board\Boards;
+use FreeCountry\Game\Board\WindNews;
 use FreeCountry\Game\Gear\PlayerGear;
 use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\Game\Patrol\Patrols;
@@ -18,6 +21,7 @@ use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
 use FreeCountry\Support\Logger;
+use FreeCountry\View\BoardText;
 use FreeCountry\View\GearText;
 use FreeCountry\View\View;
 
@@ -26,9 +30,11 @@ use FreeCountry\View\View;
  * patrols left, level, XP and the stash, give supplies, let time pass for natural healing, and set
  * or clear the out-until-0400 lock. For gear: give yourself any item by id, make your next win drop
  * gear, and empty your pack. For the story: replay invasion night, set the story step, make the
- * next patrol a story event, set or clear the "Bakalar beaten" flag, and reset the story. The page
+ * next patrol a story event, set or clear the "Bakalar beaten" flag, and reset the story. For the
+ * safehouse board: set today's board or go back to the day's own, finish a job, set the full-board
+ * day count, give a second wind as from the board or from a boss, and clear "used today". The page
  * also shows Attack, Defense, what you wear, the patrol in progress, if there is one, and where the
- * story stands.
+ * story and the board stand.
  *
  * Development only and admins only. config/routes.php adds these addresses only when app.env
  * is "development", so in production they don't exist. Anyone who isn't a logged-in admin gets
@@ -52,6 +58,12 @@ final class DevToolsController
     private const STORY_STEP = 'story-step';
 
     /**
+     * The board's tools. board-set takes a job for each place on the board, job-finish a job and
+     * full-boards a number. The rest take nothing.
+     */
+    private const BOARD_TOOLS = ['board-set', 'board-clear', 'job-finish', 'full-boards', 'wind-board', 'wind-boss', 'wind-clear'];
+
+    /**
      * @param \Closure(): Response $notFound The app's 404 page.
      */
     public function __construct(
@@ -62,7 +74,9 @@ final class DevToolsController
         private readonly Patrols $patrols,
         private readonly PlayerGear $gear,
         private readonly Stories $stories,
+        private readonly Boards $boards,
         private readonly GearText $gearText,
+        private readonly BoardText $boardText,
         private readonly Flash $flash,
         private readonly Logger $logger,
         private readonly \Closure $notFound,
@@ -93,6 +107,9 @@ final class DevToolsController
             'resetTime' => $this->clock->dailyReset(),
             'items' => $this->itemChoices(),
             'story' => $this->storyNow($this->stories->current($admin->id), $state),
+            'board' => $this->boardNow($admin->id, $state),
+            'jobs' => $this->jobChoices($state->gameDay),
+            'boardNews' => SafehouseController::news($this->flash, $this->boardText, $state->gameDay),
             'flash' => $this->flash->take(),
         ]));
     }
@@ -117,6 +134,9 @@ final class DevToolsController
         }
         if (in_array($tool, self::STORY_TOOLS, true)) {
             return $this->storyTool($admin, $tool, $now);
+        }
+        if (in_array($tool, self::BOARD_TOOLS, true)) {
+            return $this->boardTool($admin, $tool, $request, $now);
         }
         if (!in_array($tool, [...self::NUMBER_TOOLS, ...self::PLAIN_TOOLS], true)) {
             return $this->done($admin, $tool, null, Flash::ALERT, 'Unknown tool.');
@@ -207,7 +227,7 @@ final class DevToolsController
             'events' => count($rules->book()->events),
             'openSet' => $rules->openSet($story),
             'due' => $rules->dueBriefing($story, $state->level),
-            'share' => $rules->share($story, $state->level),
+            'share' => $rules->share($story),
             'waiting' => $rules->waiting($story, $state->level),
             'next' => $story->next,
             'bakalarOpen' => $rules->bakalarOpen($story),
@@ -269,13 +289,148 @@ final class DevToolsController
             'story-next-on' => $open === null
                 ? 'On. No set is open now, so it waits: the first patrol once a set opens runs into a story event.'
                 : sprintf('On. Your next patrol runs into a story event from set %d.', $open),
-            'story-next-off' => 'Off. Story events turn up only at the share.',
+            'story-next-off' => 'Off. Story events turn up at the share, or on every patrol while a step waits for its set.',
             'bakalar-on' => sprintf('Bakalar is beaten. Set %d opens once all %d briefings are had.', count($this->stories->rules()->book()->sets), $this->stories->rules()->briefingCount()),
             'bakalar-off' => sprintf('Bakalar is not beaten. Set %d stays shut.', count($this->stories->rules()->book()->sets)),
             default => 'Your story is reset: invasion night comes first, with no briefings had and no story events found.',
         };
 
         return $this->done($admin, $tool, null, Flash::DONE, $message);
+    }
+
+    /**
+     * Where the admin's board stands, for the page: today's jobs with their progress, whether the
+     * dev tools set the board, the full-board days and the second winds.
+     *
+     * @return array{jobs: list<array{id: string, progress: int, count: int, pay: int, done: bool}>, devBoard: bool, fullBoards: int, every: int, held: int, most: int, usedToday: bool}
+     */
+    private function boardNow(int $playerId, PlayerState $state): array
+    {
+        $board = $this->boards->current($playerId, $state->gameDay);
+        $rules = $this->boards->rules();
+        $jobs = [];
+        foreach ($board->jobs as $job) {
+            $jobs[] = [
+                'id' => $job,
+                'progress' => $board->isDone($job) ? $rules->count($job) : $board->progress($job),
+                'count' => $rules->count($job),
+                'pay' => $rules->pay($job),
+                'done' => $board->isDone($job),
+            ];
+        }
+
+        return [
+            'jobs' => $jobs,
+            'devBoard' => $board->devBoard,
+            'fullBoards' => $board->fullBoards,
+            'every' => $rules->windEvery,
+            'held' => $board->secondWinds,
+            'most' => $rules->windsHeld,
+            'usedToday' => $board->usedWindToday(),
+        ];
+    }
+
+    /**
+     * Every job, for the board tools: its id and its line for the game day.
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    private function jobChoices(string $gameDay): array
+    {
+        $choices = [];
+        foreach (array_keys($this->boards->rules()->jobs()) as $job) {
+            $choices[] = ['id' => $job, 'label' => sprintf('%s: %s', $job, $this->boardText->job($job, $gameDay))];
+        }
+
+        return $choices;
+    }
+
+    /**
+     * The board's tools. Finishing a job pays it, and a full board counts and can give a second
+     * wind, as in play: the next page shows it on the board's panel.
+     */
+    private function boardTool(Player $admin, string $tool, Request $request, \DateTimeImmutable $now): Response
+    {
+        $size = $this->boards->rules()->boardSize;
+        $raw = trim($request->postString('value') ?? '');
+        if ($tool === 'board-set') {
+            $picked = [];
+            for ($place = 1; $place <= $size; $place++) {
+                $picked[] = trim($request->postString('job' . $place) ?? '');
+            }
+            $raw = implode(',', $picked);
+        }
+
+        try {
+            $message = match ($tool) {
+                'board-set' => sprintf(
+                    'Today\'s board is set: %s. Progress on it starts at 0. At %s the day\'s own board comes back.',
+                    implode(', ', $this->boards->setBoard($admin->id, explode(',', $raw), $now)->jobs),
+                    $this->clock->dailyReset(),
+                ),
+                'board-clear' => sprintf('Back to the day\'s own board: %s. Progress on it starts at 0.', implode(', ', $this->boards->clearBoard($admin->id, $now)->jobs)),
+                'job-finish' => $this->finishJob($admin, $raw, $now),
+                'full-boards' => $this->setFullBoards($admin, $raw, $now),
+                'wind-board', 'wind-boss' => $this->giveWind($admin, $tool === 'wind-boss' ? WindNews::FromBoss : WindNews::FromBoard, $now),
+                default => $this->clearWindUsed($admin, $now),
+            };
+        } catch (\InvalidArgumentException $exception) {
+            return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::ALERT, $exception->getMessage());
+        }
+
+        return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::DONE, $message);
+    }
+
+    /**
+     * Finish a job on today's board, as if it had counted to the end: it pays, and a full board
+     * counts and can give a second wind.
+     */
+    private function finishJob(Player $admin, string $job, \DateTimeImmutable $now): string
+    {
+        $news = $this->boards->finishJob($admin->id, $job, $now);
+        $board = $this->boards->current($admin->id, $this->states->current($admin->id, $now)->gameDay);
+        $this->flash->setResult(SafehouseController::BOARD, $news->toValues());
+
+        return sprintf(
+            'Finished %s. It paid %d supplies into what you carry. %d of %d done today.%s',
+            $job,
+            $news->pay,
+            $board->doneCount(),
+            count($board->jobs),
+            $board->isFull() ? sprintf(' A full board: %d full-board days so far.', $board->fullBoards) : '',
+        );
+    }
+
+    private function setFullBoards(Player $admin, string $raw, \DateTimeImmutable $now): string
+    {
+        $count = Form::number($raw) ?? throw new \InvalidArgumentException('Enter a whole number.');
+        $board = $this->boards->setFullBoards($admin->id, $count, $now);
+        $every = $this->boards->rules()->windEvery;
+
+        return sprintf(
+            'Full-board days set to %d. The next full board is day %d, and day %d gives a second wind.',
+            $board->fullBoards,
+            $board->fullBoards + 1,
+            (intdiv($board->fullBoards, $every) + 1) * $every,
+        );
+    }
+
+    private function giveWind(Player $admin, WindNews $from, \DateTimeImmutable $now): string
+    {
+        $wind = $this->boards->giveWindAs($admin->id, $from, $now);
+        $this->flash->setResult(SafehouseController::BOARD, (new BoardNews([], 0, $wind))->toValues());
+        $held = $this->boards->current($admin->id, $this->states->current($admin->id, $now)->gameDay)->secondWinds;
+
+        return $wind === WindNews::HoldingTwo
+            ? sprintf('You hold %d already, the most, so nothing came.', $held)
+            : sprintf('A second wind, as from %s. You hold %d.', $from === WindNews::FromBoss ? 'a boss' : 'the board', $held);
+    }
+
+    private function clearWindUsed(Player $admin, \DateTimeImmutable $now): string
+    {
+        $held = $this->boards->clearWindUsed($admin->id, $now)->secondWinds;
+
+        return sprintf('Used today is cleared. You hold %d second %s.', $held, $held === 1 ? 'wind' : 'winds');
     }
 
     /**

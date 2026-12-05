@@ -7,6 +7,7 @@ namespace FreeCountry\Controller;
 use FreeCountry\Account\Auth;
 use FreeCountry\Account\Player;
 use FreeCountry\Clock\GameClock;
+use FreeCountry\Game\Board\Boards;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\Setup;
 use FreeCountry\Game\Gear\GearItem;
@@ -24,6 +25,7 @@ use FreeCountry\Game\Story\PlayerStory;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
+use FreeCountry\View\BoardText;
 use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
 use FreeCountry\View\StoryText;
@@ -39,7 +41,8 @@ use FreeCountry\View\View;
  *   GET  /patrol/result  The latest patrol's result.
  *
  * Every POST redirects, so a reload never sends a form again. A refused form changes nothing
- * and the next page says why.
+ * and the next page says why. The result shows what the patrol did on the safehouse board, and
+ * after a loss, the second wind's button, if the player holds one.
  */
 final class PatrolController
 {
@@ -55,6 +58,8 @@ final class PatrolController
         private readonly PatrolText $text,
         private readonly GearText $gearText,
         private readonly StoryText $storyText,
+        private readonly Boards $boards,
+        private readonly BoardText $boardText,
         private readonly Flash $flash,
     ) {
     }
@@ -207,6 +212,12 @@ final class PatrolController
             'intel' => $patrol->story && $patrol->eventId !== null ? $this->storyText->intel($patrol->eventId) : null,
             'blocked' => $blocked,
             'briefing' => $this->briefing($state, $story, $blocked),
+            // The job lines are the ones for the game day the patrol ended on, and the done lines come
+            // from its serial, so a reload shows the same words.
+            'boardNews' => $this->boardText->news($patrol->board, $this->clock->day($patrol->updatedAt), $patrol->serial),
+            'wind' => $patrol->status === PatrolStatus::Lost
+                ? $this->boardText->windPanel($state, $this->boards->current($player->id, $state->gameDay), 'town')
+                : null,
             'flash' => $this->flash->take(),
         ] + $this->clockData($now)));
     }

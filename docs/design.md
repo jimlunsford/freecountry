@@ -105,8 +105,8 @@ contrast ratios.
 | `color-loot` | `color-line` | Lit loot segment beside an unlit one | 5.26:1 |
 | `color-action-edge` | `color-surface` | Picked choice edge and radio on a choice card | 4.41:1 |
 | `color-threat-fill` | `color-surface` | Radio intercept edge and signal square | 5.36:1 |
-| `color-player` | `color-surface` | Level-up banner edge | 8.19:1 |
-| `color-loot` | `color-surface` | Drop panel edge | 8.95:1 |
+| `color-player` | `color-surface` | Level-up banner and second wind panel edges | 8.19:1 |
+| `color-loot` | `color-surface` | Drop and board panel edges | 8.95:1 |
 | `color-text-muted` | `color-line` | Lit neutral segment beside an unlit one | 4.17:1 |
 | `color-action-edge` | `color-surface-raised` | Marker on the holding page chip | 3.93:1 |
 
@@ -196,6 +196,23 @@ All of them are on the style guide page.
   table. The scene's actions offer Wear it, Pack it and Leave it. With a full pack it says so and lists
   the pack, each item with Leave, to make room. Once the player chooses, the badge says Worn, Packed or
   Left, and a line says what happened.
+- **Board** (templates/partials/board.php). In the safehouse, under the stash forms, with a gold edge
+  on the left: the board's name, the day's line, then the three jobs, each with its line, its progress
+  ("1 of 2"), what it pays and a Done badge once it's finished. A last line says how many are done and
+  when new jobs come: "1 of 3 done today. New jobs at 0400 EST."
+- **Board news** (templates/partials/board-news.php). On the screen where a job finishes: the patrol's
+  result, or the town or the safehouse after a stash move. The same gold edge, each job finished with
+  its Done badge, one of the done lines and its pay ("+10 supplies"), and where the pay went. When the
+  full board earned a second wind, or would have, the second wind's line ends it.
+- **Board link** (templates/partials/board-link.php). A button on the town, under Stash all, to the
+  safehouse board: the board's name and "1 of 3 jobs done today".
+- **Second wind** (templates/partials/second-wind.php). On the loss result, the aid station and the town
+  while the player is out until 0400: an olive edge, the second wind's name, "You hold 1 of 2. One a
+  day." and Use one, noted "Back on your feet at 70 health". Once one is used that day, the "already
+  used" line takes the button's place.
+- **Second winds held** (templates/partials/second-winds-held.php). In the safehouse, under the board:
+  the second wind's name and card, Held and Full boards as readouts, and how many full boards to the
+  next.
 
 ## Tap feedback
 
@@ -285,3 +302,11 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
   with content-sample/.
 - Phase 3 close-out: a fight just after Take cover (fight-cover-phone.png): a heavy's hit through cover
   for 5, Attack's "Steady shot" and Take cover's new note, on a phone, with content-sample/.
+- Phase 4, prompt 1: invasion night's first card (invasion-night-phone.png), the guided fight
+  (guided-fight-phone.png), the town with a briefing due (town-briefing-phone.png), a briefing's last
+  card (briefing-phone.png), the town with the current order (town-orders-phone.png), Harlan's corner
+  (harlans-corner-phone.png) and a story event's result (story-event-phone.png), on a phone, with
+  content-sample/.
+- Phase 4, prompt 2: the safehouse board with a second wind held (safehouse-board-phone.png), the town's
+  board button (town-board-phone.png), a result that finishes a job (board-done-phone.png) and the
+  second wind on a loss (second-wind-phone.png), on a phone, with content-sample/.

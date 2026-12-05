@@ -33,7 +33,6 @@ final class StoryRulesTest extends TestCase
         self::assertSame([2, 4, 6, 8, 10], array_map($rules->gateLevel(...), [1, 2, 3, 4, 5]), 'Set 5 waits on City Hall.');
         self::assertSame([25, 50, 75, 100], array_map($rules->drop(...), [1, 2, 3, 4]));
         self::assertSame(75, $rules->sharePercent);
-        self::assertSame(100, $rules->waitingSharePercent);
     }
 
     public function testNothingOpensBeforeInvasionNight(): void
@@ -43,7 +42,7 @@ final class StoryRulesTest extends TestCase
 
         self::assertNull($rules->openSet($story));
         self::assertSame([], $rules->openEvents($story));
-        self::assertSame(0, $rules->share($story, 1));
+        self::assertSame(0, $rules->share($story));
         self::assertNull($rules->dueBriefing($story, 9));
         self::assertNull($rules->currentOrder($story));
         self::assertFalse($rules->bakalarOpen($story));
@@ -118,34 +117,36 @@ final class StoryRulesTest extends TestCase
         self::assertTrue($rules->bakalarOpen(self::story(4)));
     }
 
-    public function testTheShareRisesWhileAStepWaitsForItsSet(): void
+    public function testEveryPatrolIsAStoryEventWhileAStepWaitsForItsSet(): void
     {
         $rules = self::rules();
 
         self::assertFalse($rules->waiting(self::story(), 1));
-        self::assertSame(75, $rules->share(self::story(), 1), 'Set 1 open, below level 2.');
+        self::assertSame(75, $rules->share(self::story()), 'Set 1 open.');
+        self::assertFalse($rules->chance(self::story(), 1)->certain(), 'Below level 2: the share.');
         self::assertTrue($rules->waiting(self::story(), 2));
-        self::assertSame(100, $rules->share(self::story(), 2), 'Briefing 1 waits for set 1.');
-        self::assertSame(100, $rules->share(self::story(found: ['story-1', 'story-2']), 3), 'Until the last of it is found.');
-        self::assertSame(0, $rules->share(self::story(found: self::sets(1)), 3), 'Set 1 found and set 2 not open: no story event.');
+        self::assertTrue($rules->chance(self::story(), 2)->certain(), 'Briefing 1 waits for set 1: decision 59.');
+        self::assertTrue($rules->chance(self::story(found: ['story-1', 'story-2']), 3)->certain(), 'Until the last of it is found.');
+        self::assertSame(0, $rules->share(self::story(found: self::sets(1))), 'Set 1 found and set 2 not open: no story event.');
+        self::assertFalse($rules->chance(self::story(found: self::sets(1)), 3)->certain());
 
-        self::assertSame(75, $rules->share(self::story(1, self::sets(1)), 3));
-        self::assertSame(100, $rules->share(self::story(1, self::sets(1)), 4));
+        self::assertFalse($rules->chance(self::story(1, self::sets(1)), 3)->certain());
+        self::assertTrue($rules->chance(self::story(1, self::sets(1)), 4)->certain());
 
         // The last set waits on City Hall's level.
         $five = self::story(4, self::sets(4), bakalar: true);
-        self::assertSame(75, $rules->share($five, 9));
-        self::assertSame(100, $rules->share($five, 10), 'City Hall waits for set 5 the same way.');
-        self::assertSame(0, $rules->share(self::story(4, self::sets(5), bakalar: true), 10), 'Every set found.');
+        self::assertFalse($rules->chance($five, 9)->certain());
+        self::assertTrue($rules->chance($five, 10)->certain(), 'City Hall waits for set 5 the same way.');
+        self::assertFalse($rules->chance(self::story(4, self::sets(5), bakalar: true), 10)->certain(), 'Every set found.');
     }
 
     public function testTheShareComesFromTheBalanceFile(): void
     {
         $book = Catalog::load(self::CONFIG)->story();
-        $rules = new StoryRules($book, self::briefings($book), 10, 40, 90, 40, 20, 5, 2);
+        $rules = new StoryRules($book, self::briefings($book), 10, 40, 40, 20, 5, 2);
 
-        self::assertSame(40, $rules->share(self::story(), 1));
-        self::assertSame(90, $rules->share(self::story(), 2));
+        self::assertSame(40, $rules->share(self::story()));
+        self::assertSame(40, $rules->chance(self::story(), 2)->share);
     }
 
     public function testTheChanceCarriesTheOpenEventsTheShareAndTheDevToolsNext(): void
@@ -156,11 +157,15 @@ final class StoryRulesTest extends TestCase
         self::assertSame(['story-2', 'story-3'], self::ids($chance->events));
         self::assertSame(75, $chance->share);
         self::assertTrue($chance->next);
+        self::assertFalse($chance->waiting);
+        self::assertTrue($chance->certain());
 
         $none = $rules->chance(self::story(found: self::sets(1), next: true), 3);
         self::assertSame([], $none->events);
         self::assertSame(0, $none->share);
         self::assertFalse($none->next, 'The next patrol is a story event only when one is open.');
+        self::assertFalse($none->waiting);
+        self::assertFalse($none->certain());
     }
 
     public function testStoryNumbersThatDontWorkAreRefused(): void
@@ -169,16 +174,16 @@ final class StoryRulesTest extends TestCase
         $good = self::briefings($book);
 
         $cases = [
-            'in its order' => [[$good[1], $good[0], $good[2], $good[3]], 10, 75, 100],
-            'a higher level than the one before' => [[$good[0], ['level' => 2] + $good[1], $good[2], $good[3]], 10, 75, 100],
-            'above the last briefing' => [$good, 8, 75, 100],
-            'story.waiting_share_percent is 50. It must be 75 to 100.' => [$good, 10, 75, 50],
-            'story.share_percent is 0. It must be 1 to 100.' => [$good, 10, 0, 100],
-            'story.briefings.briefing-2.drop is -1.' => [[$good[0], ['drop' => -1] + $good[1], $good[2], $good[3]], 10, 75, 100],
+            'in its order' => [[$good[1], $good[0], $good[2], $good[3]], 10, 75],
+            'a higher level than the one before' => [[$good[0], ['level' => 2] + $good[1], $good[2], $good[3]], 10, 75],
+            'above the last briefing' => [$good, 8, 75],
+            'story.share_percent is 0. It must be 1 to 100.' => [$good, 10, 0],
+            'story.share_percent is 101. It must be 1 to 100.' => [$good, 10, 101],
+            'story.briefings.briefing-2.drop is -1.' => [[$good[0], ['drop' => -1] + $good[1], $good[2], $good[3]], 10, 75],
         ];
-        foreach ($cases as $expected => [$briefings, $cityHall, $share, $waiting]) {
+        foreach ($cases as $expected => [$briefings, $cityHall, $share]) {
             try {
-                new StoryRules($book, $briefings, $cityHall, $share, $waiting, 40, 20, 5, 2);
+                new StoryRules($book, $briefings, $cityHall, $share, 40, 20, 5, 2);
                 self::fail('Expected a refusal: ' . $expected);
             } catch (SettingsException $exception) {
                 self::assertStringContainsString($expected, $exception->getMessage());

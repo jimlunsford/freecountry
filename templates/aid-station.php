@@ -17,6 +17,8 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\Heal $quote What a heal would do now.
  * @var \FreeCountry\Game\Heal|null $healed The heal that just happened, if one did.
  * @var \FreeCountry\Game\Town\TownRefusal|null $blocked Why no heal can happen now.
+ * @var array{name: string, held: int, most: int, line: string|null, health: int, day: string, back: string}|null $wind
+ *     The second wind, while out until 0400. See partials/second-wind.php.
  * @var string $reset The next daily reset, like "0400 EST".
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
@@ -46,6 +48,9 @@ $bodyHtml .= $view->render('partials/status', [
 ]);
 if ($blocked === TownRefusal::OutUntilReset) {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($reset)]);
+}
+if ($wind !== null) {
+    $bodyHtml .= $view->render('partials/second-wind', $wind);
 }
 $bodyHtml .= $view->render('partials/voice', [
     'id' => 'medic-title',

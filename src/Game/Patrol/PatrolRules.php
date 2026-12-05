@@ -177,15 +177,16 @@ final class PatrolRules
      *
      * While the story has events open, an event is a story event at the story's share, in place of
      * a normal one (decision 54): a story event never adds an event. Then the open events are each
-     * as likely as the next. When the dev tools made the patrol a story event, it is one, with no
-     * roll for the event chance or the share.
+     * as likely as the next. While a step waits for the open set, every patrol is a story event
+     * until the set is found (decision 59), and so is the patrol the dev tools made one: no roll for
+     * the event chance or the share.
      *
      * @param int $radioPercent What the player's radio adds to the event chance, in percent.
      */
     public function encounter(Risk $risk, Catalog $catalog, Dice $dice, int $radioPercent = 0, ?StoryChance $story = null): Encounter
     {
         $storyEvents = $story->events ?? [];
-        if ($story !== null && $story->next && $storyEvents !== []) {
+        if ($story !== null && $storyEvents !== [] && $story->certain()) {
             return Encounter::event($dice->one($storyEvents), true);
         }
         if ($dice->percent($this->eventChance($risk, $radioPercent))) {

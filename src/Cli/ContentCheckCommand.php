@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace FreeCountry\Cli;
 
+use FreeCountry\Balance\Balance;
 use FreeCountry\Content\ContentContract;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\CatalogException;
+use FreeCountry\Support\SettingsException;
 
 /**
  * bin/content-check: check a content folder before it goes live.
  *
  * First the format (docs/content-format.md), then what the game reads: every file and line list
- * it needs, and events that match the game logic in config/events.php (ContentContract).
+ * it needs, and events that match the game logic in config/events.php (ContentContract). Last, the
+ * board's lines against the counts in config/balance.php.
  */
 final class ContentCheckCommand
 {
@@ -52,8 +56,13 @@ final class ContentCheckCommand
         $problems = $loader->validate();
         if ($problems === []) {
             try {
-                $problems = ContentContract::problems($loader, Catalog::load($this->projectRoot . '/config'));
-            } catch (CatalogException $exception) {
+                $catalog = Catalog::load($this->projectRoot . '/config');
+                $problems = ContentContract::problems($loader, $catalog);
+                if ($problems === [] && $catalog->story()->bounties !== []) {
+                    $board = BoardRules::fromBalance(Balance::load($this->projectRoot . '/config/balance.php'), $catalog->story());
+                    $problems = ContentContract::boardProblems($loader, $board);
+                }
+            } catch (CatalogException | SettingsException $exception) {
                 $problems = explode("\n", $exception->getMessage());
             }
         }

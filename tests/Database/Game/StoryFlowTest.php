@@ -151,7 +151,7 @@ final class StoryFlowTest extends AccountTestCase
         $rules = $this->stories()->rules();
         self::assertSame(1, $rules->openSet($story));
         self::assertNull($rules->dueBriefing($story, 5), 'The first briefing waits for set 1.');
-        self::assertSame(100, $rules->share($story, 5), 'And the share rises until it is found.');
+        self::assertTrue($rules->chance($story, 5)->certain(), 'And every patrol is a story event until it is found.');
         $town = $browser->get('/town')->body;
         self::assertStringNotContainsString('Harlan wants to see you.', $town);
     }
@@ -296,12 +296,12 @@ final class StoryFlowTest extends AccountTestCase
         $browser = $this->loggedIn(StoryStart::Night);
         $this->states()->setLevel($this->playerId(), 2, $this->now);
 
-        // At level 2 the briefing waits for set 1, so every event is a story event: a share roll of
-        // 100 still is one. Each turns up in turn. story-1's and story-3's second choices roll for
-        // their sometimes result, and 100 isn't it.
+        // At level 2 the briefing waits for set 1, so every patrol is a story event, with no roll for
+        // the event chance or the share (decision 59). Each turns up in turn. story-1's and story-3's
+        // second choices roll for their sometimes result, and 100 isn't it.
         $result = '';
         foreach ([1 => [100], 2 => [], 3 => [100]] as $serial => $sometimes) {
-            $this->dice->then(1, 100, 0, ...$sometimes);
+            $this->dice->then(0, ...$sometimes);
             $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'patrol', 'patrol' => (string) ($serial - 1)]));
             $this->assertRedirect('/patrol/result', $browser->post('/patrol/choice', ['patrol' => (string) $serial, 'choice' => 'second']));
             $result = $browser->get('/patrol/result')->body;
@@ -329,7 +329,7 @@ final class StoryFlowTest extends AccountTestCase
             [['tool' => 'story-step', 'briefings' => '5', 'sets' => '1'], 'Briefings had must be 0 to 4.'],
             [['tool' => 'story-step', 'briefings' => 'x', 'sets' => '1'], 'Enter whole numbers.'],
             [['tool' => 'story-next-on'], 'On. No set is open now, so it waits'],
-            [['tool' => 'story-next-off'], 'Off. Story events turn up only at the share.'],
+            [['tool' => 'story-next-off'], 'Off. Story events turn up at the share, or on every patrol while a step waits for its set.'],
             [['tool' => 'bakalar-on'], 'Bakalar is beaten. Set 5 opens once all 4 briefings are had.'],
             [['tool' => 'bakalar-off'], 'Bakalar is not beaten. Set 5 stays shut.'],
             [['tool' => 'night-replay'], 'Invasion night starts again from its first card.'],

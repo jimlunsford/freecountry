@@ -34,9 +34,19 @@ declare(strict_types=1);
  * boss_gear       The boss gear, by id, with its slot. The names are in gear/boss-gear.json.
  *                 Stand-ins until prompt 3 gives them their numbers.
  * closing         The closing card after City Hall, story/<closing>.json, for prompt 3.
- * bounties        The bounty jobs on the safehouse board, by id, for Phase 4, prompt 2. Their lines
- *                 are in dialogue/bounties.json. Stand-ins until prompt 2 builds the board.
- * second_wind     The second wind's dialogue file, for prompt 2.
+ * bounties        The jobs on the safehouse board, by id (decision 52), each with its kind and what it
+ *                 counts. Their lines are in dialogue/bounties.json, under the id with underscores for
+ *                 hyphens. Each job's count and pay are in the bounties section of config/balance.php.
+ *                 A job counts, for the game day, one of these kinds:
+ *                   wins     Wins. "role" keeps only wins over that role, and "sides" only wins over
+ *                            those factions. "without" keeps only wins in fights where the player never
+ *                            used that move: "bandage" for a Bandage, "fall-back" for a try at Fall back.
+ *                   hits     Hits landed with the "setup" named: "aimed" or "steady".
+ *                   events   Patrols that end as an event, not a fight. Story events count.
+ *                   stash    Supplies stashed. Supplies taken out of the stash count against it.
+ *                 A fight that comes from an event counts like any fight. The guided fight of invasion
+ *                 night never counts.
+ * second_wind     The second wind's dialogue file (decision 53).
  */
 
 return [
@@ -150,18 +160,18 @@ return [
     'closing' => 'closing',
 
     'bounties' => [
-        'riflemen',
-        'scouts',
-        'russia-wins',
-        'corredor-wins',
-        'wins',
-        'events',
-        'no-bandage',
-        'aimed-shot',
-        'steady-shot',
-        'no-fall-back',
-        'stash',
-        'other-wins',
+        'riflemen' => ['kind' => 'wins', 'role' => 'rifleman'],
+        'scouts' => ['kind' => 'wins', 'role' => 'scout'],
+        'russia-wins' => ['kind' => 'wins', 'sides' => ['russia']],
+        'corredor-wins' => ['kind' => 'wins', 'sides' => ['el-corredor']],
+        'wins' => ['kind' => 'wins'],
+        'events' => ['kind' => 'events'],
+        'no-bandage' => ['kind' => 'wins', 'without' => 'bandage'],
+        'aimed-shot' => ['kind' => 'hits', 'setup' => 'aimed'],
+        'steady-shot' => ['kind' => 'hits', 'setup' => 'steady'],
+        'no-fall-back' => ['kind' => 'wins', 'without' => 'fall-back'],
+        'stash' => ['kind' => 'stash'],
+        'other-wins' => ['kind' => 'wins', 'sides' => ['china', 'north-korea', 'iran-cells', 'la-llave']],
     ],
 
     'second_wind' => 'second-wind',

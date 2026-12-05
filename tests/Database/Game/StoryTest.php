@@ -36,7 +36,8 @@ use FreeCountry\Tests\Support\StoryStart;
  * with the numbers in config/balance.php and the sample content's six invasion night cards.
  *
  * A patrol's rolls with a set open: the event roll (1 is an event on any risk), then the story's
- * share (75, or 100 while a step waits), then which of the open set's events it is.
+ * share (75), then which of the open set's events it is. While a step waits for the set, only which
+ * of its events it is (decision 59).
  */
 final class StoryTest extends AccountTestCase
 {
@@ -213,7 +214,7 @@ final class StoryTest extends AccountTestCase
         $story = $this->briefings()->open($this->playerId, $story->serial, 1, $this->now)['story'];
         self::assertNull($rules->dueBriefing($story, 9), 'Briefing 2 waits for set 2.');
         self::assertSame(2, $rules->openSet($story));
-        self::assertSame(100, $rules->share($story, 9), 'And the share rises until it is found.');
+        self::assertTrue($rules->chance($story, 9)->certain(), 'And every patrol is a story event until it is found.');
 
         $story = $this->stories()->setStep($this->playerId, 1, 2, $this->now);
         $story = $this->briefings()->open($this->playerId, $story->serial, 2, $this->now)['story'];
@@ -237,9 +238,10 @@ final class StoryTest extends AccountTestCase
 
     public function testABriefingWaitsWhileAFightIsOpen(): void
     {
+        // The fight starts at level 1. At level 2 the patrol would be a story event (decision 59).
         $this->player(StoryStart::Night);
-        $this->states()->setLevel($this->playerId, 2, $this->now);
         $this->startFight();
+        $this->states()->setLevel($this->playerId, 2, $this->now);
         $story = $this->stories()->setStep($this->playerId, 0, 1, $this->now);
 
         $this->assertStoryRefused(StoryRefusal::FightOpen, fn () => $this->briefings()->open($this->playerId, $story->serial, 1, $this->now));
@@ -380,6 +382,29 @@ final class StoryTest extends AccountTestCase
         self::assertFalse($this->story()->next, 'Once.');
     }
 
+    public function testWhileABriefingWaitsEveryPatrolIsAStoryEventUntilTheSetIsFound(): void
+    {
+        // Level 2 with set 1 unfound: briefing 1 waits for it (decision 59).
+        $this->player(StoryStart::Night);
+        $this->states()->setLevel($this->playerId, 2, $this->now);
+
+        // Each patrol, on any risk, is the first story event left: no event roll and no share roll.
+        // Each choice ends the patrol as an event, and story-3's "usually" takes a roll of 100.
+        $this->dice->then(0, 0, 0, 100);
+        foreach ([[Risk::Quiet, 'story-1', 'first'], [Risk::Patrol, 'story-2', 'second'], [Risk::Hunt, 'story-3', 'second']] as $serial => [$risk, $eventId, $choice]) {
+            $patrol = $this->patrols()->start($this->playerId, $serial, $risk, $this->now);
+            self::assertTrue($patrol->story);
+            self::assertSame($eventId, $patrol->eventId);
+            self::assertSame(PatrolStatus::Done, $this->patrols()->choose($this->playerId, $serial + 1, $choice, $this->now)->status);
+        }
+
+        self::assertSame([[0, 2], [0, 1], [0, 0], [1, 100]], $this->dice->asked, 'Only which open event, and the last choice.');
+        self::assertSame(['story-1', 'story-2', 'story-3'], $this->story()->found);
+        self::assertSame(12, $this->state()->patrolsLeft, 'Three patrols.');
+        self::assertSame(1, $this->stories()->rules()->dueBriefing($this->story(), 2), 'The set is found, and the briefing is due.');
+        $this->assertPatrolRefused(Refusal::BriefingWaiting, fn () => $this->patrols()->start($this->playerId, 3, Risk::Patrol, $this->now));
+    }
+
     public function testAStoryPatrolIsStoredSoTheReleaseBeforeCanStillReadIt(): void
     {
         $this->player(StoryStart::Night);
@@ -511,6 +536,7 @@ final class StoryTest extends AccountTestCase
             $this->dice,
             $this->logger,
             $this->stories($balance),
+            $this->boards($this->states(), $balance),
         );
     }
 

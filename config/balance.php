@@ -366,10 +366,9 @@ return [
         'city_hall_level' => 10,
         // The chance, in percent, that a patrol's event is a story event, while the open set has events
         // the player hasn't found. A story event takes the place of a normal event: it never adds one.
+        // While a briefing, or City Hall, waits for its set (the player has the level but not yet the
+        // set), every patrol is a story event until the set is found, with no roll (decision 59).
         'share_percent' => 75,
-        // The share while a briefing, or City Hall, waits for its set: the player has the level but
-        // not yet the set.
-        'waiting_share_percent' => 100,
         // Invasion night's guided fight. It is scripted, never rolled: the first Attack takes this much
         // of the scout's health, in percent, and the scout's answer this much of the player's full
         // health. Take cover takes the cover hit. Bandage, from the soldier's kit, costs nothing and
@@ -382,5 +381,45 @@ return [
         // The career simulator's stand-in for the Bakalar run until Phase 4, prompt 3 builds it: the
         // win comes this many days after the level 8 briefing (decision 48: a boss takes about 2 days).
         'simulated_bakalar_days' => 2,
+    ],
+
+    // The safehouse board (decision 52). This many jobs go up at 0400 each game day, the same for
+    // everyone, from the jobs in config/story.php. Each job asks for its count, counted for that game
+    // day, and pays its pay, in supplies, once, into carried supplies when it finishes. No XP: XP stays
+    // with fights. A job whose lines have no {count} must ask for 1, and bin/content-check holds the
+    // rest to it. The lines for russia-wins, corredor-wins, wins, events and no-fall-back count fights
+    // or patrols in the plural, so those counts start at 2. Each count is the smallest its lines allow,
+    // but wins and no-fall-back at 3, the most that still finish on 85% of days on every risk, and the
+    // stash at 100, a little over half what a careful Quiet player keeps a day. Events, and four more
+    // jobs on Hunt, can't get there at any count the lines allow (docs/decisions.md, Phase 4, prompt 2).
+    // Every job pays the same small sum: for three jobs, about 8% of what a Quiet day earns besides, 5%
+    // of a Patrol day's and 2% of a Hunt day's.
+    'bounties' => [
+        'board_size' => 3,
+        'jobs' => [
+            'riflemen' => ['count' => 1, 'pay' => 10],
+            'scouts' => ['count' => 1, 'pay' => 10],
+            'russia-wins' => ['count' => 2, 'pay' => 10],
+            'corredor-wins' => ['count' => 2, 'pay' => 10],
+            'wins' => ['count' => 3, 'pay' => 10],
+            'events' => ['count' => 2, 'pay' => 10],
+            'no-bandage' => ['count' => 1, 'pay' => 10],
+            'aimed-shot' => ['count' => 1, 'pay' => 10],
+            'steady-shot' => ['count' => 1, 'pay' => 10],
+            'no-fall-back' => ['count' => 3, 'pay' => 10],
+            'stash' => ['count' => 100, 'pay' => 10],
+            'other-wins' => ['count' => 1, 'pay' => 10],
+        ],
+    ],
+
+    // The second wind (decision 53). Used while out until 0400 after a loss, it puts the player back on
+    // their feet at this percent of full health and lifts the lock. Carried supplies stay lost. One a
+    // game day. Every full_boards-th day the player finishes every job on the board gives one, and
+    // Phase 4, prompt 3 gives one for each boss win. A player holds at most most_held. The balance
+    // targets are measured without it.
+    'second_wind' => [
+        'health_percent' => 50,
+        'most_held' => 2,
+        'full_boards' => 5,
     ],
 ];

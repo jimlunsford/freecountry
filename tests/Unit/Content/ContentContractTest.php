@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace FreeCountry\Tests\Unit\Content;
 
 use FreeCountry\Account\Background;
+use FreeCountry\Balance\Balance;
 use FreeCountry\Content\ContentContract;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Controller\ShopController;
+use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Shop\ShopRefusal;
 use FreeCountry\Tests\Support\TempDirectory;
@@ -109,7 +111,7 @@ final class ContentContractTest extends TestCase
         self::assertSame('armor', $story->bossGear['city-hall-armor']->value);
         self::assertSame(
             ['riflemen', 'scouts', 'russia-wins', 'corredor-wins', 'wins', 'events', 'no-bandage', 'aimed-shot', 'steady-shot', 'no-fall-back', 'stash', 'other-wins'],
-            $story->bounties,
+            array_keys($story->bounties),
         );
         self::assertSame('second-wind', $story->secondWind);
     }
@@ -233,6 +235,34 @@ final class ContentContractTest extends TestCase
         foreach (['"wins": {count}', '"no_bandage": {count}', '"contact": {enemy} would show as written. The game fills in only'] as $fine) {
             self::assertStringNotContainsString($fine, $placeholders, $fine . ' uses only what the game fills in.');
         }
+    }
+
+    public function testAJobThatAsksForMoreThanOneNeedsCountInEveryLine(): void
+    {
+        $dir = $this->content([
+            'dialogue/bounties.json' => (string) json_encode(['id' => 'bounties', 'speaker' => 'S', 'lines' => [
+                'wins' => ['Win {count} fights.', 'Win some fights.'],
+                'no_bandage' => ['Win one without a Bandage.'],
+            ]]),
+        ]);
+        $board = new BoardRules(
+            self::storyCatalog()->story()->bounties,
+            ['wins' => ['count' => 3, 'pay' => 10], 'no-bandage' => ['count' => 1, 'pay' => 10]],
+            1,
+            50,
+            2,
+            5,
+        );
+
+        self::assertSame(
+            ['dialogue/bounties.json "wins": the job asks for 3, so each line needs {count}. One says "Win some fights.".'],
+            ContentContract::boardProblems(new ContentLoader($dir), $board),
+            'A job that asks for 1 needs no {count}.',
+        );
+
+        // The game's own counts, on the sample content.
+        $game = BoardRules::fromBalance(Balance::load(self::CONFIG . '/balance.php'), Catalog::load(self::CONFIG)->story());
+        self::assertSame([], ContentContract::boardProblems(new ContentLoader(self::SAMPLE), $game));
     }
 
     public function testTheLogicNamesThe24EnemiesAndTheBatchsGear(): void
@@ -567,7 +597,7 @@ final class ContentContractTest extends TestCase
                 ],
                 'boss_gear' => ['boss-rifle' => 'weapon'],
                 'closing' => 'the-end',
-                'bounties' => ['wins', 'no-bandage'],
+                'bounties' => ['wins' => ['kind' => 'wins'], 'no-bandage' => ['kind' => 'wins', 'without' => 'bandage']],
                 'second_wind' => 'wind',
             ],
         );

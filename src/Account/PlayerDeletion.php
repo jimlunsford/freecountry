@@ -15,6 +15,7 @@ use FreeCountry\Database\Database;
  * - their game state: game day, health, supplies, level
  * - their latest patrol, and their gear, worn and packed
  * - their story: invasion night, the briefings they have had and the story events they have found
+ * - their safehouse board: the day's job progress, full-board days and second winds
  * - every login attempt made with their email, from any network
  * - every rate-limit count kept against their email (Accounts::EMAIL_LIMIT_SCOPES)
  *
@@ -39,6 +40,8 @@ final class PlayerDeletion
         'player_gear',
         'player_story',
         'player_story_events',
+        'player_board',
+        'player_bounties',
     ];
 
     public function __construct(private readonly Database $db)

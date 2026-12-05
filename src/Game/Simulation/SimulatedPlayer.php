@@ -9,8 +9,8 @@ use FreeCountry\Game\Story\PlayerStory;
 
 /**
  * The day simulator's player as they play: their numbers, health, XP, supplies carried and stashed,
- * the drops they would have found, and in a career what they bought, sold and wore when, and how
- * their story went. It changes as they go.
+ * the drops they would have found, and in a career what they bought, sold and wore when, how their
+ * story went and their board. It changes as they go.
  */
 final class SimulatedPlayer
 {
@@ -76,6 +76,18 @@ final class SimulatedPlayer
 
     /** Supplies Harlan's briefings paid. */
     public int $storyDrops = 0;
+
+    /** The game day of the career's first day, which picks each day's board. Null outside a career. */
+    public ?string $firstDay = null;
+
+    /** @var list<string> The day's jobs on the safehouse board, by id. */
+    public array $jobs = [];
+
+    /** @var array<string, int> The day's progress on each job, by id. */
+    public array $progress = [];
+
+    /** @var array<string, true> The day's jobs done, by id. */
+    public array $done = [];
 
     public function __construct(
         public PlayerStats $stats,

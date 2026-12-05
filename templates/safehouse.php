@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 /**
  * The safehouse: the stash, to stash an amount, take an amount out, or stash everything carried.
- * Under it, Harlan's corner: every briefing the player has had, to replay with no second drop, and
- * every intel line they have found, in order. The radio net and the rest come in Phase 5.
+ * Under it the board with the day's jobs, and the second winds the player holds. Then Harlan's
+ * corner: every briefing the player has had, to replay with no second drop, and every intel line
+ * they have found, in order. The radio net and the rest come in Phase 5.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
@@ -15,6 +16,12 @@ declare(strict_types=1);
  * @var int $briefingsHad How many of Harlan's briefings the player has had.
  * @var int $firstBriefingLevel The level of Harlan's first briefing.
  * @var list<string> $intel Every intel line the player has found, in the order they found them.
+ * @var array{name: string, line: string, jobs: list<array{line: string, progress: int, count: int, pay: int, done: bool}>, reset: string} $board
+ *     The day's board. See partials/board.php.
+ * @var array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null $boardNews
+ *     What the last stash move did on the board, or null.
+ * @var array{name: string, card: string, held: int, most: int, fullBoards: int, every: int} $winds
+ *     The second winds held. See partials/second-winds-held.php.
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
  * @var string $resetZone
@@ -28,6 +35,9 @@ use FreeCountry\Game\Town\TownRefusal;
 $shown = ['carried' => (string) $state->supplies, 'stashed' => (string) $state->stashed];
 
 $bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
+if ($boardNews !== null) {
+    $bodyHtml .= $view->render('partials/board-news', $boardNews);
+}
 $bodyHtml .= $view->render('partials/status', [
     'state' => $state,
     'resetTime' => $resetTime,
@@ -61,6 +71,8 @@ if ($blocked !== null) {
         . '</div>';
 }
 
+$bodyHtml .= $view->render('partials/board', $board);
+$bodyHtml .= $view->render('partials/second-winds-held', $winds);
 $bodyHtml .= $view->render('partials/harlans-corner', [
     'briefingsHad' => $briefingsHad,
     'firstBriefingLevel' => $firstBriefingLevel,

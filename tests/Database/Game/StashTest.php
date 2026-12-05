@@ -39,11 +39,14 @@ final class StashTest extends AccountTestCase
         parent::setUp();
 
         $this->playerId = $this->makePlayer()->id;
+        // A board without the stash job, so no job's pay lands in the supplies these tests count.
+        // BoardsTest tests the stash job.
+        $this->boards($this->states())->setBoard($this->playerId, ['riflemen', 'scouts', 'wins'], $this->now);
     }
 
     public function testStashAllPutsEverythingCarriedInTheStash(): void
     {
-        $state = $this->stash()->stashAll($this->playerId, 50, 0, $this->now);
+        $state = $this->stash()->stashAll($this->playerId, 50, 0, $this->now)->state;
 
         self::assertSame([0, 50], [$state->supplies, $state->stashed]);
         self::assertSame([0, 50], $this->supplies());
@@ -351,9 +354,10 @@ final class StashTest extends AccountTestCase
             $dice,
             $this->logger,
             $this->stories($balance),
+            $this->boards($this->states(), $balance),
         );
 
-        return new Stash($this->db, $this->states(), $patrols, $this->logger);
+        return new Stash($this->db, $this->states(), $patrols, $this->boards($this->states(), $balance), $this->logger);
     }
 
     private function states(): PlayerStates

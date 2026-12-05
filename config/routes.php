@@ -17,10 +17,12 @@ use FreeCountry\Controller\PageController;
 use FreeCountry\Controller\PatrolController;
 use FreeCountry\Controller\ResetController;
 use FreeCountry\Controller\SafehouseController;
+use FreeCountry\Controller\SecondWindController;
 use FreeCountry\Controller\ShopController;
 use FreeCountry\Controller\StyleGuideController;
 use FreeCountry\Controller\TownController;
 use FreeCountry\Controller\VerifyController;
+use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
@@ -136,10 +138,22 @@ return static function (Router $router, App $app): void {
         $app->patrols(),
         $app->aidStation(),
         $app->stash(),
+        $app->boards(),
         $app->content(),
         new StoryText($app->content()),
+        $app->boardText(),
         $app->flash(),
     ))($request)));
+
+    // The second wind: used while out until 0400 after a loss, from the town, the aid station or the
+    // loss's result.
+    $router->post('/second-wind', $afterNight(static fn (Request $request): Response => (new SecondWindController(
+        $app->clock(),
+        $app->auth(),
+        $app->secondWinds(),
+        $app->boardText(),
+        $app->flash(),
+    ))->use($request)));
 
     // Harlan's briefings: open the one that is due, then read it card by card, or replay one.
     $briefing = static fn (): BriefingController => new BriefingController(
@@ -165,6 +179,8 @@ return static function (Router $router, App $app): void {
         new PatrolText($app->content(), $app->clock()),
         new GearText($app->content(), $app->patrols()->combat()->rules()),
         new StoryText($app->content()),
+        $app->boards(),
+        $app->boardText(),
         $app->flash(),
     );
     $router->get('/patrol', $afterNight(static fn (Request $request): Response => $patrol()->show($request)));
@@ -200,7 +216,9 @@ return static function (Router $router, App $app): void {
         $app->playerStates(),
         $app->patrols(),
         $app->aidStation(),
+        $app->boards(),
         $app->content(),
+        $app->boardText(),
         $app->flash(),
     );
     $router->get('/aid-station', $afterNight(static fn (Request $request): Response => $aidStation()->show($request)));
@@ -230,8 +248,10 @@ return static function (Router $router, App $app): void {
         $app->playerStates(),
         $app->patrols(),
         $app->stash(),
+        $app->boards(),
         $app->content(),
         new StoryText($app->content()),
+        $app->boardText(),
         $app->flash(),
     );
     $router->get('/safehouse', $afterNight(static fn (Request $request): Response => $safehouse()->show($request)));
@@ -249,6 +269,8 @@ return static function (Router $router, App $app): void {
             PlayerRules::fromBalance($app->balance()),
             $app->armory(),
             $app->patrols()->combat()->rules(),
+            BoardRules::fromBalance($app->balance(), $app->catalog()->story()),
+            $app->catalog()->story()->secondWind ?? throw new \LogicException('config/story.php names no second wind file.'),
             $app->root() . '/public/assets/css/app.css',
             $app->config()->testErrorButton(),
         );
@@ -270,7 +292,9 @@ return static function (Router $router, App $app): void {
             $app->patrols(),
             $app->playerGear(),
             $app->stories(),
+            $app->boards(),
             new GearText($app->content(), $app->patrols()->combat()->rules()),
+            $app->boardText(),
             $app->flash(),
             $app->logger(),
             static fn (): Response => $app->errorResponse(404),

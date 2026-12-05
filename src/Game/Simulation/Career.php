@@ -8,7 +8,7 @@ use FreeCountry\Account\Background;
 
 /**
  * One simulated career: the day the player reached each level, counted from day 1, the drops they
- * would have found in each tier, what they did at Dutch's, and how their story went.
+ * would have found in each tier, what they did at Dutch's, how their story went, and their board.
  */
 final class Career
 {
@@ -33,6 +33,7 @@ final class Career
      * @param int $kept Supplies earned, less what heals, bandages, events and losses took. Harlan's
      *     supply drops count as earned.
      * @param StoryPace|null $story The career's story path, when the simulator plays the story.
+     * @param BoardPace|null $board The career's safehouse board, when the simulator plays it.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -52,6 +53,7 @@ final class Career
         public readonly int $dropsSold = 0,
         public readonly int $kept = 0,
         public readonly ?StoryPace $story = null,
+        public readonly ?BoardPace $board = null,
     ) {
     }
 
@@ -59,6 +61,19 @@ final class Career
      * The same career, with its story path.
      */
     public function withStory(StoryPace $story): self
+    {
+        return $this->with($story, $this->board);
+    }
+
+    /**
+     * The same career, with its board.
+     */
+    public function withBoard(BoardPace $board): self
+    {
+        return $this->with($this->story, $board);
+    }
+
+    private function with(?StoryPace $story, ?BoardPace $board): self
     {
         return new self(
             $this->style,
@@ -78,6 +93,7 @@ final class Career
             $this->dropsSold,
             $this->kept,
             $story,
+            $board,
         );
     }
 }

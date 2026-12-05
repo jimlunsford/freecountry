@@ -127,6 +127,10 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
                         natural healing and the 0400 reset (PlayerStates), levels from XP (Levels), a
                         player's numbers (PlayerRules), the background bonuses (BackgroundBonuses), the
                         daily lines (DailyLine), the dice (Dice) and the healing numbers (HealingRules).
+    Board/              The safehouse board and the second wind: the numbers (BoardRules), the day's jobs
+                        (BoardPick), each job and what it counts (Job, JobKind, Tally), each player's board
+                        (Boards, PlayerBoard, BoardNews), using a second wind (SecondWinds, WindNews), and
+                        why it can refuse (SecondWindRefusal).
     Combat/             The fight engine: moves, the setups Aim and Take cover leave (Setup), hit and
                         damage, the log. Never touches the database.
     Gear/               Gear: every item with its numbers (Armory, GearRules), what a player owns and wears
@@ -136,27 +140,29 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
     Shop/               Dutch's shop: the prices (ShopRules), the day's captured piece (CapturedPiece),
                         buying and selling (Shop), and why each can refuse (ShopRefusal).
     Simulation/         The fight, day and career simulators behind bin/simulate, the careful player's
-                        gear (CarefulGear) and fight plan (FightPlan), the story pace (StoryPace), and the
-                        targets they check.
+                        gear (CarefulGear) and fight plan (FightPlan), the story pace (StoryPace), the
+                        board's pace (BoardPace, BoardResults), and the targets they check.
     Story/              The story path: what config/story.php records (StoryBook, NightPlan, BossRun), its
                         rules (StoryRules), each player's story (Stories, PlayerStory), invasion night and
                         its guided fight (InvasionNight, GuidedFight), Harlan's briefings (Briefings), and
                         why each can refuse (StoryRefusal).
-    Town/               The aid station and the stash, and why each can refuse (TownRefusal).
+    Town/               The aid station and the stash (Stash, StashMove), and why each can refuse
+                        (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
   Security/             Sessions and CSRF.
   Support/              Logger, error handler, small helpers.
   View/                 Templates, asset URLs, the art helper, HUD helpers, and the words on the patrol,
-                        gear and story screens (PatrolText, GearText, StoryText).
-templates/              Plain PHP templates. partials/ holds the scene card and its parts. story/ holds the
-                        scene card screen of invasion night and the briefings. email/ holds the HTML email
-                        layout. dev/ holds the dev tools.
+                        gear, story and board screens (PatrolText, GearText, StoryText, BoardText).
+templates/              Plain PHP templates. partials/ holds the scene card and its parts, and the board's
+                        and the second wind's panels. story/ holds the scene card screen of invasion night
+                        and the briefings. email/ holds the HTML email layout. dev/ holds the dev tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
                         gear.php gives every gear item its slot and its tier or kit grade, by content file.
                         story.php records the story path by id: the story events and their sets, invasion
-                        night, the briefings, and the ids the boss runs, bounties and second wind use.
+                        night, the briefings, the bounty jobs with what each counts, and the ids the boss
+                        runs and the second wind use.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve, invite, admin, player, simulate.
 resources/              Data the code reads that isn't content: the hashed common password list.
@@ -244,25 +250,43 @@ docs/                   Build plan, decisions, design, content format, the build
   (`GuidedFight`), so it never rolls and can't be lost. The night locks only the story and never
   touches the player's day: no XP, no supplies, no patrol, no win, no drop.
 - Story events: sets open in order (decision 54). While a set is open, a patrol's event is a story event
-  from it at story.share_percent, and at waiting_share_percent once the player has the level the next
-  step waits on. It takes the place of a normal event and plays like one. It is found when its choice is
-  made, and every result of it ends with its intel line. A story patrol keeps event_id NULL and its
-  event in story_event under story_serial, so the release before can still read the row.
+  from it at story.share_percent. Once the player has the level the next step waits on, every patrol is
+  a story event until the set is found, with no roll (decision 59). It takes the place of a normal event
+  and plays like one. It is found when its choice is made, and every result of it ends with its intel
+  line. A story patrol keeps event_id NULL and its event in story_event under story_serial, so the
+  release before can still read the row.
 - Briefings: `$app->briefings()`. Each comes at its level once its set is found, one at a time, and a
   patrol waits for one that is due. Opening it (POST /briefing) pays its drop once into carried supplies
   and makes its order the current order. Reading its cards (GET /briefing) pays nothing, so Skip and the
   replays in Harlan's corner are free.
+- The safehouse board: `$app->boards()`. Three jobs go up at 0400 each game day, the same for everyone,
+  picked by `BoardPick` from the game day, with nothing stored. config/story.php gives each job its kind
+  and what it counts, and the bounties section of config/balance.php its count and pay (`BoardRules`).
+  An action counts toward the day's jobs inside its own transaction, with the board locked last:
+  `Boards::count()` with a `Tally` of what it did. A patrol counts when its event choice or its fight
+  ends, and the stash when supplies move. A job pays once, into carried supplies, and the patrol stores
+  what it did on the board under board_serial, so the release before can still read the row. The day's
+  first count deletes the days before. The guided fight never counts.
+- The second wind: `$app->secondWinds()`. Used only while out until 0400 after a loss, one a game day:
+  half of full health, and the lock lifts. It locks the day, then the patrol, then the board, and its
+  form carries the game day and the second winds the page showed. Every fifth full-board day gives one,
+  and `Boards::windFromBoss()` is the hook a boss win calls. A player holds two at most.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulators play a
   careful player in Dutch's weapon and armor for their level and the best kit (`CarefulGear`, decision
   44), who picks Attack, Aim or Take cover by a fight plan (`FightPlan`, decision 46), and the careers
-  buy it all at Dutch's, open each briefing as it comes and report the story pace. The simulator tests
-  hold the Phase 2, Phase 3 and story pace targets, and docs/decisions.md keeps the latest results tables.
+  buy it all at Dutch's, open each briefing as it comes, play the board and report the story pace and
+  the board's. They never use a second wind. The simulator tests hold the Phase 2, Phase 3, story pace
+  and board targets, and docs/decisions.md keeps the latest results tables. A target no number the
+  content allows can reach shows as "Out of reach", which doesn't fail bin/simulate, and
+  docs/decisions.md says why.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
   checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
   reading a new id, add it there and add a placeholder file to content-sample/.
 - Dev tools: /dev/tools, for admins, in development only. In production the route doesn't exist. The
   story tools replay invasion night, set the story step, make the next patrol a story event, set the
-  "Bakalar beaten" flag and reset the story. Every use is logged.
+  "Bakalar beaten" flag and reset the story. The board tools set today's board, finish a job, set the
+  full-board days, give a second wind as from the board or a boss, and clear "used today". Every use is
+  logged.
 - Email: code adds emails to `$app->outbox()`. They are sent after the page is out, so a page that
   sends an email takes no longer than one that doesn't. `mail.transport` "log" writes them to the log
   instead, for tests and local runs. Email templates (templates/email/) may use style attributes,

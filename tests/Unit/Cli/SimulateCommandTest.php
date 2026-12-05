@@ -72,13 +72,21 @@ final class SimulateCommandTest extends TestCase
             'one win in 500 on Quiet, 55 on Patrol and 7 on Hunt drops',
             "| Player | Days lost | Level 10 | Drops worn | Drops sold | Items bought | Spent at Dutch's | Dutch paid | After, tier 2 | After, tier 3 | After, tier 4 | After, tier 5 |",
             '| Player | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 | In all | A day | Days between |',
-            'The story path, in the careers above (decisions 47 and 54).',
-            'a story event from it 75% of the time, and 100% once the player has the level the next step',
+            'The story path, in the careers above (decisions 47, 54 and 59).',
+            "a patrol's event is a story event from it 75% of the time. Once the player has the level the next step waits",
+            'on, every patrol is a story event until the set is found.',
             "Harlan's briefings at levels 2 (25 supplies), 4 (50 supplies), 6 (75 supplies), 8 (100 supplies),",
             "Harlan's drops come to 250 supplies",
             '| Player | Step | Set | Level | Waits | Wait: average, most |',
             '| Quiet player | Briefing 1, level 2 | ',
             '| Hunter | City Hall, level 10 | ',
+            'The safehouse board, in the careers above (decisions 52 and 53). Each game day puts up 3 of the 12 jobs',
+            '| Job | Count | Pays | Done, Quiet player | Done, Patrol player | Done, Hunter |',
+            '| riflemen | 1 | 10 | ',
+            '| stash | 100 | 10 | ',
+            'The whole board, and the second wind. Every 5 full boards give one, and a player holds 2 at most.',
+            '| Player | Full board | Second wind every | Pay a day | Of earned | Lost days a week | Second winds a week | Saved |',
+            '| Hunter | ',
             '## Gear',
             '### Level 1',
             '| Gear | Days lost: Q, P, H | Change: Q, P, H | XP a day: Q, P, H |',
@@ -120,12 +128,19 @@ final class SimulateCommandTest extends TestCase
             '| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | ',
             '| Story sets in time, Quiet player | Each set from the second found before its level, nearly every career (at least 95.0%) | ',
             '| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | ',
+            '| Board jobs, Quiet player | Each job done on at least 85.0% of the days it is up, but events | ',
+            '| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count their lines allow | riflemen ',
+            '| Full board, Patrol player | About 70.0% of days or more, so a second wind about once a week | ',
+            '| Board pay, Hunter | Small: at most 10.0% of what a day earns besides | ',
         ] as $expected) {
             self::assertStringContainsString($expected, $out);
         }
         self::assertSame(2, substr_count($out, '| Quiet player | Quiet every time | '), 'One row in each sitting pattern.');
         self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Days lost, '), 'At level 1 and at every level, in one sitting.');
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| No level harder than level 1, '), 'One for each player.');
+        self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Board jobs out of reach, '), 'Events on every risk, and more on Hunt.');
+        self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Full board, '), 'One for each player.');
+        self::assertStringContainsString("Out of reach: no number the game's content allows gets there.", $out, 'Scouts on Hunt, at least.');
         $levelOne = explode('### Level 5', self::section($out, '## Gear'))[0];
         self::assertStringNotContainsString('| Plate carrier insert', $levelOne, 'No row for a grade above the level: the insert needs level 3.');
         self::assertStringNotContainsString('| Scope 2', $levelOne);
