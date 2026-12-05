@@ -10,6 +10,7 @@ use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\GearItem;
 use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\Gear\Slot;
@@ -18,6 +19,8 @@ use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Role;
+use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Simulation\CarefulGear;
 use FreeCountry\Game\Simulation\CareerResults;
 use FreeCountry\Game\Simulation\CareerSimulator;
 use FreeCountry\Game\Simulation\DayResults;
@@ -65,13 +68,14 @@ final class SimulateCommand
         Runs the simulators with the numbers in config/balance.php: all of them, or the one named.
         Prints the results as Markdown tables, then the targets.
 
-          fights       The level table, the gear, each enemy from full health at level 1, and each
-                       risk at every level.
+          fights       The level table, the gear and Dutch's prices, each enemy from full health at
+                       level 1, and each risk at every level.
           days         A careful player's days at level 1, in one sitting and in two.
-          levels       A careful player's days at every level from 1 to 10, wearing Dutch's tier for
-                       the level, and with no gear at levels 5 and 10.
-          careers      Careful players from level 1, day after day: the day they reach each level,
-                       and the drops they find in each tier.
+          levels       A careful player's days at every level from 1 to 10, wearing Dutch's weapon,
+                       armor and the best kit for the level, and with no gear at levels 5 and 10.
+          careers      Careful players from level 1, day after day, buying their gear from Dutch:
+                       the day they reach each level and wear each tier's gear, what they spend,
+                       the same with drops, and the drops they find in each tier.
           backgrounds  Each background's days at levels 1, 5 and 10.
           gear         What a drop and each kit grade do to a careful player's days at levels 1, 5
                        and 10.
@@ -199,7 +203,7 @@ final class SimulateCommand
             }
         }
 
-        $this->write($this->out, "\nEach risk at every level, wearing Dutch's tier for the level, with each enemy weighed by how often a patrol at that risk meets it.\nHealth lost is a share of full health.\n\n");
+        $this->write($this->out, "\nEach risk at every level, wearing Dutch's weapon, armor and the best kit for the level, with each enemy weighed by how often\na patrol at that risk meets it. Health lost is a share of full health.\n\n");
         $this->write($this->out, self::table(
             ['Level', 'Win rate: Q, P, H', 'Rounds: Q, P, H', 'Health lost: Q, P, H', 'Supplies a win: Q, P, H'],
             array_map(static fn (int $level): array => [
@@ -314,8 +318,8 @@ final class SimulateCommand
     }
 
     /**
-     * Every level from 1 to the top, in one sitting, wearing Dutch's tier for the level. Then no
-     * gear at a few levels, which no target checks.
+     * Every level from 1 to the top, in one sitting, wearing Dutch's weapon, armor and the best kit
+     * for the level. Then no gear at a few levels, which no target checks.
      *
      * @return list<TargetCheck>
      */
@@ -334,20 +338,22 @@ final class SimulateCommand
         }
 
         $this->write($this->out, sprintf(
-            "\n## Every level\n\n%s days per player at each level, in one sitting, played as in Days. The player wears Dutch's tier for the level, and the\nenemies grow to it. XP adds up, but the level stays. Supplies kept is what a day earned, less what heals, bandages, events and losses took.\n\n",
+            "\n## Every level\n\n%s days per player at each level, in one sitting, played as in Days. The player wears Dutch's weapon and armor for the level\nand the best kit for it (decision 44), and the enemies grow to it. XP adds up, but the level stays. Supplies kept is what a day earned, less\nwhat heals, bandages, events and losses took.\n\n",
             Targets::number($days, 0),
         ));
+        $armory = Armory::fromBalance($balance, $catalog);
         $this->write($this->out, self::table(
-            ['Level', 'Tier', 'Days lost: Q, P, H', 'XP a day: Q, P, H', 'Supplies kept a day: Q, P, H', 'Rounds: Q, P, H'],
+            ['Level', 'Tier', 'Kit', 'Days lost: Q, P, H', 'XP a day: Q, P, H', 'Supplies kept a day: Q, P, H', 'Rounds: Q, P, H'],
             array_map(static fn (int $level): array => [
                 (string) $level,
                 (string) $results[$level][PlayStyle::Patrol->value]->tier,
+                self::kitName(CarefulGear::kit($armory, $level)),
                 self::styles($results[$level], static fn (DayResults $result): string => Targets::percent($result->lossRate())),
                 self::styles($results[$level], static fn (DayResults $result): string => Targets::number($result->perDay($result->xp), 0)),
                 self::styles($results[$level], static fn (DayResults $result): string => Targets::number($result->keptPerDay(), 0)),
                 self::styles($results[$level], static fn (DayResults $result): string => Targets::number($result->roundsPerFight(), 2)),
             ], $levels),
-            ['right', 'right', 'right', 'right', 'right', 'right'],
+            ['right', 'right', 'left', 'right', 'right', 'right', 'right'],
         ));
 
         $noGear = [];
@@ -356,7 +362,7 @@ final class SimulateCommand
                 $noGear[$level][$style->value] = $run($style, $level, Loadout::none());
             }
         }
-        $this->write($this->out, "\nNo gear: the same, with no weapon and no armor. No target checks it.\n\n");
+        $this->write($this->out, "\nNo gear: the same, with no weapon, no armor and no kit. No target checks it.\n\n");
         $this->write($this->out, self::table(
             ['Level', 'Health', 'Attack', 'Defense', 'Days lost: Q, P, H', 'XP a day: Q, P, H'],
             array_map(static function (int $level) use ($noGear, $players): array {
@@ -385,22 +391,39 @@ final class SimulateCommand
     }
 
     /**
-     * Careers from level 1 for each player.
+     * Careers from level 1 for each player: buying all their gear from Dutch, as the targets
+     * assume, then the same with drops.
      *
      * @return list<TargetCheck>
      */
     private function careers(Balance $balance, Catalog $catalog, int $seed, int $careers): array
     {
+        $simulator = static fn (): CareerSimulator => CareerSimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed));
         $results = [];
+        $withDrops = [];
         foreach (PlayStyle::cases() as $style) {
-            $results[$style->value] = CareerSimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))->run($style, $careers);
+            $results[$style->value] = $simulator()->run($style, $careers, null, CareerSimulator::MAX_DAYS, false);
+            $withDrops[$style->value] = $simulator()->run($style, $careers);
         }
-        $levels = range(2, PlayerRules::fromBalance($balance)->levels()->maxLevel);
+        $mechanic = $simulator()->run(PlayStyle::Patrol, $careers, Background::Mechanic, CareerSimulator::MAX_DAYS, false);
+        $players = PlayerRules::fromBalance($balance);
+        $levels = range(2, $players->levels()->maxLevel);
+        $armory = Armory::fromBalance($balance, $catalog);
+        $gear = $armory->rules();
+        $shop = ShopRules::fromBalance($balance, $gear);
+        $days = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed));
 
         $this->write($this->out, sprintf(
-            "\n## Careers\n\n%s careers per player, each from level 1 with no XP, played day after day as in Days, up to %d days. A win that crosses a mark\nlevels the player up on the spot, and they wear Dutch's tier for their level. The day each level is reached, on average. Day 1 is the first day.\n\n",
+            "\n## Careers\n\n%s careers per player, each from level 1 with no XP, in Dutch's tier 1 weapon and armor and %d supplies, played day after\n"
+            . "day as in Days, up to %d days. A win that crosses a mark levels the player up on the spot. Back in town, after the aid station, they shop\n"
+            . "at Dutch's: the tier's weapon, then its armor, then the best kit for their level, each when it beats what they wear and leaves them %d\n"
+            . "supplies, a full heal and their Bandages. They pay from what they carry first, then the stash, and sell what comes off. These careers find\n"
+            . "no drops: they buy all their gear from Dutch, as the targets assume (decision 44). The day each level is reached, on average. Day 1 is the\n"
+            . "first day.\n\n",
             Targets::number($careers, 0),
+            $balance->int('economy.starting_supplies'),
             CareerSimulator::MAX_DAYS,
+            $days->keep(),
         ));
         $this->write($this->out, self::table(
             ['Player', 'XP a day', 'Days lost', ...array_map(static fn (int $level): string => 'Level ' . $level, $levels)],
@@ -413,35 +436,136 @@ final class SimulateCommand
             ['left', 'right', 'right', ...array_map(static fn (int $level): string => 'right', $levels)],
         ));
 
-        $gear = Armory::fromBalance($balance, $catalog)->rules();
-        $tiers = range(1, $gear->tiers());
+        $tiers = range(2, $gear->tiers());
+        $this->write($this->out, "\nDutch's gear: the day each new tier's level is reached, and the day the player first wears its weapon and its armor, on average.\nAfter is how many days later, on average over the careers.\n\n");
+        $rows = [];
+        foreach ($results as $result) {
+            foreach ($tiers as $tier) {
+                $level = $gear->tierLevel($tier);
+                $rows[] = [
+                    $result->style->label(),
+                    sprintf('%d (level %d)', $tier, $level),
+                    Targets::number($result->day($level) ?? 0.0, 1),
+                    Targets::number($result->weaponDay[$tier] ?? INF, 1),
+                    Targets::number($result->armorDay[$tier] ?? INF, 1),
+                    sprintf('%s, %s', Targets::number($result->weaponLag[$tier] ?? INF, 1), Targets::number($result->armorLag[$tier] ?? INF, 1)),
+                ];
+            }
+        }
+        $this->write($this->out, self::table(
+            ['Player', 'Tier', 'Level reached', 'Weapon worn', 'Armor worn', 'After: weapon, armor'],
+            $rows,
+            ['left', 'left', 'right', 'right', 'right', 'right'],
+        ));
+
+        $kitLevels = CarefulGear::kitLevels($armory);
+        $this->write($this->out, "\nThe best kit: days from each level where it changes to the day the player first wears it, on average.\n\n");
+        $this->write($this->out, self::table(
+            ['Player', ...array_map(static fn (int $level): string => sprintf('Level %d: %s', $level, self::kitName(CarefulGear::kit($armory, $level))), $kitLevels)],
+            array_map(static fn (CareerResults $result): array => [
+                $result->style->label(),
+                ...array_map(static fn (int $level): string => Targets::number($result->kitLag[$level] ?? INF, 1), $kitLevels),
+            ], array_values($results)),
+            ['left', ...array_map(static fn (int $level): string => 'right', $kitLevels)],
+        ));
+
         $this->write($this->out, sprintf(
-            "\nDrops: what a career finds in each tier, on average, while the player's level is in it. Every win counts its chance: one in %s on\nQuiet, %s on Patrol and %s on Hunt. Tier %d counts only until level %d, where a career ends.\n\n",
+            "\nSupplies, a career, on average. Kept is what the days earned, less what heals, bandages, events and losses took. Dutch pays %d%% of his\nprice for what comes off. Spent is the share of what they kept and sold that went to Dutch. The mechanic pays %d%% less and gets %d%% more.\n\n",
+            $shop->sellPercent,
+            $players->bonuses()->tradePercent(Background::Mechanic),
+            $players->bonuses()->tradePercent(Background::Mechanic),
+        ));
+        $supplies = [...array_values($results), $mechanic];
+        $this->write($this->out, self::table(
+            ['Player', 'Kept a day', 'Kept', "Spent at Dutch's", 'Dutch paid', 'Items bought', 'Spent'],
+            array_map(static fn (CareerResults $result): array => [
+                $result->style->label() . ($result->background === null ? '' : ', ' . strtolower($result->background->label())),
+                Targets::number($result->keptPerDay, 0),
+                Targets::number($result->kept, 0),
+                Targets::number($result->spent, 0),
+                Targets::number($result->sold, 0),
+                Targets::number($result->bought, 1),
+                Targets::percent($result->spentShare()),
+            ], $supplies),
+            ['left', 'right', 'right', 'right', 'right', 'right', 'right'],
+        ));
+
+        $this->write($this->out, sprintf(
+            "\nThe captured piece: %d times Dutch's price for its slot at its tier, and how many days of what a careful player keeps it costs.\n\n",
+            $shop->capturedTimes,
+        ));
+        $this->write($this->out, self::table(
+            ['Tier', 'Weapon', 'Armor', 'Days of savings: Q, P, H'],
+            array_map(static function (int $tier) use ($armory, $shop, $results): array {
+                $weapon = $shop->buyPrice($armory->drop(Faction::Russia, Slot::Weapon, $tier), 0);
+                $armor = $shop->buyPrice($armory->drop(Faction::Russia, Slot::Armor, $tier), 0);
+
+                return [
+                    (string) $tier,
+                    Targets::number($weapon, 0),
+                    Targets::number($armor, 0),
+                    implode(', ', array_map(
+                        static fn (CareerResults $result): string => $result->keptPerDay > 0 ? Targets::number(min($weapon, $armor) / $result->keptPerDay, 1) : 'never',
+                        array_values($results),
+                    )),
+                ];
+            }, range(1, $gear->tiers())),
+            ['right', 'right', 'right', 'right'],
+        ));
+
+        $this->write($this->out, sprintf(
+            "\nWith drops, as in the game: one win in %s on Quiet, %s on Patrol and %s on Hunt drops the beaten enemy's side's weapon or armor at the\n"
+            . "tier for the player's level. They wear a drop that beats what they wear, sell what comes off, and sell the drops they don't wear. A drop\n"
+            . "is one better than Dutch's piece, so it stands in for his next tier's too. After is days from each tier's level to wearing its weapon and\n"
+            . "armor, bought or dropped.\n\n",
             Targets::number($gear->dropOneIn(Risk::Quiet), 0),
             Targets::number($gear->dropOneIn(Risk::Patrol), 0),
             Targets::number($gear->dropOneIn(Risk::Hunt), 0),
-            $gear->tiers(),
-            PlayerRules::fromBalance($balance)->levels()->maxLevel,
         ));
         $this->write($this->out, self::table(
-            ['Player', ...array_map(static fn (int $tier): string => 'Tier ' . $tier, $tiers), 'In all', 'A day', 'Days between'],
+            ['Player', 'Days lost', 'Level 10', 'Drops worn', 'Drops sold', 'Items bought', "Spent at Dutch's", 'Dutch paid', ...array_map(static fn (int $tier): string => sprintf('After, tier %d', $tier), $tiers)],
             array_map(static fn (CareerResults $result): array => [
                 $result->style->label(),
-                ...array_map(static fn (int $tier): string => Targets::number($result->dropsIn($tier), 2), $tiers),
+                Targets::percent($result->lossRate),
+                $result->allReached($players->levels()->maxLevel) ? Targets::number($result->day($players->levels()->maxLevel) ?? 0.0, 1) : 'not all',
+                Targets::number($result->dropsWorn, 1),
+                Targets::number($result->dropsSold, 1),
+                Targets::number($result->bought, 1),
+                Targets::number($result->spent, 0),
+                Targets::number($result->sold, 0),
+                ...array_map(static fn (int $tier): string => sprintf('%s, %s', Targets::number($result->weaponLag[$tier] ?? INF, 1), Targets::number($result->armorLag[$tier] ?? INF, 1)), $tiers),
+            ], array_values($withDrops)),
+            ['left', 'right', 'right', 'right', 'right', 'right', 'right', 'right', ...array_map(static fn (int $tier): string => 'right', $tiers)],
+        ));
+
+        $allTiers = range(1, $gear->tiers());
+        $this->write($this->out, sprintf(
+            "\nDrops: what a career finds in each tier, on average, while the player's level is in it, counting every win's chance. Tier %d counts only\nuntil level %d, where a career ends.\n\n",
+            $gear->tiers(),
+            $players->levels()->maxLevel,
+        ));
+        $this->write($this->out, self::table(
+            ['Player', ...array_map(static fn (int $tier): string => 'Tier ' . $tier, $allTiers), 'In all', 'A day', 'Days between'],
+            array_map(static fn (CareerResults $result): array => [
+                $result->style->label(),
+                ...array_map(static fn (int $tier): string => Targets::number($result->dropsIn($tier), 2), $allTiers),
                 Targets::number(array_sum($result->drops), 2),
                 Targets::number($result->dropsPerDay, 3),
                 $result->dropsPerDay > 0 ? Targets::number(1 / $result->dropsPerDay, 1) : 'none',
             ], array_values($results)),
-            ['left', ...array_map(static fn (int $tier): string => 'right', $tiers), 'right', 'right', 'right'],
+            ['left', ...array_map(static fn (int $tier): string => 'right', $allTiers), 'right', 'right', 'right'],
         ));
 
-        return [...Targets::career($results), ...Targets::drops($results, $gear->tiers())];
+        return [
+            ...Targets::career($results),
+            ...Targets::prices($results, $shop, $armory),
+            ...Targets::drops($results, $gear->tiers()),
+        ];
     }
 
     /**
-     * What a drop and each kit grade do, at a few levels: a careful player in Dutch's weapon and
-     * armor for the level, then with one change. No target checks it: prompt 3's balance pass
-     * decides whether the targets assume kit.
+     * What a drop and each kit grade do, at a few levels: the careful player in Dutch's weapon and
+     * armor for the level and the best kit for it, then with one change. No target checks it.
      *
      * @return list<TargetCheck>
      */
@@ -453,29 +577,32 @@ final class SimulateCommand
             ->run($style, $days, Sittings::One, $level, null, $loadout);
 
         $this->write($this->out, sprintf(
-            "\n## Gear\n\n%s days per player at each level, in one sitting, played as in Days. The first row wears Dutch's weapon and armor for the\n"
-            . "level, with no kit, as every other table does. Each row below changes one thing: a drop in place of Dutch's piece (every side's\n"
-            . "drops add the same), or one kit grade the level can wear. Change is days lost against the first row, in points. With a scope\n"
-            . "the player aims when aiming, then shooting, ends the fight after fewer enemy attacks, on average, than shooting now. They\n"
-            . "never take cover, so the insert changes nothing for them.\n",
+            "\n## Gear\n\n%s days per player at each level, in one sitting, played as in Days. The first row is the careful player every other table\n"
+            . "plays: Dutch's weapon and armor for the level and the best kit for it. Each row below changes one thing: a drop in place of Dutch's piece\n"
+            . "(every side's drops add the same), or another kit grade the level can wear, or none, in place of the best kit. Change is days lost against\n"
+            . "the first row, in points. With a scope the player aims when aiming, then shooting, ends the fight after fewer enemy attacks, on average,\n"
+            . "than shooting now. They never take cover: the insert adds to their Defense in every round.\n",
             Targets::number($days, 0),
         ));
 
         foreach (self::GEAR_LEVELS as $level) {
-            $dutch = $armory->dutchLoadout($level);
+            $careful = CarefulGear::loadout($armory, $level);
+            $best = CarefulGear::kit($armory, $level);
             $tier = $rules->tier($level);
             $dropWeapon = $armory->drop(Faction::Russia, Slot::Weapon, $tier);
             $dropArmor = $armory->drop(Faction::Russia, Slot::Armor, $tier);
             $loadouts = [
-                sprintf("Dutch's tier %d, no kit", $tier) => $dutch,
-                sprintf('Drop weapon, %+d Attack', $dropWeapon->attack - $dutch->attack()) => $dutch->with($dropWeapon),
-                sprintf('Drop armor, %+d Defense', $dropArmor->defense - $dutch->defense()) => $dutch->with($dropArmor),
-                'Drop weapon and armor' => $dutch->with($dropWeapon)->with($dropArmor),
+                sprintf("Dutch's tier %d, %s", $tier, self::kitName($best)) => $careful,
+                sprintf('Drop weapon, %+d Attack', $dropWeapon->attack - ($careful->weapon->attack ?? 0)) => $careful->with($dropWeapon),
+                sprintf('Drop armor, %+d Defense', $dropArmor->defense - ($careful->armor->defense ?? 0)) => $careful->with($dropArmor),
+                'Drop weapon and armor' => $careful->with($dropWeapon)->with($dropArmor),
+                'No kit' => $armory->dutchLoadout($level),
             ];
             foreach (KitKind::cases() as $kind) {
                 foreach (range(1, $rules->grades($kind)) as $grade) {
-                    if ($rules->gradeLevel($kind, $grade) <= $level) {
-                        $loadouts[self::kitLabel($kind, $grade, $rules->gradeBonus($kind, $grade))] = $dutch->with($armory->kit($kind, $grade));
+                    $kit = $armory->kit($kind, $grade);
+                    if ($kit->level <= $level && $kit->id !== $best?->id) {
+                        $loadouts[self::kitLabel($kind, $grade, $rules->gradeBonus($kind, $grade))] = $careful->with($kit);
                     }
                 }
             }
@@ -510,6 +637,14 @@ final class SimulateCommand
     }
 
     /**
+     * A kit item's kind and grade, like "Scope 2", or "no kit".
+     */
+    private static function kitName(?GearItem $kit): string
+    {
+        return $kit === null || $kit->kit === null ? 'no kit' : sprintf('%s %d', $kit->kit->label(), $kit->grade ?? 0);
+    }
+
+    /**
      * A kit grade in a few words, like "Scope 2: aimed shot +75% damage".
      */
     private static function kitLabel(KitKind $kind, int $grade, int $bonus): string
@@ -517,7 +652,7 @@ final class SimulateCommand
         return sprintf('%s %d: %s', $kind->label(), $grade, match ($kind) {
             KitKind::Scope => sprintf('aimed shot +%d%% damage', $bonus),
             KitKind::TraumaKit => sprintf('Bandage +%d%% of full health', $bonus),
-            KitKind::Insert => sprintf('Take cover +%d Defense', $bonus),
+            KitKind::Insert => sprintf('+%d Defense', $bonus),
             KitKind::Radio => sprintf('+%d%% events', $bonus),
         });
     }
@@ -545,7 +680,7 @@ final class SimulateCommand
         }
 
         $this->write($this->out, sprintf(
-            "\n## Backgrounds\n\n%s days per player at each of levels %s, added up, played as in Every level. The mechanic's edge is with Dutch,\nwhom the day simulator never visits, so the mechanic's row is the game with no bonus. Moved first is fights the cop moved first in, a day.\n\n",
+            "\n## Backgrounds\n\n%s days per player at each of levels %s, added up, played as in Every level. The mechanic's edge is with Dutch,\nwhom the day simulator never visits, so the mechanic's row is the game with no bonus: Careers shows the mechanic's trades. Moved first is\nfights the cop moved first in, a day.\n\n",
             Targets::number($days, 0),
             implode(', ', self::BACKGROUND_LEVELS),
         ));
@@ -570,8 +705,8 @@ final class SimulateCommand
     }
 
     /**
-     * The level table: the XP to reach each level, the player's numbers there wearing Dutch's tier,
-     * and each enemy role's numbers against them. Then the gear: each tier and kit grade.
+     * The level table: the XP to reach each level, the careful player's numbers there, and each
+     * enemy role's numbers against them. Then the gear and Dutch's prices: each tier and kit grade.
      */
     private function levelTable(Balance $balance, Catalog $catalog): void
     {
@@ -579,18 +714,19 @@ final class SimulateCommand
         $combat = CombatRules::fromBalance($balance);
         $armory = Armory::fromBalance($balance, $catalog);
         $gear = $armory->rules();
+        $shop = ShopRules::fromBalance($balance, $gear);
         $levels = $players->levels();
 
         $this->write($this->out, sprintf(
-            "\n## Levels\n\nThe XP to reach each level, and the player's numbers there wearing Dutch's tier for it. A level adds %d health, %d Attack\nand %d Defense. Each role's enemies are shown as health, Attack and Defense against a player of that level.\n\n",
+            "\n## Levels\n\nThe XP to reach each level, and the careful player's numbers there, in Dutch's weapon and armor for it and the best kit. A level\nadds %d health, %d Attack and %d Defense. Each role's enemies are shown as health, Attack and Defense against a player of that level.\n\n",
             $levels->step->health,
             $levels->step->attack,
             $levels->step->defense,
         ));
         $this->write($this->out, self::table(
-            ['Level', 'XP', 'Health', 'Attack', 'Defense', 'Tier', ...array_map(static fn (Role $role): string => $role->label(), Role::cases())],
+            ['Level', 'XP', 'Health', 'Attack', 'Defense', 'Tier', 'Kit', ...array_map(static fn (Role $role): string => $role->label(), Role::cases())],
             array_map(static function (int $level) use ($players, $combat, $levels, $armory): array {
-                $stats = $players->stats($level, null, $armory->dutchLoadout($level));
+                $stats = $players->stats($level, null, CarefulGear::loadout($armory, $level));
 
                 return [
                     (string) $level,
@@ -599,6 +735,7 @@ final class SimulateCommand
                     (string) $stats->attack,
                     (string) $stats->defense,
                     (string) ($stats->loadout->weapon->tier ?? 0),
+                    self::kitName($stats->loadout->kit),
                     ...array_map(static function (Role $role) use ($combat, $level): string {
                         $enemy = $combat->enemy($role, $level);
 
@@ -606,7 +743,7 @@ final class SimulateCommand
                     }, Role::cases()),
                 ];
             }, range(1, $levels->maxLevel)),
-            ['right', 'right', 'right', 'right', 'right', 'right', ...array_map(static fn (Role $role): string => 'right', Role::cases())],
+            ['right', 'right', 'right', 'right', 'right', 'right', 'left', ...array_map(static fn (Role $role): string => 'right', Role::cases())],
         ));
         $this->write($this->out, "\nEnemy growth: against a player of each level, every enemy's health and Attack as a percent of its level 1 numbers.\nDefense stays.\n\n");
         $this->write($this->out, self::table(
@@ -619,29 +756,53 @@ final class SimulateCommand
             ['right', 'right', 'right'],
         ));
         $this->write($this->out, sprintf(
-            "\nThe gear: what Dutch's weapon adds to Attack and his armor to Defense, at each tier, and a drop at the tier, which adds %d more.\nEach item needs its tier's level.\n\n",
+            "\nThe gear and Dutch's prices, in supplies: what Dutch's weapon adds to Attack and his armor to Defense, at each tier, and a drop at the tier,\n"
+            . "which adds %d more. Each item needs its tier's level. The captured piece is a drop on Dutch's shelf, at %d times his price for its slot.\n"
+            . "Dutch pays %d%% of his price for anything he buys, a drop included. The mechanic pays %d%% less and gets %d%% more.\n\n",
             $gear->dropBonus,
+            $shop->capturedTimes,
+            $shop->sellPercent,
+            $players->bonuses()->tradePercent(Background::Mechanic),
+            $players->bonuses()->tradePercent(Background::Mechanic),
         ));
         $this->write($this->out, self::table(
-            ['Tier', 'Level', "Dutch's weapon", "Dutch's armor", 'Drop weapon', 'Drop armor'],
-            array_map(static fn (int $tier): array => [
-                (string) $tier,
-                (string) $gear->tierLevel($tier),
-                sprintf('%+d Attack', $armory->dutch(Slot::Weapon, $tier)->attack),
-                sprintf('%+d Defense', $armory->dutch(Slot::Armor, $tier)->defense),
-                sprintf('%+d Attack', $armory->drop(Faction::Russia, Slot::Weapon, $tier)->attack),
-                sprintf('%+d Defense', $armory->drop(Faction::Russia, Slot::Armor, $tier)->defense),
-            ], range(1, $gear->tiers())),
-            ['right', 'right', 'right', 'right', 'right', 'right'],
+            ['Tier', 'Level', "Dutch's weapon", "Dutch's armor", 'Price: weapon, armor', 'Drop weapon', 'Drop armor', 'Captured: weapon, armor', 'Dutch pays: weapon, armor'],
+            array_map(static function (int $tier) use ($armory, $gear, $shop): array {
+                $weapon = $armory->dutch(Slot::Weapon, $tier);
+                $armor = $armory->dutch(Slot::Armor, $tier);
+                $dropWeapon = $armory->drop(Faction::Russia, Slot::Weapon, $tier);
+                $dropArmor = $armory->drop(Faction::Russia, Slot::Armor, $tier);
+
+                return [
+                    (string) $tier,
+                    (string) $gear->tierLevel($tier),
+                    sprintf('%+d Attack', $weapon->attack),
+                    sprintf('%+d Defense', $armor->defense),
+                    sprintf('%s, %s', Targets::number($shop->buyPrice($weapon, 0), 0), Targets::number($shop->buyPrice($armor, 0), 0)),
+                    sprintf('%+d Attack', $dropWeapon->attack),
+                    sprintf('%+d Defense', $dropArmor->defense),
+                    sprintf('%s, %s', Targets::number($shop->buyPrice($dropWeapon, 0), 0), Targets::number($shop->buyPrice($dropArmor, 0), 0)),
+                    sprintf('%s, %s', Targets::number($shop->sellPrice($weapon, 0), 0), Targets::number($shop->sellPrice($armor, 0), 0)),
+                ];
+            }, range(1, $gear->tiers())),
+            ['right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
         ));
-        $this->write($this->out, sprintf("\nKit: each grade, the level it needs and what it adds to its move. The pack holds %d items.\n\n", $gear->packSize));
+        $this->write($this->out, sprintf("\nKit: each grade, the level it needs, what it adds and Dutch's price. The pack holds %d items.\n\n", $gear->packSize));
         $rows = [];
         foreach (KitKind::cases() as $kind) {
             foreach (range(1, $gear->grades($kind)) as $grade) {
-                $rows[] = [$kind->label(), (string) $grade, (string) $gear->gradeLevel($kind, $grade), self::kitLabel($kind, $grade, $gear->gradeBonus($kind, $grade))];
+                $kit = $armory->kit($kind, $grade);
+                $rows[] = [
+                    $kind->label(),
+                    (string) $grade,
+                    (string) $gear->gradeLevel($kind, $grade),
+                    self::kitLabel($kind, $grade, $gear->gradeBonus($kind, $grade)),
+                    Targets::number($shop->buyPrice($kit, 0), 0),
+                    Targets::number($shop->sellPrice($kit, 0), 0),
+                ];
             }
         }
-        $this->write($this->out, self::table(['Kit', 'Grade', 'Level', 'Adds'], $rows, ['left', 'right', 'right', 'left']));
+        $this->write($this->out, self::table(['Kit', 'Grade', 'Level', 'Adds', 'Price', 'Dutch pays'], $rows, ['left', 'right', 'right', 'left', 'right', 'right']));
     }
 
     /**

@@ -68,7 +68,7 @@ final class BalanceTest extends TestCase
             self::assertGreaterThan(0, $balance->int($at . '.pay_percent'), $risk);
             self::assertSame(['scout', 'rifleman', 'specialist', 'heavy'], array_keys($balance->array($at . '.roles')), $risk);
         }
-        self::assertSame(50, $balance->int('patrol.risks.quiet.pay_percent'), 'Quiet pays half.');
+        self::assertSame(75, $balance->int('patrol.risks.quiet.pay_percent'), 'Quiet pays three quarters: enough to buy each tier on time.');
         self::assertSame(100, $balance->int('patrol.risks.patrol.pay_percent'));
         self::assertSame(200, $balance->int('patrol.risks.hunt.pay_percent'), 'Hunt pays double.');
 

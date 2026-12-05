@@ -70,8 +70,10 @@ Three prompts:
 2. Gear, drops and the other 16 enemies: the weapon, armor and kit slots, the 10-item pack, level
    requirements, the gear screen, enemy drops and all six factions on patrol. Real gear replaces the
    gear stand-in, and every player starts with tier 1. Done.
-3. Dutch's shop and the balance pass: buy and sell, fixed basics plus rotating stock at 0400, the
-   mechanic's better trades, prices from the simulator and the Phase 3 close.
+3. Dutch's shop and the balance pass: buy and sell, all of Dutch's own gear always on the shelf plus one
+   captured faction piece a day, changing at 0400 (decision 45), the mechanic's better trades, prices
+   from the simulator, and a balance pass for a careful player in Dutch's gear and the best kit
+   (decision 44). Done. The Phase 3 close-out is still to come.
 
 ### Decisions (Dec 4, 2026)
 

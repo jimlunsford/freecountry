@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * The Gear tab: who the player is, their stats with what gear adds, what they wear, what their pack
  * holds and their record. A worn item's Swap button lists the pack's items for its slot, with what
- * each would change. A pack item can be worn from there, or left behind after a confirm.
+ * each would change. A pack item can be worn from there, or left behind after a confirm. Worn kit
+ * can come off into the pack when it has room.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
@@ -20,6 +21,7 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
+use FreeCountry\Game\Gear\GearRefusal;
 use FreeCountry\Game\Gear\Slot;
 
 $inventory = $state->inventory;
@@ -70,18 +72,33 @@ foreach (Slot::cases() as $slot) {
     };
     if ($worn === null) {
         $bodyHtml .= '<div class="gear-item gear-item--empty"><h3 class="gear-item__name">No kit</h3>'
-            . '<p class="gear-item__card">Kit works through a move: a scope for Aim, a trauma kit for Bandage, a plate carrier insert for Take cover, or a radio for more events on patrol.</p>'
+            . '<p class="gear-item__card">Kit adds to a move or a number: a scope to Aim, a trauma kit to Bandage, a plate carrier insert to Defense, or a radio to the events on patrol.</p>'
             . $view->render('partials/gear-buttons', ['buttons' => [$swap]])
             . '</div>';
         continue;
+    }
+    // Kit can come off into the pack. A weapon or armor can only be swapped.
+    $buttons = [$swap];
+    if ($slot === Slot::Kit) {
+        $buttons[] = match (true) {
+            $blocked !== null => ['label' => 'Take off', 'disabled' => true, 'note' => $blocked->note()],
+            $inventory->packFull() => ['label' => 'Take off', 'disabled' => true, 'note' => GearRefusal::PackFull->note()],
+            default => [
+                'label' => 'Take off',
+                'post' => '/gear/take-off',
+                'fields' => ['item' => (string) $worn->id, 'id' => $worn->item->id],
+                'note' => 'Into your pack',
+            ],
+        };
     }
     $bodyHtml .= $view->render('partials/gear-item', [
         'item' => $worn->item,
         'text' => $text,
         'headingLevel' => 3,
+        'price' => '',
         'note' => '',
         'changes' => [],
-        'buttons' => [$swap],
+        'buttons' => $buttons,
     ]);
 }
 $bodyHtml .= '</div></section>';
@@ -114,6 +131,7 @@ foreach ($pack as $owned) {
         'item' => $item,
         'text' => $text,
         'headingLevel' => 3,
+        'price' => '',
         'note' => '',
         'changes' => [],
         'buttons' => $buttons,

@@ -226,9 +226,9 @@ shows the time left when the page loaded.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
 - Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, scene-aid-station,
-  scene-safehouse, portrait-placeholder, portrait-harlan, portrait-starikov, portrait-reyes, the seven
-  player portraits, the 24 enemy- images, missing, the five tab icons, icon-app and poster-landing
-  (the landing page's full-screen poster, 9:16).
+  scene-safehouse, scene-garage, portrait-placeholder, portrait-harlan, portrait-starikov,
+  portrait-reyes, portrait-dutch, the seven player portraits, the 24 enemy- images, missing, the five
+  tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
 - The player's portrait is named by background, like portrait-player-nurse. The gear screens show it.
 - Enemy art is 16:9, like a scene: it fills the feed at the top of the fight. It is named by enemy id,
   like enemy-halcon.
@@ -252,6 +252,7 @@ The placeholders that most need finished art, the most seen first:
   their own scenes later, by name.
 - **scene-patrol,** the patrol screen, and **scene-town,** the town.
 - **portrait-reyes** and **scene-aid-station,** where every loss ends and most days stop at least once.
+- **portrait-dutch** and **scene-garage,** Dutch's shop, where every tier's gear is bought.
 - **scene-safehouse,** the stash. Phase 5 adds the radio net to the same room.
 
 ## Screenshots
@@ -274,4 +275,7 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
   content-sample/.
 - Phase 3, prompt 2: a win's drop on the result screen (drop-phone.png), the gear screen with three items
   in the pack (gear-phone.png) and an armor swap with what it changes (gear-swap-phone.png), on a phone,
+  with content-sample/.
+- Phase 3, prompt 3: Dutch's shop for a mechanic at level 5 (shop-phone.png): his line, the captured
+  piece, the shelf with its arrows and the mechanic's prices, Later, and a pack item to sell, on a phone,
   with content-sample/.

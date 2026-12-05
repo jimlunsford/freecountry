@@ -24,9 +24,9 @@ use FreeCountry\Game\PlayerStats;
  * Attack every round, no supplies so no Bandage, and no falling back. Each fight at its plainest,
  * before any choice the player makes.
  *
- * It plays at one level: the player has that level's numbers, with no background, wearing Dutch's
- * weapon and armor for the level, with no kit, unless told otherwise, and the enemies have grown
- * to it.
+ * It plays at one level: the player has that level's numbers, with no background, wearing the
+ * careful player's gear for the level (CarefulGear: Dutch's weapon and armor and the best kit)
+ * unless told otherwise, and the enemies have grown to it.
  *
  * Risk changes which enemies a patrol meets and what a win pays, not how a fight goes. So each
  * enemy is fought once for all three risks, and a risk's results weigh each enemy by how often a
@@ -73,8 +73,8 @@ final class FightSimulator
     }
 
     /**
-     * Fight every enemy a patrol can meet $fights times, at a level, wearing $loadout: Dutch's
-     * weapon and armor for the level when null.
+     * Fight every enemy a patrol can meet $fights times, at a level, wearing $loadout: the careful
+     * player's gear for the level (CarefulGear) when null.
      *
      * @return list<EnemyFights> In the order config/enemies.php lists the enemies.
      */
@@ -89,7 +89,7 @@ final class FightSimulator
             $met += $this->patrolRules->enemyChances($risk, $this->catalog);
         }
 
-        $stats = $this->players->stats($level, null, $loadout ?? $this->armory->dutchLoadout($level));
+        $stats = $this->players->stats($level, null, $loadout ?? CarefulGear::loadout($this->armory, $level));
         $results = [];
         foreach ($this->catalog->enemies() as $enemy) {
             if (isset($met[$enemy->id])) {

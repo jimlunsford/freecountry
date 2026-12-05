@@ -12,9 +12,10 @@ use FreeCountry\Game\Dice;
 /**
  * The career simulator. A careful player plays day after day from level 1, each day as the day
  * simulator plays it, in one sitting. Their XP and levels grow as they go: a win that crosses a
- * mark levels them up on the spot, they wear Dutch's tier for their level, and the enemies grow
- * with them. It reports the day they reach each level, and the drops they would find in each
- * tier, on average over many careers.
+ * mark levels them up on the spot, and the enemies grow with them. They buy their gear from Dutch,
+ * wear the drops that beat it and sell the rest (DaySimulator::career()). It reports the day they
+ * reach each level, the drops they would find in each tier, and how soon after each tier's level
+ * they wear its weapon and armor, and after each kit level its kit, on average over many careers.
  */
 final class CareerSimulator
 {
@@ -35,18 +36,33 @@ final class CareerSimulator
 
     /**
      * Play $careers careers in this style, one after another, with a background (null for none).
+     * With $drops, wins drop gear as in the game. Without, the player buys all their gear from
+     * Dutch: the careful player the targets assume (decision 44).
      */
-    public function run(PlayStyle $style, int $careers, ?Background $background = null, int $maxDays = self::MAX_DAYS): CareerResults
+    public function run(PlayStyle $style, int $careers, ?Background $background = null, int $maxDays = self::MAX_DAYS, bool $drops = true): CareerResults
     {
         if ($careers < 1) {
             throw new \InvalidArgumentException('Play at least one career.');
         }
 
-        $list = [$this->days->career($style, $maxDays, $background)];
+        $list = [$this->days->career($style, $maxDays, $background, Sittings::One, $drops)];
         for ($career = 1; $career < $careers; $career++) {
-            $list[] = $this->days->career($style, $maxDays, $background);
+            $list[] = $this->days->career($style, $maxDays, $background, Sittings::One, $drops);
         }
 
-        return CareerResults::from($style, $background, $list, $this->days->players()->levels()->maxLevel, $this->days->armory()->rules()->tiers());
+        $gear = $this->days->armory()->rules();
+        $tierLevels = [];
+        foreach (range(1, $gear->tiers()) as $tier) {
+            $tierLevels[$tier] = $gear->tierLevel($tier);
+        }
+
+        return CareerResults::from(
+            $style,
+            $background,
+            $list,
+            $this->days->players()->levels()->maxLevel,
+            $tierLevels,
+            CarefulGear::kitLevels($this->days->armory()),
+        );
     }
 }

@@ -56,7 +56,7 @@ final class PatrolFlowTest extends AccountTestCase
         foreach ([
             'Pick your risk',
             '<span>Quiet</span>',
-            'Safer. Pays half.',
+            'Safer. Pays less.',
             '<span>Patrol</span>',
             'Normal risk. Normal pay.',
             '<span>Hunt</span>',

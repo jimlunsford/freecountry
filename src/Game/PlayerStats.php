@@ -56,7 +56,6 @@ final class PlayerStats
             $this->firstMovePercent,
             $this->loadout->kitBonus(KitKind::Scope),
             $this->loadout->kitBonus(KitKind::TraumaKit),
-            $this->loadout->kitBonus(KitKind::Insert),
         );
     }
 
@@ -69,7 +68,7 @@ final class PlayerStats
     }
 
     /**
-     * Defense without the armor: the base and what the levels add.
+     * Defense without the armor and a plate carrier insert: the base and what the levels add.
      */
     public function baseDefense(): int
     {

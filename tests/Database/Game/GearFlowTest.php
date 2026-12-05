@@ -109,7 +109,7 @@ final class GearFlowTest extends AccountTestCase
             '<th scope="row">Attack</th>',
             '<td class="readout">12</td>',
             '<td class="readout">13</td>',
-            '<td class="readout text-player">+1</td>',
+            '<td class="readout text-player"><span class="change-arrow" aria-hidden="true">↑</span> +1<span class="sr-only">, better</span></td>',
             'action="/gear/wear"',
             '<input type="hidden" name="item" value="' . $pistol->id . '">',
             '<input type="hidden" name="id" value="makarov-pm">',
@@ -150,8 +150,45 @@ final class GearFlowTest extends AccountTestCase
         $this->assertRedirect('/gear', $browser->post('/gear/wear', ['item' => (string) $kit->id, 'id' => 'first-aid-kit', 'worn' => '0']));
         $gear = $browser->get('/gear')->body;
         self::assertStringContainsString('Now wearing: Sample gear (first-aid-kit).', $gear);
-        self::assertStringNotContainsString('Into your pack', $gear);
+        self::assertStringNotContainsString('Into your pack:', $gear, 'Nothing came off.');
         self::assertStringNotContainsString('No kit', $gear);
+        self::assertStringContainsString('action="/gear/take-off"', $gear, 'Kit can come off again.');
+    }
+
+    public function testWornKitComesOffIntoThePackWhenItHasRoom(): void
+    {
+        $browser = $this->loggedIn(admin: true);
+        $this->give($browser, 'first-aid-kit');
+        $kit = $this->packed('first-aid-kit');
+        $this->assertRedirect('/gear', $browser->post('/gear/wear', ['item' => (string) $kit->id, 'id' => 'first-aid-kit', 'worn' => '0']));
+        $fields = ['item' => (string) $kit->id, 'id' => 'first-aid-kit'];
+
+        $this->assertRedirect('/gear', $browser->post('/gear/take-off', $fields));
+        $gear = $browser->get('/gear')->body;
+        self::assertStringContainsString('Took off: Sample gear (first-aid-kit). Your pack holds 1 of 10.', $gear);
+        self::assertStringContainsString('No kit', $gear);
+        self::assertStringNotContainsString('action="/gear/take-off"', $gear, 'Nothing worn to take off.');
+        self::assertNull($this->state()->inventory->worn(Slot::Kit));
+        self::assertSame(['first-aid-kit'], self::itemIds($this->state()->inventory->pack), 'The same row, in the pack now.');
+
+        // The same form again, as from a double tap or a reload.
+        $this->assertRedirect('/gear', $browser->post('/gear/take-off', $fields));
+        self::assertStringContainsString('That page was out of date: your gear had changed. Nothing moved. Here is where it stands.', $browser->get('/gear')->body);
+        self::assertSame(['first-aid-kit'], self::itemIds($this->state()->inventory->pack));
+
+        // Worn again with a full pack, it stays on, and the button says why.
+        $this->assertRedirect('/gear', $browser->post('/gear/wear', $fields + ['worn' => '0']));
+        for ($i = 0; $i < 10; $i++) {
+            $this->give($browser, 'makarov-pm');
+        }
+        $full = $browser->get('/gear')->body;
+        self::assertStringNotContainsString('action="/gear/take-off"', $full);
+        self::assertStringContainsString('<button class="btn btn--compact" type="button" aria-disabled="true"><span class="btn__label"><span>Take off</span><span class="btn__note">Pack is full</span></span></button>', $full);
+        $this->assertRedirect('/gear', $browser->post('/gear/take-off', $fields));
+        self::assertStringContainsString('Your pack is full: 10 of 10. Leave something to make room.', $browser->get('/gear')->body);
+        self::assertSame('first-aid-kit', $this->worn(Slot::Kit)->item->id);
+
+        $this->assertRedirect('/login', $this->browser()->post('/gear/take-off', $fields));
     }
 
     public function testAnItemAboveYourLevelCannotBeWorn(): void
@@ -252,7 +289,7 @@ final class GearFlowTest extends AccountTestCase
             '<span class="badge">Level 1</span>',
             '<span class="badge badge--loot">Russia</span>',
             'If you wear it',
-            '<td class="readout text-player">+1</td>',
+            '<td class="readout text-player"><span class="change-arrow" aria-hidden="true">↑</span> +1<span class="sr-only">, better</span></td>',
             'action="/gear/drop"',
             '<input type="hidden" name="take" value="wear">',
             '<input type="hidden" name="take" value="pack">',

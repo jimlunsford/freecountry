@@ -14,6 +14,7 @@ use FreeCountry\Controller\PageController;
 use FreeCountry\Controller\PatrolController;
 use FreeCountry\Controller\ResetController;
 use FreeCountry\Controller\SafehouseController;
+use FreeCountry\Controller\ShopController;
 use FreeCountry\Controller\StyleGuideController;
 use FreeCountry\Controller\TownController;
 use FreeCountry\Controller\VerifyController;
@@ -148,6 +149,7 @@ return static function (Router $router, App $app): void {
     $router->get('/gear', static fn (Request $request): Response => $gear()->show($request));
     $router->get('/gear/swap', static fn (Request $request): Response => $gear()->swap($request));
     $router->post('/gear/wear', static fn (Request $request): Response => $gear()->wear($request));
+    $router->post('/gear/take-off', static fn (Request $request): Response => $gear()->takeOff($request));
     $router->get('/gear/leave', static fn (Request $request): Response => $gear()->confirmLeave($request));
     $router->post('/gear/leave', static fn (Request $request): Response => $gear()->leave($request));
     $router->post('/gear/drop', static fn (Request $request): Response => $gear()->takeDrop($request));
@@ -165,6 +167,22 @@ return static function (Router $router, App $app): void {
     );
     $router->get('/aid-station', static fn (Request $request): Response => $aidStation()->show($request));
     $router->post('/aid-station/heal', static fn (Request $request): Response => $aidStation()->heal($request));
+
+    // Dutch's shop, the town's scavenger.
+    $shop = static fn (): ShopController => new ShopController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->playerStates(),
+        $app->patrols(),
+        $app->shop(),
+        new GearText($app->content(), $app->patrols()->combat()->rules()),
+        $app->content(),
+        $app->flash(),
+    );
+    $router->get('/shop', static fn (Request $request): Response => $shop()->show($request));
+    $router->post('/shop/buy', static fn (Request $request): Response => $shop()->buy($request));
+    $router->post('/shop/sell', static fn (Request $request): Response => $shop()->sell($request));
 
     // The safehouse and its stash.
     $safehouse = static fn (): SafehouseController => new SafehouseController(

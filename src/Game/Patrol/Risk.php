@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace FreeCountry\Game\Patrol;
 
 /**
- * The risk a player picks for a patrol. Quiet is safer and pays half; Hunt is harder and pays
- * double. config/balance.php holds each risk's numbers under patrol.risks.
+ * The risk a player picks for a patrol. Quiet is safer and pays less: three quarters of the
+ * supplies and a little over half the XP. Hunt is harder and pays double. config/balance.php holds
+ * each risk's numbers under patrol.risks.
  */
 enum Risk: string
 {
@@ -32,7 +33,7 @@ enum Risk: string
     public function note(): string
     {
         return match ($this) {
-            self::Quiet => 'Safer. Pays half.',
+            self::Quiet => 'Safer. Pays less.',
             self::Patrol => 'Normal risk. Normal pay.',
             self::Hunt => 'Harder. Pays double.',
         };

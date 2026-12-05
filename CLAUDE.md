@@ -129,11 +129,13 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
                         daily lines (DailyLine), the dice (Dice) and the healing numbers (HealingRules).
     Combat/             The fight engine: moves, hit and damage, the log. Never touches the database.
     Gear/               Gear: every item with its numbers (Armory, GearRules), what a player owns and wears
-                        (Inventories, Inventory, Loadout), and wearing, leaving and drops (PlayerGear),
-                        and why each can refuse (GearRefusal).
+                        (Inventories, Inventory, Loadout), and wearing, taking kit off, leaving and drops
+                        (PlayerGear), and why each can refuse (GearRefusal).
     Patrol/             Patrols: the risks, what a patrol runs into, events, and storing each fight.
-    Simulation/         The fight, day and career simulators behind bin/simulate, and the targets they
-                        check.
+    Shop/               Dutch's shop: the prices (ShopRules), the day's captured piece (CapturedPiece),
+                        buying and selling (Shop), and why each can refuse (ShopRefusal).
+    Simulation/         The fight, day and career simulators behind bin/simulate, the careful player's
+                        gear (CarefulGear), and the targets they check.
     Town/               The aid station and the stash, and why each can refuse (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
@@ -197,18 +199,32 @@ docs/                   Build plan, decisions, design, content format, the build
   starts: `enemy_growth` gives each level a percent of every enemy's level 1 health and Attack.
 - Gear: config/gear.php gives each item its slot and its tier or kit grade, and the gear section of
   config/balance.php gives each tier and grade its level and numbers (`Armory`). A weapon adds Attack,
-  armor Defense, and kit its bonus to one move. Every player's day carries what they own
-  (`PlayerState::$inventory`), read from player_gear. The first read of a player with no weapon or armor
-  on gives them Dutch's for their level's tier, so new players start in tier 1 and players from before
-  gear got the stand-in's tier. `$app->playerGear()` wears, leaves and takes drops. Each action is one
-  transaction that locks the player's day, then their patrol, then their gear, and refuses while a fight
-  or an event is open (GearRefusal says why). Every gear form carries the rows and ids the page showed,
+  armor Defense, and kit its bonus: a scope to Aim, a trauma kit to Bandage, an insert to Defense and a
+  radio to the events on patrol. Every player's day carries what they own (`PlayerState::$inventory`),
+  read from player_gear. The first read of a player with no weapon or armor on gives them Dutch's for
+  their level's tier, so new players start in tier 1 and players from before gear got the stand-in's
+  tier. `$app->playerGear()` wears, takes kit off, leaves and takes drops. Worn kit comes off into the
+  pack when it has room. A weapon or armor is only swapped, because an empty slot would get Dutch's
+  piece for free at the next read. Each action is one transaction that locks the player's day, then
+  their patrol, then their gear, and refuses while a fight or an event is open (GearRefusal says why). Every gear form carries the rows and ids the page showed,
   so a resent form or a second tab changes nothing. Gear never breaks, and a loss never takes it.
 - Drops: a win drops gear one time in `gear.drop_one_in` at its risk: the beaten enemy's side's weapon or
   armor, at the tier for the player's level. The drop waits on the patrol until the player wears, packs
   or leaves it, and no new patrol starts until then.
-- Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulator tests hold
-  the Phase 2 and Phase 3 targets, and docs/decisions.md keeps the latest results tables.
+- Dutch's shop: `$app->shop()` buys and sells. Each trade is one transaction that locks the player's day,
+  then their patrol, then their gear, and refuses while a fight or an event is open (ShopRefusal says
+  why). Out until 0400 doesn't close it. Every shop form carries what the page showed: a buy its item,
+  price, supplies carried and stashed, pack count, game day and what's worn in the slot, and a sale its
+  row, id and supplies carried. A form that doesn't match changes nothing. A buy pays from carried
+  supplies first, then the stash. A sale takes only a pack item, never worn gear or a waiting drop, and
+  pays into carried supplies. The prices are in the shop section of config/balance.php (`ShopRules`).
+  The mechanic's `trade_percent` works both ways. The captured piece comes from the game day alone
+  (`CapturedPiece`), so every player sees the same side and slot at their own tier, and
+  `player_state.captured_on` allows one a game day.
+- Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulators play a
+  careful player in Dutch's weapon and armor for their level and the best kit (`CarefulGear`, decision
+  44), and the careers buy it all at Dutch's. The simulator tests hold the Phase 2 and Phase 3 targets,
+  and docs/decisions.md keeps the latest results tables.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
   checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
   reading a new id, add it there and add a placeholder file to content-sample/.

@@ -201,11 +201,11 @@ final class PatrolRulesTest extends TestCase
         $rules = self::rules();
         $found = new Outcome(gainSupplies: Size::Medium);
 
-        // events.supplies.medium is 12.
-        self::assertSame(6, $rules->apply($found, Risk::Quiet, 100, 100, 0)->supplies);
+        // events.supplies.medium is 12. Quiet pays three quarters: 9.
+        self::assertSame(9, $rules->apply($found, Risk::Quiet, 100, 100, 0)->supplies);
         self::assertSame(12, $rules->apply($found, Risk::Patrol, 100, 100, 0)->supplies);
         self::assertSame(24, $rules->apply($found, Risk::Hunt, 100, 100, 0)->supplies);
-        self::assertSame(3, $rules->apply(new Outcome(gainSupplies: Size::Small), Risk::Quiet, 100, 100, 0)->supplies, 'Half of 5 rounds up.');
+        self::assertSame(4, $rules->apply(new Outcome(gainSupplies: Size::Small), Risk::Quiet, 100, 100, 0)->supplies, 'Three quarters of 5 is 3.75: 4.');
     }
 
     public function testLostSuppliesComeOutOfCarriedSuppliesAndNeverGoBelowZero(): void
@@ -248,7 +248,7 @@ final class PatrolRulesTest extends TestCase
         $quiet = $rules->reward($rifleman, Risk::Quiet);
         $hunt = $rules->reward($rifleman, Risk::Hunt);
 
-        self::assertSame([9, 23], [$quiet->xp, $quiet->supplies], 'XP at 60 percent, supplies at half, with halves rounded up.');
+        self::assertSame([9, 34], [$quiet->xp, $quiet->supplies], 'XP at 60 percent, supplies at three quarters, each to the nearest whole number.');
         self::assertSame([15, 45], [$rules->reward($rifleman, Risk::Patrol)->xp, $rules->reward($rifleman, Risk::Patrol)->supplies]);
         self::assertSame([30, 90], [$hunt->xp, $hunt->supplies]);
         self::assertSame(0, $quiet->health);
@@ -268,12 +268,12 @@ final class PatrolRulesTest extends TestCase
     {
         $rules = self::rules();
 
-        self::assertSame(50, $rules->payPercent(Risk::Quiet));
+        self::assertSame(75, $rules->payPercent(Risk::Quiet));
         self::assertSame(60, $rules->xpPercent(Risk::Quiet), 'A Quiet day earns about half a Patrol day\'s XP.');
         self::assertSame(100, $rules->xpPercent(Risk::Patrol));
         self::assertSame(200, $rules->xpPercent(Risk::Hunt));
         self::assertSame(18, $rules->xp(Risk::Quiet, 30));
-        self::assertSame(15, $rules->pay(Risk::Quiet, 30));
+        self::assertSame(23, $rules->pay(Risk::Quiet, 30), '75 percent of 30 is 22.5, rounded up.');
     }
 
     public function testEveryBadNumberIsNamed(): void

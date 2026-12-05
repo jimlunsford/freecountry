@@ -17,23 +17,36 @@ use FreeCountry\Game\Combat\MoveResult;
 use FreeCountry\Game\Dice;
 use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\GearItem;
 use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\PatrolRules;
+use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerRules;
-use FreeCountry\Game\PlayerStats;
+use FreeCountry\Game\Shop\ShopRules;
 
 /**
  * The day simulator. A careful player plays day after day, each day's patrols in one sitting with
  * no natural healing (the worst case, which the targets use), or in two sittings with natural
  * healing in the gap between them. A day ends early at a lost fight.
  *
- * run() plays at one level, wearing Dutch's weapon and armor for it, with no kit, unless told
- * otherwise, against enemies grown to that level. career() starts at level 1 and grows: a win that
- * crosses a mark levels the player up on the spot, as in the game, and they put on Dutch's next
- * tier when they reach its level. The simulators never buy gear or wear drops: they count the drops
- * a player would find, by each win's drop chance.
+ * run() plays at one level, wearing Dutch's weapon and armor for it and the best kit for it
+ * (CarefulGear, decision 44), unless told otherwise, against enemies grown to that level. It never
+ * shops and never finds a drop: it counts the drops a player would find, by each win's drop chance.
+ *
+ * career() starts at level 1 in the starting gear, Dutch's tier 1 weapon and armor, and grows: a
+ * win that crosses a mark levels the player up on the spot, as in the game. It plays the economy:
+ *
+ * - Back in town, after the aid station, they shop at Dutch's: the tier's weapon, then its armor,
+ *   then the best kit for their level, each when it beats what they wear. They buy in that order,
+ *   each only when it leaves them a full heal and their bandage reserve, and save for the next one
+ *   before buying anything after it. They sell what comes off.
+ * - A win drops gear one time in gear.drop_one_in, as in the game. They wear a drop that beats
+ *   what they wear and sell what comes off, or sell the drop.
+ *
+ * It still counts the drops by each win's chance too, so the drop pace has no dice in it.
  *
  * Each day starts at full health, after the 0400 reset. Supplies carry over from day to day: the
  * first day starts with the starting supplies and an empty stash. Careful means:
@@ -49,16 +62,17 @@ use FreeCountry\Game\PlayerStats;
  *   shooting now (AimPlan), and then take the aimed shot, even under the low-health line: a
  *   Bandage would lose the aim. Without a scope they never aim.
  * - They never take cover: it trades their shot for a weaker enemy hit, and the fight then lasts a
- *   round longer, so it never pays, insert or not.
+ *   round longer, so it never pays.
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
  *
  * A loss takes what they carry. The stash is safe. A background's bonus counts wherever the game
- * counts it: in fights, at the aid station, on a win's supplies and in events. So does kit: a
- * trauma kit in every Bandage, and a radio in every patrol's event chance.
+ * counts it: in fights, at the aid station, on a win's supplies, in events and at Dutch's. So does
+ * kit: a trauma kit in every Bandage, an insert in every enemy hit, and a radio in every patrol's
+ * event chance.
  *
- * It runs the game's own rules: the same encounter, event, fight, level and healing code the
- * screens use.
+ * It runs the game's own rules: the same encounter, event, fight, level, healing and price code
+ * the screens use.
  */
 final class DaySimulator
 {
@@ -92,6 +106,7 @@ final class DaySimulator
         private readonly Dice $dice,
         private readonly int $patrolsPerDay,
         private readonly int $startingSupplies,
+        private readonly ShopRules $shop,
     ) {
     }
 
@@ -100,16 +115,19 @@ final class DaySimulator
      */
     public static function fromBalance(Balance $balance, Catalog $catalog, Dice $dice): self
     {
+        $armory = Armory::fromBalance($balance, $catalog);
+
         return new self(
             new Combat(CombatRules::fromBalance($balance), $dice),
             PatrolRules::fromBalance($balance),
             HealingRules::fromBalance($balance),
             PlayerRules::fromBalance($balance),
-            Armory::fromBalance($balance, $catalog),
+            $armory,
             $catalog,
             $dice,
             $balance->int('patrol.per_day'),
             $balance->int('economy.starting_supplies'),
+            ShopRules::fromBalance($balance, $armory->rules()),
         );
     }
 
@@ -123,6 +141,11 @@ final class DaySimulator
         return $this->armory;
     }
 
+    public function shop(): ShopRules
+    {
+        return $this->shop;
+    }
+
     /**
      * Supplies the careful player carries on patrol.
      */
@@ -132,9 +155,17 @@ final class DaySimulator
     }
 
     /**
+     * Supplies the careful player keeps after a buy at Dutch's: a full heal and the bandage reserve.
+     */
+    public function keep(): int
+    {
+        return $this->healing->aidStationFullHeal + $this->reserve();
+    }
+
+    /**
      * Play $days days in a row at one level, in this style, with a background (null for none),
-     * wearing $loadout: Dutch's weapon and armor for the level, with no kit, when null. XP adds up,
-     * but the level stays.
+     * wearing $loadout: the careful player's gear for the level (CarefulGear: Dutch's weapon and
+     * armor and the best kit) when null. XP adds up, but the level stays.
      */
     public function run(
         PlayStyle $style,
@@ -148,10 +179,11 @@ final class DaySimulator
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
-        $loadout ??= $this->armory->dutchLoadout($level);
+        $loadout ??= CarefulGear::loadout($this->armory, $level);
         $player = new SimulatedPlayer($this->players->stats($level, $background, $loadout), $this->startingSupplies);
         $totals = self::TOTALS;
-        for ($day = 0; $day < $days; $day++) {
+        for ($day = 1; $day <= $days; $day++) {
+            $player->day = $day;
             $this->day($style, $sittings, $player, $totals, false);
         }
 
@@ -183,37 +215,59 @@ final class DaySimulator
     }
 
     /**
-     * One career: from level 1, day after day, until the top level or $maxDays. A win that
-     * crosses a mark levels the player up on the spot, and they wear Dutch's tier for their level.
-     * It counts the drops they would find in each tier.
+     * One career: from level 1 in the starting gear, day after day, until the top level or
+     * $maxDays. A win that crosses a mark levels the player up on the spot. They shop at Dutch's.
+     * With $drops, a win can drop gear as in the game: they wear a drop that beats what they wear
+     * and sell the rest. Without, no drop falls, and they buy all their gear from Dutch (decision
+     * 44). Either way it counts the drops they would find in each tier, by each win's chance, and
+     * the day they first wear each tier's weapon and armor and each kit level's kit.
      */
-    public function career(PlayStyle $style, int $maxDays, ?Background $background = null, Sittings $sittings = Sittings::One): Career
+    public function career(PlayStyle $style, int $maxDays, ?Background $background = null, Sittings $sittings = Sittings::One, bool $drops = true): Career
     {
         if ($maxDays < 1) {
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
         $player = new SimulatedPlayer($this->players->stats(1, $background, $this->armory->dutchLoadout(1)), $this->startingSupplies);
+        $player->findsDrops = $drops;
+        $this->noteGear($player);
         $reached = [1 => 0];
         $totals = self::TOTALS;
         $top = $this->players->levels()->maxLevel;
-        $day = 0;
-        while ($day < $maxDays && $player->stats->level < $top) {
-            $day++;
+        while ($player->day < $maxDays && $player->stats->level < $top) {
+            $player->day++;
             $this->day($style, $sittings, $player, $totals, true);
             for ($level = 2; $level <= $player->stats->level; $level++) {
-                $reached[$level] ??= $day;
+                $reached[$level] ??= $player->day;
             }
         }
 
-        return new Career($style, $background, $reached, $day, $totals['xp'], $totals['lost'], $player->drops);
+        return new Career(
+            $style,
+            $background,
+            $reached,
+            $player->day,
+            $totals['xp'],
+            $totals['lost'],
+            $player->drops,
+            $player->weaponDays,
+            $player->armorDays,
+            $player->kitDays,
+            $player->spent,
+            $player->sold,
+            $player->bought,
+            $player->dropsWorn,
+            $player->dropsSold,
+            $totals['earned'] - $totals['healCost'] - $totals['bandageCost'] - $totals['suppliesLost'],
+        );
     }
 
     /**
      * @param array<string, int> $totals Added to.
-     * @param bool $grows True when a win that crosses a mark levels the player up.
+     * @param bool $career True in a career: a win that crosses a mark levels the player up, a win
+     *     can drop gear, and they shop at Dutch's.
      */
-    private function day(PlayStyle $style, Sittings $sittings, SimulatedPlayer $player, array &$totals, bool $grows): void
+    private function day(PlayStyle $style, Sittings $sittings, SimulatedPlayer $player, array &$totals, bool $career): void
     {
         $stashedBefore = $player->stashed;
         $player->health = $player->stats->maxHealth;
@@ -226,7 +280,7 @@ final class DaySimulator
                 $maxHealth = $player->stats->maxHealth;
                 $player->health = min($maxHealth, $player->health + $this->healing->naturalHealing(Sittings::GAP_MINUTES * 60, $maxHealth));
             }
-            $this->inTown($player, $totals);
+            $this->inTown($player, $totals, $career);
 
             $totals['patrols']++;
             $risk = $style->risk($patrol);
@@ -269,8 +323,11 @@ final class DaySimulator
             $totals['earned'] += $reward->supplies;
             $player->carried += $reward->supplies;
             $player->xp += $reward->xp;
-            if ($grows) {
+            if ($career) {
                 $this->levelUp($player);
+                if ($player->findsDrops) {
+                    $this->drop($player, $enemy, $risk);
+                }
             }
             // The drop a win would bring, at the tier for the level after it: its chance, so the count
             // is exact and no die is rolled.
@@ -285,7 +342,7 @@ final class DaySimulator
 
     /**
      * Level the player up when their XP has crossed a mark: full health grows, and current health
-     * by the same amount.
+     * by the same amount. They keep what they wear until they buy better.
      */
     private function levelUp(SimulatedPlayer $player): void
     {
@@ -294,17 +351,135 @@ final class DaySimulator
             return;
         }
 
-        $stats = $this->players->stats($level, $player->stats->background, $this->armory->dutchLoadout($level));
+        $stats = $this->players->stats($level, $player->stats->background, $player->stats->loadout);
         $player->health = min($stats->maxHealth, $player->health + $stats->maxHealth - $player->stats->maxHealth);
         $player->stats = $stats;
     }
 
     /**
-     * Back in town: heal under half health, then keep the bandage reserve on hand.
+     * A win's drop, in a career: one win in gear.drop_one_in at the risk, the beaten enemy's side's
+     * weapon or armor at even odds, at the tier for the level after the win, as in the game. They
+     * wear it when it beats what they wear and sell what comes off, or sell it.
+     */
+    private function drop(SimulatedPlayer $player, Enemy $enemy, Risk $risk): void
+    {
+        $rules = $this->armory->rules();
+        $oneIn = $rules->dropOneIn($risk);
+        if ($oneIn <= 0 || $this->dice->roll(1, $oneIn) !== 1) {
+            return;
+        }
+
+        $slot = $this->dice->one([Slot::Weapon, Slot::Armor]);
+        $item = $this->armory->drop($enemy->faction, $slot, $rules->tier($player->stats->level));
+        if ($this->beats($player->stats->loadout, $item)) {
+            $this->wear($player, $item);
+            $player->dropsWorn++;
+        } else {
+            $this->sell($player, $item);
+            $player->dropsSold++;
+        }
+    }
+
+    /**
+     * At Dutch's, in a career: the tier's weapon, then its armor, then the best kit for the level,
+     * each when it beats what they wear. They buy in that order, each only when it leaves them a
+     * full heal and their bandage reserve, and save for the next one before buying anything after
+     * it. They pay from what they carry first, then the stash, as in the game.
+     */
+    private function atDutchs(SimulatedPlayer $player): void
+    {
+        $level = $player->stats->level;
+        $tier = $this->armory->rules()->tier($level);
+        $wants = [$this->armory->dutch(Slot::Weapon, $tier), $this->armory->dutch(Slot::Armor, $tier), CarefulGear::kit($this->armory, $level)];
+        $trade = $this->players->bonuses()->tradePercent($player->stats->background);
+        foreach ($wants as $item) {
+            if ($item === null || !$this->beats($player->stats->loadout, $item)) {
+                continue;
+            }
+            $price = $this->shop->buyPrice($item, $trade);
+            if ($player->carried + $player->stashed - $price < $this->keep()) {
+                return;
+            }
+
+            $fromCarried = min($player->carried, $price);
+            $player->carried -= $fromCarried;
+            $player->stashed -= $price - $fromCarried;
+            $player->spent += $price;
+            $player->bought++;
+            $this->wear($player, $item);
+        }
+    }
+
+    /**
+     * True when the item beats what the player wears in its slot: more Attack for a weapon, more
+     * Defense for armor, and for kit, the best kit for their level in place of another.
+     */
+    private function beats(Loadout $loadout, GearItem $item): bool
+    {
+        $worn = $loadout->in($item->slot);
+
+        return match ($item->slot) {
+            Slot::Weapon => $item->attack > ($worn->attack ?? 0),
+            Slot::Armor => $item->defense > ($worn->defense ?? 0),
+            Slot::Kit => $worn?->id !== $item->id,
+        };
+    }
+
+    /**
+     * Wear an item in place of what the player wears in its slot, and sell what comes off.
+     */
+    private function wear(SimulatedPlayer $player, GearItem $item): void
+    {
+        $off = $player->stats->loadout->in($item->slot);
+        $player->stats = $this->players->stats($player->stats->level, $player->stats->background, $player->stats->loadout->with($item));
+        if ($off !== null) {
+            $this->sell($player, $off);
+        }
+        $this->noteGear($player);
+    }
+
+    /**
+     * Sell an item to Dutch. What he pays goes to carried supplies.
+     */
+    private function sell(SimulatedPlayer $player, GearItem $item): void
+    {
+        $price = $this->shop->sellPrice($item, $this->players->bonuses()->tradePercent($player->stats->background));
+        $player->carried += $price;
+        $player->sold += $price;
+    }
+
+    /**
+     * Note the day the player first wears each tier's weapon and armor, or better, and each kit
+     * level's kit: the best kit for that level, or a newer one.
+     */
+    private function noteGear(SimulatedPlayer $player): void
+    {
+        $loadout = $player->stats->loadout;
+        foreach (range(1, $this->armory->rules()->tiers()) as $tier) {
+            if ($loadout->attack() >= $this->armory->dutch(Slot::Weapon, $tier)->attack) {
+                $player->weaponDays[$tier] ??= $player->day;
+            }
+            if (($loadout->armor->defense ?? 0) >= $this->armory->dutch(Slot::Armor, $tier)->defense) {
+                $player->armorDays[$tier] ??= $player->day;
+            }
+        }
+        $kit = $loadout->kit;
+        if ($kit !== null) {
+            foreach (CarefulGear::kitLevels($this->armory) as $level) {
+                if ($level <= $kit->level) {
+                    $player->kitDays[$level] ??= $player->day;
+                }
+            }
+        }
+    }
+
+    /**
+     * Back in town: heal under half health, shop at Dutch's in a career, then keep the bandage
+     * reserve on hand.
      *
      * @param array<string, int> $totals Added to.
      */
-    private function inTown(SimulatedPlayer $player, array &$totals): void
+    private function inTown(SimulatedPlayer $player, array &$totals, bool $career): void
     {
         $maxHealth = $player->stats->maxHealth;
         if ($player->health * 2 < $maxHealth) {
@@ -324,6 +499,9 @@ final class DaySimulator
             }
         }
 
+        if ($career) {
+            $this->atDutchs($player);
+        }
         $this->keepReserve($player);
     }
 

@@ -11,9 +11,11 @@ declare(strict_types=1);
  * The balance pass in Phase 2, prompt 3, checked every number the simulators play against the
  * Phase 2 targets and kept them. Phase 3, prompt 1 added levels, the gear budget, enemy growth and
  * the background bonuses, and tuned them to the Phase 3 targets. Phase 3, prompt 2 added drops,
- * the pack, kit and the faction mix. docs/decisions.md has the targets and the results. After
- * changing a number, run bin/simulate. "Starter" still marks the first guesses no target checks:
- * Aim, Take cover, Fall back, the starting supplies and the kit grades.
+ * the pack, kit and the faction mix. Phase 3, prompt 3 added Dutch's prices, played the economy in
+ * the career simulator, and retuned enemy growth, the enemies' Attack and Quiet's pay for a careful
+ * player who wears Dutch's gear and the best kit for their level (decision 44). docs/decisions.md
+ * has the targets and the results. After changing a number, run bin/simulate. "Starter" still
+ * marks the first guesses no target checks: Aim, Take cover, Fall back and the starting supplies.
  * Use the 24-hour clock for times, written as four digits: "0400", not "4 a.m.".
  */
 
@@ -35,13 +37,17 @@ return [
         //                  Supplies found in events are paid the same way. Losses are never scaled.
         //   xp_percent     What a win pays in XP, in percent of the enemy's XP below. Quiet's is a
         //                  little over half, so a Quiet day earns about half a Patrol day's XP.
+        //                  Quiet's pay_percent is higher, so a Quiet player, levelling at half
+        //                  the pace, still buys each tier's gear around the day they reach it.
         //   roles          How often each enemy role shows up, by weight. A weight of 0
         //                  means never. The weights don't need to add up to 100.
         'risks' => [
-            // Safer and pays half: mostly scouts.
+            // Safer and pays less: three quarters of the supplies and 60 percent of the XP. Mostly
+            // scouts. At 70 percent of the supplies a Quiet player still keeps up with Dutch's
+            // prices; at 66 they fall behind by days.
             'quiet' => [
                 'event_percent' => 25,
-                'pay_percent' => 50,
+                'pay_percent' => 75,
                 'xp_percent' => 60,
                 'roles' => ['scout' => 55, 'rifleman' => 25, 'specialist' => 15, 'heavy' => 5],
             ],
@@ -141,16 +147,16 @@ return [
         'pack_size' => 10,
         // Kit: each kind's grades, lowest first. level is the level a player needs to wear the
         // grade. Three grades come in at levels 1, 5 and 9, two at levels 3 and 7, so every gear
-        // level is a tier's level. The other number is what the grade adds to its move:
+        // level is a tier's level. The other number is what the grade adds:
         //   scope       aim_damage_percent    to an aimed shot's extra damage (combat.aim_damage_percent)
         //   trauma-kit  bandage_heal_percent  to a Bandage's heal, in percent of full health
-        //   insert      cover_defense         to the Defense Take cover adds (combat.cover_defense)
+        //   insert      defense               to Defense, in every round, as armor's does
         //   radio       event_percent         to every risk's event chance, in percent
-        // At levels 1, 5 and 10, a scope's grades take about 2, 4 and 6 points off a careful Patrol
-        // player's days lost, and a trauma kit's about 1, 4 and 5: a grade 2 is worth about a drop.
-        // The careful player never takes cover, so the insert changes nothing for them, and the
-        // radio trades a little XP for a little safety. bin/simulate gear has the tables. Phase 3,
-        // prompt 3's balance pass prices kit and decides whether the targets assume it.
+        // The targets assume the best kit for the level (decision 44): a scope at levels 1 and 2,
+        // 5 and 6, and 9 and 10, and an insert at 3 and 4, and 7 and 8, the newest grade at each.
+        // With no kit a careful Patrol player loses about 6, 6 and 11 points more of their days
+        // at levels 1, 5 and 10. The trauma kit is next best, and the radio trades a little XP
+        // for a little safety. bin/simulate gear has the tables.
         'kit' => [
             'scope' => [
                 1 => ['level' => 1, 'aim_damage_percent' => 50],
@@ -163,8 +169,8 @@ return [
                 3 => ['level' => 9, 'bandage_heal_percent' => 3],
             ],
             'insert' => [
-                1 => ['level' => 3, 'cover_defense' => 5],
-                2 => ['level' => 7, 'cover_defense' => 10],
+                1 => ['level' => 3, 'defense' => 1],
+                2 => ['level' => 7, 'defense' => 2],
             ],
             'radio' => [
                 1 => ['level' => 1, 'event_percent' => 5],
@@ -178,8 +184,10 @@ return [
         // Each background's small bonus. None should be the obvious pick: bin/simulate checks
         // days lost, XP and supplies for each one. The fight bonuses are the smallest because a
         // fight edge cuts days lost fast: 10 percent would cut them by about 2 in 5.
-        // Mechanic: better trades with Dutch, this many percent. Recorded now; Phase 3, prompt 3
-        // wires it into Dutch's prices.
+        // Mechanic: better trades with Dutch, this many percent both ways: they pay this many
+        // percent less for what they buy and get this many percent more for what they sell, each
+        // rounded to the nearest whole supply, halves up. Dutch still never pays a mechanic as
+        // much as he charges, so no trade makes supplies.
         'mechanic' => ['trade_percent' => 10],
         // Nurse: the aid station heals this many percent more for the same supplies.
         'nurse' => ['heal_percent' => 20],
@@ -233,11 +241,13 @@ return [
     'enemies' => [
         // Each role's numbers against a level 1 player. Every enemy of a role uses them: roles
         // differ only in their numbers. XP and supplies are what a win pays on Patrol, at every
-        // level. Quiet and Hunt scale them by their xp_percent and pay_percent.
-        'scout' => ['health' => 24, 'attack' => 8, 'defense' => 2, 'xp' => 10, 'supplies' => 30],
+        // level. Quiet and Hunt scale them by their xp_percent and pay_percent. Phase 3, prompt 3
+        // raised the scout's, the specialist's and the heavy's Attack by 1, for the kit the
+        // careful player now wears.
+        'scout' => ['health' => 24, 'attack' => 9, 'defense' => 2, 'xp' => 10, 'supplies' => 30],
         'rifleman' => ['health' => 30, 'attack' => 13, 'defense' => 3, 'xp' => 15, 'supplies' => 45],
-        'specialist' => ['health' => 32, 'attack' => 15, 'defense' => 4, 'xp' => 20, 'supplies' => 55],
-        'heavy' => ['health' => 36, 'attack' => 20, 'defense' => 5, 'xp' => 30, 'supplies' => 70],
+        'specialist' => ['health' => 32, 'attack' => 16, 'defense' => 4, 'xp' => 20, 'supplies' => 55],
+        'heavy' => ['health' => 36, 'attack' => 21, 'defense' => 5, 'xp' => 30, 'supplies' => 70],
     ],
 
     'enemy_growth' => [
@@ -247,27 +257,57 @@ return [
         // role. It runs from level 2 to player.max_level, and no number is below the level
         // before's. bin/simulate shows each role's numbers at each level.
         // The player's health and Defense multiply each other, so they get tougher faster with
-        // each level, and enemy Attack has to climb faster too: to about 2.85 times by level 10.
+        // each level, and enemy Attack has to climb faster too: to 3 times by level 10.
         // Its steps are bigger at the levels where a new gear tier comes in (3, 5, 7 and 9),
         // because the player gets more there. Health keeps a fight at about the same number of
-        // rounds. Tuned with bin/simulate so no level above 1 runs harder than level 1, and most
-        // run a little easier: a step of 1 in a heavy's Attack moves days lost by about a sixth,
-        // so small changes here matter.
-        2 => ['health' => 115, 'attack' => 111],
-        3 => ['health' => 131, 'attack' => 135],
-        4 => ['health' => 142, 'attack' => 150],
-        5 => ['health' => 155, 'attack' => 173],
-        6 => ['health' => 164, 'attack' => 194],
-        7 => ['health' => 177, 'attack' => 219],
-        8 => ['health' => 191, 'attack' => 238],
-        9 => ['health' => 207, 'attack' => 264],
-        10 => ['health' => 220, 'attack' => 285],
+        // rounds. Tuned with bin/simulate, for a careful player in Dutch's gear and the best kit
+        // for the level, so no level above 1 runs harder than level 1, and most run a little
+        // easier: a step of 1 in a heavy's Attack moves days lost by about a sixth, so small
+        // changes here matter.
+        2 => ['health' => 115, 'attack' => 108],
+        3 => ['health' => 131, 'attack' => 134],
+        4 => ['health' => 142, 'attack' => 149],
+        5 => ['health' => 155, 'attack' => 178],
+        6 => ['health' => 164, 'attack' => 197],
+        7 => ['health' => 177, 'attack' => 226],
+        8 => ['health' => 191, 'attack' => 240],
+        9 => ['health' => 207, 'attack' => 278],
+        10 => ['health' => 220, 'attack' => 300],
     ],
 
     'economy' => [
         // Supplies are the only currency. There is no money.
         // Starter. Supplies a new player starts with, carried.
         'starting_supplies' => 50,
+    ],
+
+    'shop' => [
+        // Dutch's prices, in supplies (decision 45). Tuned with bin/simulate careers: a careful
+        // player on any risk, saving from day one, buys each tier's weapon and armor within about
+        // a day of reaching its level, and the best kit within about 2 days of its level.
+        // His weapon and his armor at each tier of gear.tiers.
+        'tiers' => [
+            1 => ['weapon' => 100, 'armor' => 100],
+            2 => ['weapon' => 250, 'armor' => 250],
+            3 => ['weapon' => 600, 'armor' => 600],
+            4 => ['weapon' => 700, 'armor' => 700],
+            5 => ['weapon' => 850, 'armor' => 850],
+        ],
+        // Each kit grade, by kind, lowest grade first, as in gear.kit.
+        'kit' => [
+            'scope' => [1 => 50, 2 => 350, 3 => 550],
+            'trauma-kit' => [1 => 50, 2 => 350, 3 => 550],
+            'insert' => [1 => 200, 2 => 450],
+            'radio' => [1 => 50, 2 => 350, 3 => 550],
+        ],
+        // The captured piece: this many times Dutch's price for its slot at its tier. A saving
+        // goal, not an every-tier buy: at tier 3 and up it costs a careful Patrol player about 10
+        // to 14 days of what they keep, and a Quiet player 16 to 23.
+        'captured_times' => 4,
+        // What Dutch pays for an item, in percent of his price for its tier or grade, for the
+        // gear a player outgrows and the drops they don't wear. A drop has the price of Dutch's
+        // piece for its slot at its tier.
+        'sell_percent' => 30,
     ],
 
     'events' => [

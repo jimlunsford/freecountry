@@ -24,14 +24,15 @@ use FreeCountry\View\View;
 /**
  * The Gear tab, and what a player does with a win's drop.
  *
- *   GET  /gear         Who the player is, their stats, what they wear and what their pack holds.
- *   GET  /gear/swap    ?slot=weapon, armor or kit: the pack's items for that slot, each with what
- *                      wearing it changes, as numbers, and a button to wear it.
- *   POST /gear/wear    Wear an item from the pack. What was worn goes in the pack.
- *   GET  /gear/leave   ?item=<row id>: the confirm before an item is left behind. &back=result
- *                      comes back to the result screen, to make room for a drop.
- *   POST /gear/leave   Leave an item from the pack behind.
- *   POST /gear/drop    Wear, pack or leave the drop on the result screen.
+ *   GET  /gear           Who the player is, their stats, what they wear and what their pack holds.
+ *   GET  /gear/swap      ?slot=weapon, armor or kit: the pack's items for that slot, each with
+ *                        what wearing it changes, as numbers, and a button to wear it.
+ *   POST /gear/wear      Wear an item from the pack. What was worn goes in the pack.
+ *   POST /gear/take-off  Take the worn kit off, into the pack.
+ *   GET  /gear/leave     ?item=<row id>: the confirm before an item is left behind. &back=result
+ *                        comes back to the result screen, to make room for a drop.
+ *   POST /gear/leave     Leave an item from the pack behind.
+ *   POST /gear/drop      Wear, pack or leave the drop on the result screen.
  *
  * Every POST redirects, so a reload never moves gear again. Each form carries what its page
  * showed (PlayerGear checks it), so a resent form, a double tap or a second tab changes nothing
@@ -119,6 +120,21 @@ final class GearController
 
             // What came off keeps its row id, in the pack now.
             return $this->wornMessage($after->find($row), $after->find($worn));
+        });
+    }
+
+    public function takeOff(Request $request): Response
+    {
+        return $this->act($request, '/gear', function (Player $player, \DateTimeImmutable $now) use ($request): string {
+            $row = Form::number($request->postString('item'));
+            $itemId = $request->postString('id');
+            if ($row === null || $itemId === null) {
+                throw new GearRefused(GearRefusal::GearStale);
+            }
+            $after = $this->gear->takeOff($player->id, $row, $itemId, $now);
+            $kit = $after->find($row) ?? throw new GearRefused(GearRefusal::GearStale);
+
+            return sprintf('Took off: %s. Your pack holds %d of %d.', $this->text->name($kit->item), $after->packCount(), $after->packSize);
         });
     }
 

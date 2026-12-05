@@ -54,7 +54,7 @@ final class GearRulesTest extends TestCase
         self::assertSame([
             'scope' => [[1, 50], [5, 75], [9, 90]],
             'trauma-kit' => [[1, 1], [5, 2], [9, 3]],
-            'insert' => [[3, 5], [7, 10]],
+            'insert' => [[3, 1], [7, 2]],
             'radio' => [[1, 5], [5, 10], [9, 15]],
         ], $grades);
     }

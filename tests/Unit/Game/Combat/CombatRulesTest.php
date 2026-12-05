@@ -71,9 +71,10 @@ final class CombatRulesTest extends TestCase
         $rules = self::balance();
 
         // The heavy's hit, through the player's Defense, as a share of their full health, wearing
-        // Dutch's tier: 20 x 20 / 26 = 15.4 of 100 at level 1, 57 x 20 / 39 = 29.2 of 190 at level 10.
-        self::assertSame(15, $rules->damage($rules->enemy(Role::Heavy)->attack, 6, 100));
-        self::assertSame(29, $rules->damage($rules->enemy(Role::Heavy, 10)->attack, 19, 100));
+        // Dutch's tier: 21 x 20 / 26 = 16.2 of 100 at level 1, 63 x 20 / 39 = 32.3 of 190 at level 10.
+        self::assertSame(16, $rules->damage($rules->enemy(Role::Heavy)->attack, 6, 100));
+        self::assertSame(63, $rules->enemy(Role::Heavy, 10)->attack);
+        self::assertSame(32, $rules->damage($rules->enemy(Role::Heavy, 10)->attack, 19, 100));
     }
 
     public function testAboveTheTablesLastLevelTheLastLevelsGrowthHolds(): void

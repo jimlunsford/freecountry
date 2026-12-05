@@ -94,7 +94,7 @@ final class ContentContract
 
     /**
      * What the game fills in Dutch's lines: {cost} is a price, {supplies} is what Dutch pays.
-     * Phase 3, prompt 3 shows them, with the shop.
+     * The shop shows every list (ShopController::LINES).
      */
     public const DUTCH_FILLS = [
         'walk_in' => [],

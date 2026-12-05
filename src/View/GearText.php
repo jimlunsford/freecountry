@@ -56,7 +56,7 @@ final class GearText
             Slot::Kit => match ($item->kit) {
                 KitKind::Scope => sprintf('Aimed shots +%d%% damage', $item->kitBonus),
                 KitKind::TraumaKit => sprintf('Bandage +%d%% of full health', $item->kitBonus),
-                KitKind::Insert => sprintf('Take cover +%d Defense', $item->kitBonus),
+                KitKind::Insert => sprintf('+%d Defense', $item->kitBonus),
                 KitKind::Radio => sprintf('+%d%% events on patrol', $item->kitBonus),
                 null => throw new \LogicException(sprintf('Kit item %s has no kind.', $item->id)),
             },
@@ -82,8 +82,8 @@ final class GearText
 
     /**
      * What wearing the item in place of what the player wears now changes, as numbers. A weapon
-     * changes Attack and armor Defense. Kit changes its move's number, and the number of the kit
-     * it replaces, when that is another kind.
+     * changes Attack and armor Defense. Kit changes its move's number, or Defense for a plate
+     * carrier insert, and the number of the kit it replaces, when that is another kind.
      *
      * @return list<array{label: string, from: string, to: string, change: string, sign: int}>
      */
@@ -92,15 +92,16 @@ final class GearText
         $off = $stats->loadout->in($on->slot);
 
         return match ($on->slot) {
-            Slot::Weapon => [self::row('Attack', $stats->attack, $stats->baseAttack() + $on->attack, '%d')],
-            Slot::Armor => [self::row('Defense', $stats->defense, $stats->baseDefense() + $on->defense, '%d')],
-            Slot::Kit => $this->kitChanges($stats->maxHealth, $off, $on),
+            Slot::Weapon => [self::row('Attack', $stats->attack, $stats->attack - ($off->attack ?? 0) + $on->attack, '%d')],
+            Slot::Armor => [self::row('Defense', $stats->defense, $stats->defense - ($off->defense ?? 0) + $on->defense, '%d')],
+            Slot::Kit => $this->kitChanges($stats, $off, $on),
         };
     }
 
     /**
      * What a kit's move does with this much from the kit: "+50%" aimed damage, "15 health" a
-     * Bandage, "+5 Defense" from cover, "+0%" more events.
+     * Bandage, "+0%" more events. An insert has no move: its number is Defense, which changes()
+     * shows.
      *
      * @return array{string, int, string} The label, the number and its format.
      */
@@ -109,7 +110,7 @@ final class GearText
         return match ($kind) {
             KitKind::Scope => ['Aimed shot damage', $this->combat->aimDamagePercent + $bonus, '+%d%%'],
             KitKind::TraumaKit => ['Bandage heals', $this->combat->bandageHeal($maxHealth, $bonus), '%d health'],
-            KitKind::Insert => ['Take cover', $this->combat->coverDefense + $bonus, '+%d Defense'],
+            KitKind::Insert => ['Defense from the insert', $bonus, '+%d'],
             KitKind::Radio => ['More events on patrol', $bonus, '+%d%%'],
         };
     }
@@ -117,7 +118,7 @@ final class GearText
     /**
      * @return list<array{label: string, from: string, to: string, change: string, sign: int}>
      */
-    private function kitChanges(int $maxHealth, ?GearItem $off, GearItem $on): array
+    private function kitChanges(PlayerStats $stats, ?GearItem $off, GearItem $on): array
     {
         $kinds = [];
         foreach ([$off?->kit, $on->kit] as $kind) {
@@ -128,8 +129,13 @@ final class GearText
 
         $rows = [];
         foreach ($kinds as $kind) {
-            [$label, $from, $format] = $this->kitNumber($kind, $maxHealth, $off?->kit === $kind ? $off->kitBonus : 0);
-            [, $to] = $this->kitNumber($kind, $maxHealth, $on->kit === $kind ? $on->kitBonus : 0);
+            if ($kind === KitKind::Insert) {
+                // An insert adds to Defense, as armor does.
+                $rows[] = self::row('Defense', $stats->defense, $stats->defense - ($off->defense ?? 0) + $on->defense, '%d');
+                continue;
+            }
+            [$label, $from, $format] = $this->kitNumber($kind, $stats->maxHealth, $off?->kit === $kind ? $off->kitBonus : 0);
+            [, $to] = $this->kitNumber($kind, $stats->maxHealth, $on->kit === $kind ? $on->kitBonus : 0);
             $rows[] = self::row($label, $from, $to, $format);
         }
 

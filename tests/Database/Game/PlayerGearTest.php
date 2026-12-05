@@ -165,6 +165,72 @@ final class PlayerGearTest extends AccountTestCase
         self::assertSame([0, 5], [$this->state()->stats->loadout->kitBonus(KitKind::Scope), $this->state()->stats->loadout->kitBonus(KitKind::Radio)]);
     }
 
+    public function testWornKitComesOffIntoThePack(): void
+    {
+        $scope = $this->give('red-dot-sight');
+        $this->gear()->wear($this->playerId, $scope, 'red-dot-sight', 0, $this->now);
+        self::assertSame(50, $this->state()->stats->loadout->kitBonus(KitKind::Scope));
+
+        $after = $this->gear()->takeOff($this->playerId, $scope, 'red-dot-sight', $this->now);
+
+        self::assertNull($after->worn(Slot::Kit));
+        self::assertSame([$scope], self::ids($after->pack), 'The same row, in the pack now.');
+        self::assertSame(0, $this->state()->stats->loadout->kitBonus(KitKind::Scope));
+        self::assertStringContainsString('"action":"take-off","item":"red-dot-sight","off":null,"pack":1', $this->log());
+
+        // A double tap finds it in the pack already.
+        $before = $this->snapshot();
+        $this->assertRefused(GearRefusal::GearStale, fn () => $this->gear()->takeOff($this->playerId, $scope, 'red-dot-sight', $this->now));
+        self::assertSame($before, $this->snapshot());
+
+        // And it goes back on.
+        $this->gear()->wear($this->playerId, $scope, 'red-dot-sight', 0, $this->now);
+        self::assertSame($scope, $this->worn(Slot::Kit)->id);
+    }
+
+    public function testOnlyWornKitComesOffAndOnlyWithRoomInThePack(): void
+    {
+        $scope = $this->give('red-dot-sight');
+        $this->gear()->wear($this->playerId, $scope, 'red-dot-sight', 0, $this->now);
+        $shotgun = $this->worn(Slot::Weapon);
+        $coat = $this->worn(Slot::Armor);
+        $radio = $this->give('walkie-talkie');
+        $before = $this->snapshot();
+
+        foreach ([
+            'A weapon is only swapped' => fn () => $this->gear()->takeOff($this->playerId, $shotgun->id, 'farm-shotgun', $this->now),
+            'Armor is only swapped' => fn () => $this->gear()->takeOff($this->playerId, $coat->id, 'canvas-work-coat', $this->now),
+            'Kit in the pack' => fn () => $this->gear()->takeOff($this->playerId, $radio, 'walkie-talkie', $this->now),
+            'Another item id for the row' => fn () => $this->gear()->takeOff($this->playerId, $scope, 'walkie-talkie', $this->now),
+            'A row that does not exist' => fn () => $this->gear()->takeOff($this->playerId, 999999, 'red-dot-sight', $this->now),
+        ] as $case => $action) {
+            $this->assertRefused(GearRefusal::GearStale, $action, $case);
+        }
+        self::assertSame($before, $this->snapshot());
+
+        // A full pack has no room for it.
+        foreach (range(1, 9) as $item) {
+            $this->give('makarov-pm');
+        }
+        $full = $this->snapshot();
+        $this->assertRefused(GearRefusal::PackFull, fn () => $this->gear()->takeOff($this->playerId, $scope, 'red-dot-sight', $this->now));
+        self::assertSame($full, $this->snapshot());
+        self::assertSame('red-dot-sight', $this->worn(Slot::Kit)->item->id);
+    }
+
+    public function testKitStaysOnWhileAFightIsOpen(): void
+    {
+        $scope = $this->give('red-dot-sight');
+        $this->gear()->wear($this->playerId, $scope, 'red-dot-sight', 0, $this->now);
+        $fight = $this->startFight(Risk::Patrol, 'motor-rifleman');
+
+        $this->assertRefused(GearRefusal::FightOpen, fn () => $this->gear()->takeOff($this->playerId, $scope, 'red-dot-sight', $this->now));
+        self::assertSame($scope, $this->worn(Slot::Kit)->id);
+
+        $this->win($fight, self::NO_DROP);
+        self::assertNull($this->gear()->takeOff($this->playerId, $scope, 'red-dot-sight', $this->now)->worn(Slot::Kit));
+    }
+
     public function testNoWearingAnItemAboveYourLevel(): void
     {
         $rifle = $this->give('m4-carbine');

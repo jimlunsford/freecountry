@@ -25,8 +25,8 @@ use FreeCountry\Game\Enemy;
  * roll, since only the enemy's hit stops one. The cop's line follows the contact line in the log
  * the player reads (Fight::shownLog()).
  *
- * Kit works through the moves: a scope adds to an aimed shot's extra damage, a trauma kit to a
- * Bandage's heal, and a plate carrier insert to the Defense Take cover gives (see Fighter).
+ * Kit works through the moves: a scope adds to an aimed shot's extra damage and a trauma kit to a
+ * Bandage's heal (see Fighter). A plate carrier insert is part of the player's Defense.
  */
 final class Combat
 {
@@ -150,7 +150,7 @@ final class Combat
 
             case Move::TakeCover:
                 $aimed = false;
-                $defense += $this->rules->coverDefense + $player->coverDefenseBonus;
+                $defense += $this->rules->coverDefense;
                 $entry(LogLine::TakeCover);
                 break;
 

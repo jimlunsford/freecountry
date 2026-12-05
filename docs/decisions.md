@@ -1777,3 +1777,391 @@ meets it. Health lost is a share of full health.
 - **The art:** a portrait for each of the 24 enemies and each background.
 - **The content check:** a gear name starting with a small letter is refused.
 - **The simulators:** the drop pace targets and the gear effects, and every new table in bin/simulate.
+
+## Phase 3, prompt 3: Dutch's shop and the balance pass
+
+Dutch's shop opens in town: his own gear, one captured piece a day, and a buyer for what's in the pack.
+The balance pass tunes every target to a careful player who buys Dutch's gear and the best kit for
+their level. No content change: the content repo already has every line the shop shows.
+
+### Decisions 44 and 45 (Dec 5, 2026)
+
+- **Decision 44: the balance pass tunes to a careful player wearing Dutch's weapon, armor and kit for
+  their level.** Drops stay a rare prize on top.
+- **Decision 45: everything of Dutch's own is always on the shelf:** his weapons, armor and kit. Each day
+  he adds one captured faction piece, drop quality, at the player's tier, for a high price. Everyone
+  sees the same faction and slot that day, and it's gone at 0400.
+
+- **A note on numbering.** The prompt named the mechanic's trades decision 43. Decision 43 is the cop's:
+  the cop sees trouble first. The mechanic's number is backgrounds.mechanic.trade_percent, 10, recorded
+  in prompt 1 and used now.
+
+### The shop
+
+- **Where:** the town's Scavenger button opens /shop, Dutch's garage, and is marked available.
+- **Dutch's lines.** walk_in greets the player, and walk_in_mechanic greets a mechanic. After a trade he
+  answers it: buy with {cost}, sell with {supplies}, and a buy he turns down with cant_afford ({cost}),
+  level_locked or pack_full. new_stock heads the captured piece, and level_locked heads the items that
+  need a higher level. The game day picks which line of a list shows, so a reload shows the same
+  words. His answer shows once, on the page after the trade.
+- **The shelf (decision 45):** all of Dutch's own, always: 5 weapons, 5 armor and 11 kit grades, each
+  with its price and what wearing it would change. A number that gets better has a green up arrow (↑),
+  and one that gets worse a red down arrow (↓), each with "better" or "worse" for screen readers, so
+  color is never the only signal.
+- **The page stays short.** The newest of each kind leads its panel, and the older stock folds away
+  under it. Items above the player's level sit under Later, with no buttons: the next level's items
+  show, and the rest fold under Further off. Folding uses details and summary, with no JavaScript. On a
+  phone at level 5 this took the page from about 8,000 pixels tall to about 5,000.
+- **Two buttons an item:** Buy, into the pack, and Buy and wear it. Worn, what comes off goes in the
+  pack, and a kit with nothing worn in the kit slot needs no room. Buy and wear it leads when the item
+  is better.
+- **Dutch answers instead of a dead button.** When the player is short or the pack is full, the buttons
+  still post and their notes say why. A tap gets Dutch's line and a plain alert. Only an open fight or
+  event, or today's captured piece bought already, turns the buttons off. A form for an item above the
+  player's level gets the level_locked line.
+- **The captured piece (decision 45):** each game day, one side's weapon or armor at drop quality, at
+  each player's own tier. The SHA-256 of "captured:" and the game day picks the side and the slot, so
+  every player sees the same ones, no die is rolled, and a new one comes at 0400. Over the days, every
+  side and both slots come up about as often as each other. It shows the new_stock line and its side's
+  card line. It costs shop.captured_times, 4, times Dutch's price for its slot at its tier. A player
+  can buy it once a game day: player_state.captured_on holds the day of the last one. A form from a
+  day that has ended is refused: "That captured piece is gone."
+- **Selling: the pack only.** Never what's worn, and never a drop still waiting on the result screen,
+  which isn't the player's until they wear or pack it. Dutch pays shop.sell_percent, 30%, of his price
+  for the item's tier or grade. A drop, the captured piece included, has the price of Dutch's piece for
+  its slot at its tier, so the captured piece sells like any drop. What he pays goes to carried
+  supplies.
+- **Paying: carried first, then the stash,** as at the aid station. The message says where it came
+  from: "Bought: X, for 250 supplies: 50 from what you carry, then 200 from your stash. Into your pack."
+- **The mechanic pays 10% less and gets 10% more** (backgrounds.mechanic.trade_percent), each rounded to
+  the nearest whole supply, halves up. The page shows both: "225 supplies (250 to others)". ShopRules
+  refuses prices where Dutch would pay a mechanic as much as he charges them, so no trade makes
+  supplies. Over a Patrol career the mechanic saves about 760 supplies, about 3 days of savings.
+- **Out until 0400, the shop stays open.** The lock keeps a player off patrol and out of the aid
+  station. Trading changes neither, and a player who is done for the day can still get ready for the
+  next. Only an open fight or event closes the shop, as with gear.
+- **Nothing happens twice, and no supply is made or lost.** Every buy and sale is one transaction that
+  locks the player's day, then their patrol, then their gear, the order every gear action uses. Every
+  form carries what its page showed. A buy carries the item, the price, the supplies carried and
+  stashed, the pack's count, the game day, and for a buy worn, what was worn in the slot. A sale
+  carries the item's row and id and the supplies carried. A form that doesn't match is refused, so a
+  resent form, a double tap or a second tab can't buy twice, sell twice, or make or lose a supply. A
+  double tap's second form adds no message: the page shows what the first did.
+- **A sale can't overflow.** One that would put more than 4,294,967,295 supplies in hand is refused.
+- **One log line a trade,** with its numbers, for balance checks. No names, no emails.
+- **Interface words are in code.** The content has Dutch's lines and the gear names and card lines.
+  Headings, buttons, notes and refusals are plain interface wording in templates/shop.php and
+  ShopRefusal.
+- **Placeholder art:** portrait-dutch and scene-garage, listed as upgrade candidates in docs/design.md.
+
+### Prices
+
+Every price is a named number in the shop section of config/balance.php: Dutch's weapon and armor at
+each tier, each kit grade, the captured piece's multiple and what Dutch pays. The mechanic's prices
+follow from them.
+
+| Tier | Level | Weapon or armor | Mechanic pays | Captured piece | Mechanic pays | Dutch pays | Mechanic gets |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 100 | 90 | 400 | 360 | 30 | 33 |
+| 2 | 3 | 250 | 225 | 1,000 | 900 | 75 | 83 |
+| 3 | 5 | 600 | 540 | 2,400 | 2,160 | 180 | 198 |
+| 4 | 7 | 700 | 630 | 2,800 | 2,520 | 210 | 231 |
+| 5 | 9 | 850 | 765 | 3,400 | 3,060 | 255 | 281 |
+
+Kit, by grade. The insert has two grades, at levels 3 and 7. The others have three, at levels 1, 5 and 9.
+
+| Kit | Grade 1 | Grade 2 | Grade 3 | Dutch pays |
+| --- | ---: | ---: | ---: | ---: |
+| Scope | 50 | 350 | 550 | 15, 105, 165 |
+| Trauma kit | 50 | 350 | 550 | 15, 105, 165 |
+| Plate carrier insert | 200 | 450 | | 60, 135 |
+| Radio | 50 | 350 | 550 | 15, 105, 165 |
+
+How they were tuned, with careers that buy all their gear from Dutch (decision 44):
+
+- **Each tier's weapon and armor around the level's day,** on every risk, Quiet included: at most 2 days
+  after, on average. Every one is worn within 0.7 days.
+- **The best kit within a few days of its level:** at most 3. Every grade is worn within 1.6 days.
+- **Prices matter:** Dutch's gear takes at least half of what a careful player keeps and sells over a
+  career. It takes 73% on Quiet, 86% on Patrol and 67% hunting.
+- **The captured piece is a saving goal, not an every-tier buy:** at least 3 days of a careful Patrol
+  player's savings at every tier from 2. It costs 4.1 to 13.9 days. Tier 1's costs 400, 1.6 days, but
+  tier 1 lasts only until day 2.6, so the target starts at tier 2.
+- **Tier 3 is the big step,** 250 to 600. A Patrol player reaches level 3 on day 2.6 and level 5 on day
+  8.9, so tier 2's long stretch fills the savings. Tiers 4 and 5 share their savings with the insert 2
+  and the scope 3.
+
+### The balance pass
+
+- **The careful player (src/Game/Simulation/CarefulGear.php)** wears Dutch's weapon and armor for their
+  level and the best kit for it: the newest grade the level can wear, a scope first when two come in
+  together. That's a scope 1 at levels 1 and 2, an insert 1 at 3 and 4, a scope 2 at 5 and 6, an insert
+  2 at 7 and 8, and a scope 3 at 9 and 10. The fight, day and career simulators all wear it.
+- **The career simulator plays the economy.** Back in town, after the aid station, the player shops at
+  Dutch's: the tier's weapon, then its armor, then the best kit, each when it beats what they wear and
+  leaves them 140 supplies, a full heal and their Bandages. They save for the next item before buying
+  anything after it, pay from what they carry first, then the stash, and sell what comes off. With
+  drops on, they wear a drop that beats what they wear and sell what comes off, or sell the drop.
+- **Careers without drops drive every target (decision 44).** Careers with drops are reported beside
+  them. The drop pace counts each win's chance, so it has no dice in it either way.
+- **The insert now adds Defense in every round, like armor:** 1 at level 3 and 2 at level 7. Before, it
+  added to Take cover, which the careful player never uses, so it did nothing for them. A point of
+  Defense is the smallest whole step, the same a drop armor adds. Now it's the best kit at levels 3
+  and 4 on every risk, and at level 7 on Quiet and Patrol. Take cover keeps
+  combat.cover_defense, 10.
+- **The kit, measured at every level.** Days lost, Quiet, Patrol and Hunt, 3,000 days each, wearing
+  Dutch's tier and the newest grade of each kind the level can wear. The careful player's pick is in
+  bold. It's the best for a careful Patrol player, or within a point of it, at every level. A hunter
+  does about 3 points better with a scope 2 than an insert 2 at levels 7 and 8.
+
+| Level | No kit | Scope | Trauma kit | Plate carrier insert | Radio |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 11.1, 25.5, 59.1 | **8.2, 19.5, 49.0** | 10.1, 23.5, 54.6 | | 10.8, 23.1, 56.5 |
+| 2 | 8.8, 20.6, 51.6 | **7.3, 18.3, 46.6** | 7.9, 19.0, 45.6 | | 8.1, 20.2, 49.0 |
+| 3 | 8.1, 20.3, 53.2 | 7.7, 20.8, 51.0 | 7.0, 19.6, 49.5 | **6.2, 16.9, 44.0** | 7.8, 20.0, 49.0 |
+| 4 | 7.8, 21.6, 52.6 | 8.3, 21.1, 51.2 | 7.1, 18.5, 46.4 | **6.2, 16.9, 44.5** | 7.3, 19.9, 50.6 |
+| 5 | 9.8, 23.6, 55.5 | **7.2, 17.2, 41.9** | 6.8, 19.2, 45.5 | 7.7, 19.5, 49.7 | 8.7, 20.6, 51.3 |
+| 6 | 9.0, 21.5, 54.2 | **7.0, 16.7, 41.8** | 6.8, 18.0, 43.7 | 7.2, 17.5, 48.4 | 8.7, 19.8, 49.7 |
+| 7 | 10.6, 23.7, 55.3 | 7.1, 18.6, 41.7 | 7.6, 17.8, 45.8 | **6.1, 16.8, 45.0** | 8.0, 21.0, 50.0 |
+| 8 | 9.3, 22.3, 54.7 | 5.9, 15.8, 40.3 | 8.1, 19.1, 45.2 | **6.3, 16.7, 43.1** | 8.7, 20.0, 49.7 |
+| 9 | 12.4, 25.7, 60.8 | **7.1, 16.9, 40.0** | 8.6, 19.5, 48.8 | 7.8, 20.3, 52.9 | 10.2, 21.4, 54.2 |
+| 10 | 12.6, 27.7, 64.2 | **7.3, 16.7, 41.9** | 9.0, 21.7, 51.0 | 8.0, 21.9, 53.5 | 10.3, 23.9, 54.7 |
+
+- **The retune.** Kit made the careful player stronger: a scope 1 alone took level 1 on Patrol from
+  about 18% of days lost to under 16%, near the target's floor. So:
+  - the scout's, the specialist's and the heavy's level 1 Attack rise by 1, to 9, 16 and 21. The
+    rifleman's stays 13.
+  - enemy growth's Attack is retuned, below. Health growth is unchanged.
+- **Quiet pays 75% of Patrol's supplies, up from 50%,** and 60% of its XP, unchanged. A Quiet player
+  levels at half Patrol's pace and still buys each tier on time. Quiet's XP a day stays about half of
+  Patrol's: 49.0%. At 66% a Quiet player is already about a week late to a tier's gear, so prompt 2's
+  50% couldn't hold. The sweep, careers on three seeds each:
+
+| Quiet pay | Slowest tier gear, days late | Slowest kit, days late | Holds |
+| ---: | ---: | ---: | --- |
+| 66% | 7.1 to 7.5 | 8.1 to 10.2 | No |
+| 68% | 4.8 to 5.4 | 6.8 to 7.0 | No |
+| 70% | 1.1 to 1.3 | 2.5 to 2.7 | Yes, just |
+| 72% | 0.7 to 0.9 | 1.8 to 2.1 | Yes |
+| 75% | 0.3 to 0.5 | 1.4 to 1.7 | Yes, with room |
+
+- **Targets that changed,** in src/Game/Simulation/Targets.php:
+  - Supplies against Patrol: Hunt double. Quiet's supplies are no longer held to half: the price pace
+    sets them.
+  - New: each tier's weapon and armor at most 2 days after its level, the best kit at most 3, at least
+    half of what a career keeps and sells spent at Dutch's, on every risk, and the captured piece at
+    least 3 days of Patrol savings at every tier from 2.
+  - Every level's days lost, with none harder than level 1, now wears the best kit.
+
+### Results
+
+From `bin/simulate` (seed 1). Every target holds.
+
+Careers without drops, 200 a player, from level 1 with 50 supplies: XP a day, days lost, and the day each
+level is reached.
+
+| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 95 | 7.1% | 1.7 | 4.9 | 11.2 | 17.4 | 23.7 | 30.5 | 37.4 | 44.3 | 51.1 |
+| Patrol player | 194 | 18.6% | 1.1 | 2.6 | 5.8 | 8.9 | 12.0 | 15.3 | 18.6 | 21.9 | 25.3 |
+| Hunter | 401 | 42.2% | 1.1 | 1.6 | 3.1 | 4.6 | 6.2 | 7.7 | 9.3 | 11.0 | 12.6 |
+
+Dutch's gear: the day each new tier's level is reached and the day its weapon and armor are first worn.
+
+| Player | Tier | Level reached | Weapon worn | Armor worn | After: weapon, armor |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Quiet player | 2 (level 3) | 4.9 | 4.9 | 5.2 | 0.1, 0.4 |
+| Quiet player | 3 (level 5) | 17.4 | 17.5 | 17.5 | 0.1, 0.1 |
+| Quiet player | 4 (level 7) | 30.5 | 30.6 | 30.6 | 0.1, 0.1 |
+| Quiet player | 5 (level 9) | 44.3 | 44.3 | 44.3 | 0.1, 0.1 |
+| Patrol player | 2 (level 3) | 2.6 | 2.7 | 3.3 | 0.1, 0.7 |
+| Patrol player | 3 (level 5) | 8.9 | 8.9 | 9.1 | 0.0, 0.2 |
+| Patrol player | 4 (level 7) | 15.3 | 15.3 | 15.4 | 0.1, 0.1 |
+| Patrol player | 5 (level 9) | 21.9 | 22.0 | 22.1 | 0.1, 0.2 |
+| Hunter | 2 (level 3) | 1.6 | 1.6 | 1.6 | 0.0, 0.0 |
+| Hunter | 3 (level 5) | 4.6 | 4.7 | 4.7 | 0.0, 0.0 |
+| Hunter | 4 (level 7) | 7.7 | 7.8 | 7.8 | 0.0, 0.0 |
+| Hunter | 5 (level 9) | 11.0 | 11.0 | 11.0 | 0.0, 0.0 |
+
+The best kit: days from each level where it changes to the day it's first worn.
+
+| Player | Level 1: Scope 1 | Level 3: Insert 1 | Level 5: Scope 2 | Level 7: Insert 2 | Level 9: Scope 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 1.6 | 1.2 | 0.2 | 0.1 | 0.1 |
+| Patrol player | 1.2 | 1.3 | 1.1 | 0.5 | 0.9 |
+| Hunter | 1.0 | 0.2 | 0.0 | 0.0 | 0.0 |
+
+Supplies a career. Kept is what the days earned, less heals, Bandages, events and losses. Spent is the
+share of what they kept and sold that went to Dutch.
+
+| Player | Kept a day | Kept | Spent at Dutch's | Dutch paid | Items bought | Spent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 147 | 7,508 | 6,400 | 1,305 | 13.0 | 72.6% |
+| Patrol player | 244 | 6,165 | 6,386 | 1,302 | 13.0 | 85.5% |
+| Hunter | 662 | 8,326 | 6,400 | 1,305 | 13.0 | 66.5% |
+| Patrol player, mechanic | 248 | 6,250 | 5,760 | 1,438 | 13.0 | 74.9% |
+
+The captured piece in days of what a careful player keeps.
+
+| Tier | Price | Quiet | Patrol | Hunt |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 400 | 2.7 | 1.6 | 0.6 |
+| 2 | 1,000 | 6.8 | 4.1 | 1.5 |
+| 3 | 2,400 | 16.3 | 9.8 | 3.6 |
+| 4 | 2,800 | 19.0 | 11.5 | 4.2 |
+| 5 | 3,400 | 23.1 | 13.9 | 5.1 |
+
+Careers with drops, as in the game. They wear a drop that beats what they wear and sell the rest. A drop
+cuts a career's days lost and what it spends at Dutch's, and the hunter gets more from Dutch than they
+spend there.
+
+| Player | Days lost | Level 10 | Drops worn | Drops sold | Items bought | Spent at Dutch's | Dutch paid |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet player | 6.7% | 50.8 | 1.0 | 0.1 | 12.2 | 5,823 | 1,323 |
+| Patrol player | 16.1% | 24.9 | 4.0 | 1.3 | 9.5 | 4,114 | 1,480 |
+| Hunter | 34.6% | 11.8 | 7.4 | 7.6 | 7.0 | 2,529 | 2,660 |
+
+The drop pace is about what it was in prompt 2: 1.10 a tier and one every 4.9 days on Patrol (1.09 and
+4.8 then), 3.01 a tier hunting (3.03) and 0.25 on Quiet (0.25).
+
+Growth: every enemy's health and Attack against a player of each level, in percent of its level 1
+numbers. Defense, XP and supplies stay.
+
+| Level | Health | Attack before | Attack now |
+| ---: | ---: | ---: | ---: |
+| 2 | 115 | 111 | 108 |
+| 3 | 131 | 135 | 134 |
+| 4 | 142 | 150 | 149 |
+| 5 | 155 | 173 | 178 |
+| 6 | 164 | 194 | 197 |
+| 7 | 177 | 219 | 226 |
+| 8 | 191 | 238 | 240 |
+| 9 | 207 | 264 | 278 |
+| 10 | 220 | 285 | 300 |
+
+Every level: 3,000 days a player at each level, in Dutch's tier and the best kit. No level is harder
+than level 1 on any risk.
+
+| Level | Tier | Kit | Days lost: Q, P, H | XP a day: Q, P, H | Supplies kept a day: Q, P, H | Rounds: Q, P, H |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | 1 | Scope 1 | 8.2%, 19.5%, 49.0% | 94, 194, 382 | 154, 260, 641 | 3.28, 3.67, 4.09 |
+| 2 | 1 | Scope 1 | 7.3%, 18.3%, 46.6% | 94, 194, 387 | 146, 250, 637 | 3.50, 3.90, 4.35 |
+| 3 | 2 | Insert 1 | 6.2%, 16.9%, 44.0% | 96, 195, 398 | 146, 245, 640 | 3.50, 3.90, 4.41 |
+| 4 | 2 | Insert 1 | 6.2%, 16.9%, 44.5% | 96, 197, 394 | 139, 234, 624 | 3.59, 4.02, 4.51 |
+| 5 | 3 | Scope 2 | 7.2%, 17.2%, 41.9% | 94, 197, 407 | 155, 263, 690 | 3.14, 3.53, 3.93 |
+| 6 | 3 | Scope 2 | 7.0%, 16.7%, 41.8% | 94, 196, 403 | 152, 258, 682 | 3.12, 3.52, 3.91 |
+| 7 | 4 | Insert 2 | 6.1%, 16.8%, 45.0% | 96, 197, 399 | 141, 237, 636 | 3.41, 3.83, 4.33 |
+| 8 | 4 | Insert 2 | 6.3%, 16.7%, 43.1% | 96, 196, 403 | 134, 232, 640 | 3.52, 3.94, 4.44 |
+| 9 | 5 | Scope 3 | 7.1%, 16.9%, 40.0% | 95, 196, 413 | 161, 271, 709 | 3.00, 3.38, 3.78 |
+| 10 | 5 | Scope 3 | 7.3%, 16.7%, 41.9% | 95, 195, 406 | 152, 264, 691 | 3.07, 3.44, 3.81 |
+
+What a drop does to days lost, on the new baseline: Dutch's tier and the best kit. 3,000 days a player.
+Change is in points.
+
+| Level | Baseline: Q, P, H | Drop weapon | Drop armor | Both |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 8.2%, 19.5%, 49.0% | -1.6, -4.4, -10.8 | -1.6, -3.2, -7.2 | -4.0, -9.1, -17.8 |
+| 5 | 7.2%, 17.2%, 41.9% | -0.9, -4.1, -5.4 | -1.4, -2.2, -6.7 | -2.9, -6.4, -10.4 |
+| 10 | 7.3%, 16.7%, 41.9% | -1.0, -2.2, -5.0 | -1.5, -2.2, -4.9 | -2.3, -4.3, -7.9 |
+
+- **A drop is still a real prize.** Both pieces take 9.1 points off a Patrol player's days lost at level
+  1, against 8.5 in prompt 2. Higher up they do a little less than before, because the baseline now has
+  the best kit: 6.4 points at level 5 against 7.3, and 4.3 at level 10 against 5.9.
+- **With no kit,** a careful Patrol player loses 6.0, 6.4 and 11.0 points more at levels 1, 5 and 10.
+  bin/simulate gear has every grade.
+
+Every target. All hold.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet, every level | 3 to 5 | 3.31 to 3.52 | Yes |
+| Rounds a fight, Patrol, every level | 3 to 5 | 3.65 to 3.89 | Yes |
+| Rounds a fight, Hunt, every level | 3 to 5 | 4.10 to 4.39 | Yes |
+| Supplies against Patrol | Hunt double, Quiet set by the price pace | Quiet 76%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.09 (100 supplies, 48.0 a win) | Yes |
+| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 8.2% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 19.5% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 49.0% | Yes |
+| Days lost, Quiet player, every level | 4.0% to 13.0%, and 7.0% to 13.0% at level 1 | 6.1% (level 7) to 8.2% (level 1) | Yes |
+| No level harder than level 1, Quiet player | At most 10.2% (level 1 plus 2 points) | Highest 7.3% (level 10) | Yes |
+| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | 16.7% (level 6) to 19.5% (level 1) | Yes |
+| No level harder than level 1, Patrol player | At most 21.5% (level 1 plus 2 points) | Highest 18.3% (level 2) | Yes |
+| Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 40.0% (level 9) to 49.0% (level 1) | Yes |
+| No level harder than level 1, Hunter | At most 51.0% (level 1 plus 2 points) | Highest 46.6% (level 2) | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.1 | Yes |
+| Patrol player, level 4 | By day 7 | day 5.8 | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 25.3 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 49.7% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 49.0% | Yes |
+| Quiet player, level 10 | About 2 months (day 45 to 75) | day 51.1 | Yes |
+| Dutch's weapon and armor, Quiet player | Around the level's day (at most 2 days after) | 0.4 days at most (tier 2 armor) | Yes |
+| Best kit, Quiet player | Within a few days of its level (at most 3) | 1.6 days at most (level 1) | Yes |
+| Spent at Dutch's, Quiet player | At least 50.0% of what they keep and sell | 72.6% | Yes |
+| Dutch's weapon and armor, Patrol player | Around the level's day (at most 2 days after) | 0.7 days at most (tier 2 armor) | Yes |
+| Best kit, Patrol player | Within a few days of its level (at most 3) | 1.3 days at most (level 3) | Yes |
+| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | 85.5% | Yes |
+| Dutch's weapon and armor, Hunter | Around the level's day (at most 2 days after) | 0.0 days at most (tier 3 weapon) | Yes |
+| Best kit, Hunter | Within a few days of its level (at most 3) | 1.0 days at most (level 1) | Yes |
+| Spent at Dutch's, Hunter | At least 50.0% of what they keep and sell | 66.5% | Yes |
+| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | 4.1 to 13.9 days | Yes |
+| Drops a tier, Patrol player | About 1 (0.7 to 1.4) | 1.10 | Yes |
+| Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | 0.205 (one every 4.9 days) | Yes |
+| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 3.01 | Yes |
+| Drops a tier, Quiet player | Almost none (at most 0.5) | 0.25 | Yes |
+| Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 1.2 points | Yes |
+| Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.5% | Yes |
+| Backgrounds, days lost, Patrol player | Fewest to most, at most 4.0 points | 2.0 points | Yes |
+| Backgrounds, XP a day, Patrol player | Most at most 8.0% over least | 1.2% | Yes |
+| Backgrounds, supplies kept a day, Patrol player | Most at most 25.0% over least | 22.0% | Yes |
+| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | 3.7 points | Yes |
+| Backgrounds, XP a day, Hunter | Most at most 8.0% over least | 3.5% | Yes |
+| Backgrounds, supplies kept a day, Hunter | Most at most 25.0% over least | 15.2% | Yes |
+
+### Two small fixes
+
+- **Kit comes off.** Worn kit has a Take off button on the gear screen that puts it in the pack, when the
+  pack has room. With a full pack the button is off and says so. Weapons and armor still only swap: an
+  empty weapon or armor slot gets Dutch's piece for the level at the next page, which would hand out
+  free gear.
+- **Fights won still counts from the prompt 2 deploy,** and the gear screen gets no note. The live site
+  is still the holding page, so only testers have accounts, and every player from launch on has a full
+  count. A note would explain a gap no player will see.
+
+### The database
+
+- **Migration 0016** adds player_state.captured_on, the game day the player last bought the captured
+  piece, or NULL. The next game day no longer matches it, so nothing clears at 0400.
+- **A rollback keeps working.** The previous release doesn't read captured_on, and its inserts leave it
+  NULL. Everything else the shop changes lives in columns that already exist.
+
+### Screens
+
+- **Dutch's garage** (/shop): his line, the captured piece, Weapons, Armor and Kit, Later, and Sell from
+  your pack. docs/screenshots/shop-phone.png shows it for a mechanic at level 5.
+- **The town:** Scavenger opens the shop, so every town button works. Only the Map tab still says
+  "Soon".
+- **The gear screen:** worn kit has Take off.
+- **Arrows:** every shelf item, the swap screen and a win's drop show what wearing the item would
+  change, with an arrow and a word beside each number.
+
+### Tests
+
+- **Prices** (ShopRulesTest): every tier and grade, the captured piece, what Dutch pays, the mechanic
+  both ways, no trade that makes supplies, and every bad number named.
+- **The captured piece** (CapturedPieceTest): the same for everyone, the same side and slot at every tier,
+  and every side and slot turning up over a year.
+- **On the database** (ShopTest): buying into the pack and worn, paying carried first, the level lock,
+  short by one and exactly enough, a full pack, the mechanic both ways, the captured piece the same for
+  two players, once a game day, gone at 0400, selling only pack items and never a waiting drop, another
+  player's gear, a sale over the limit, resent forms, two tabs, every field of a stale form, a fight or
+  an event open, and trading while out until 0400.
+- **Through whole requests** (ShopFlowTest): the page with Dutch's lines, the captured piece and the
+  Later list, a mechanic's lines and prices, the arrows, every message and answer, a double tap, a
+  fight open, and logged out.
+- **Taking off kit** (PlayerGearTest, GearFlowTest): into the pack, a full pack, only worn kit, a resent
+  form, a fight open, and logged out.
+- **The content check:** every one of Dutch's lists is required, and each takes only its own
+  placeholders.
+- **The simulators** (SimulatorTest, CarefulGearTest): every target, the price pace on every risk, the
+  careful player's gear, drops in place of purchases, and a drop and every kit cutting days lost.

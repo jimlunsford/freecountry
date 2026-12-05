@@ -6,7 +6,7 @@ namespace FreeCountry\Game\Gear;
 
 /**
  * What a player fights wearing: a weapon, armor and kit, each or none. The weapon adds Attack, the
- * armor Defense, and the kit its bonus to its move.
+ * armor Defense, and the kit its bonus: a plate carrier insert to Defense, other kit to its move.
  */
 final class Loadout
 {
@@ -39,11 +39,11 @@ final class Loadout
     }
 
     /**
-     * What the armor adds to Defense.
+     * What the armor and a plate carrier insert add to Defense.
      */
     public function defense(): int
     {
-        return $this->armor->defense ?? 0;
+        return ($this->armor->defense ?? 0) + ($this->kit->defense ?? 0);
     }
 
     /**

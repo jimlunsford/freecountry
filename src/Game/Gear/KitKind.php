@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace FreeCountry\Game\Gear;
 
 /**
- * The four kinds of kit. Each works through a move, and each grade adds its number in
- * gear.kit in config/balance.php:
+ * The four kinds of kit. Each grade adds its number in gear.kit in config/balance.php:
  *
  *   scope       Aim hits harder: added to an aimed shot's extra damage, in percent.
  *   trauma-kit  Bandage heals more: added to a Bandage's heal, in percent of full health.
- *   insert      Take cover blocks more: added to the Defense Take cover gives.
+ *   insert      More Defense: added to the player's Defense in every round, as armor's is.
  *   radio       More events on patrol: added to every risk's event chance, in percent.
+ *
+ * The insert used to add to the Defense Take cover gives. Cover gives up a shot, so the fight
+ * lasts a round longer and the enemy shoots once more: it never pays, whatever it adds. Phase 3,
+ * prompt 3 gave the insert Defense in every round instead.
  */
 enum KitKind: string
 {
@@ -41,7 +44,7 @@ enum KitKind: string
         return match ($this) {
             self::Scope => 'Aim hits harder',
             self::TraumaKit => 'Bandage heals more',
-            self::Insert => 'Take cover blocks more',
+            self::Insert => 'More Defense',
             self::Radio => 'More events on patrol',
         };
     }
@@ -54,7 +57,7 @@ enum KitKind: string
         return match ($this) {
             self::Scope => 'aim_damage_percent',
             self::TraumaKit => 'bandage_heal_percent',
-            self::Insert => 'cover_defense',
+            self::Insert => 'defense',
             self::Radio => 'event_percent',
         };
     }
