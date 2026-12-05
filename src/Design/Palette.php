@@ -61,6 +61,7 @@ final class Palette
         ['color-action-edge', 'color-surface', 'Picked choice edge and radio on a choice card'],
         ['color-threat-fill', 'color-surface', 'Radio intercept edge and signal square'],
         ['color-player', 'color-surface', 'Level-up banner edge'],
+        ['color-loot', 'color-surface', 'Drop panel edge'],
         ['color-text-muted', 'color-line', 'Lit neutral segment beside an unlit one'],
         ['color-action-edge', 'color-surface-raised', 'Marker on the holding page chip'],
     ];

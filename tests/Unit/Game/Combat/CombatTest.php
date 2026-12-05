@@ -205,6 +205,56 @@ final class CombatTest extends TestCase
         self::assertSame([[LogLine::AimedShotHit, 2, 100, 15], [LogLine::EnemyMiss, 2, 100]], self::lines($shot->fight, 2));
     }
 
+    public function testAScopeMakesAnAimedShotHitHarder(): void
+    {
+        // A scope adding 50: the aimed shot does 100 percent more, 20 in place of 15.
+        $scoped = new Fighter(100, 100, 0, 10, 5, aimDamageBonus: 50);
+        $dice = new ScriptedDice(77, 95, 100);
+        $combat = $this->combat($dice);
+        $aimed = $combat->play(self::fight($scoped), Move::Aim, $scoped, self::AT);
+        $shot = $combat->play($aimed->fight, Move::Attack, $aimed->player, self::AT);
+
+        self::assertSame(0, $shot->fight->enemyHealth, '10 and twice as much: 20, the grunt\'s whole health.');
+        self::assertSame([[LogLine::AimedShotHit, 2, 100, 20], [LogLine::Down, 2, 100], [LogLine::Win, 2, 100]], self::lines($shot->fight, 2));
+        self::assertSame(0, $dice->left());
+    }
+
+    public function testAScopeDoesNothingForAPlainAttack(): void
+    {
+        $scoped = new Fighter(100, 100, 0, 10, 5, aimDamageBonus: 50);
+        $result = $this->play(new ScriptedDice(1, 100, 77), Move::Attack, $scoped);
+
+        self::assertSame(10, $result->fight->enemyHealth, 'The plain 10.');
+    }
+
+    public function testATraumaKitMakesABandageHealMore(): void
+    {
+        // A trauma kit adding 2: a bandage heals 17 percent of full health in place of 15.
+        $kitted = new Fighter(50, 100, 30, 10, 5, bandageHealBonus: 2);
+        $result = $this->play(new ScriptedDice(1, 100), Move::Bandage, $kitted);
+
+        self::assertSame(61, $result->player->health, '50 + 17, then hit for 6.');
+        self::assertSame(10, $result->player->supplies, 'For the same 20 supplies.');
+        self::assertSame(['hp' => 67, 'heal' => 17, 'cost' => 20], $result->fight->log[1]->values());
+    }
+
+    public function testAPlateCarrierInsertMakesTakeCoverBlockMore(): void
+    {
+        // An insert adding 5: Defense 20 behind cover, not 15. The enemy needs 46 or less, not 56,
+        // and hits for 4, not 5.
+        $kitted = new Fighter(100, 100, 0, 10, 5, coverDefenseBonus: 5);
+
+        $missed = $this->play(new ScriptedDice(47), Move::TakeCover, $kitted);
+        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::EnemyMiss, 1, 100]], self::lines($missed->fight, 1));
+
+        $hit = $this->play(new ScriptedDice(46, 100), Move::TakeCover, $kitted);
+        self::assertSame(96, $hit->player->health);
+        self::assertSame([[LogLine::TakeCover, 1, 100], [LogLine::CoverHit, 1, 96, 4]], self::lines($hit->fight, 1));
+
+        $attack = $this->play(new ScriptedDice(1, 100, 1, 100), Move::Attack, $kitted);
+        self::assertSame(94, $attack->player->health, 'Out of cover, the insert adds nothing: hit for the plain 6.');
+    }
+
     public function testAnAimedShotCanStillMiss(): void
     {
         $dice = new ScriptedDice(77, 96, 77);

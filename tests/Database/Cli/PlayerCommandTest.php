@@ -18,6 +18,7 @@ use FreeCountry\Account\RememberTokens;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Cli\PlayerCommand;
 use FreeCountry\Database\Database;
+use FreeCountry\Game\Catalog;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Support\Logger;
 use FreeCountry\Tests\Support\AccountTestCase;
@@ -63,6 +64,7 @@ final class PlayerCommandTest extends AccountTestCase
         self::assertStringContainsString(sprintf('Deleted player %d, Ash.', $ash->id), $out);
         self::assertMatchesRegularExpression('/Login attempts\s+' . $ashBefore['login_attempts'] . '\n/', $out);
         self::assertMatchesRegularExpression('/Rate-limit counts\s+' . $ashBefore['rate_limits'] . '\n/', $out);
+        self::assertMatchesRegularExpression('/Gear items\s+2\n/', $out, 'The weapon and armor they started with.');
         self::assertStringContainsString('Invite codes cleared of this account: 1. They stay spent.', $out);
 
         self::assertSame(array_fill_keys(array_keys($ashBefore), 0), $this->footprint($ash), 'Nothing of Ash is left.');
@@ -146,7 +148,7 @@ final class PlayerCommandTest extends AccountTestCase
     /**
      * A player who signed up with an invite, confirmed, failed a login, logged in, asked for a
      * reset, ticked keep me logged in, was sent a fresh link, was named in a second sign-up and
-     * has a game day.
+     * has a game day, with their starting gear.
      *
      * @return array{Player, string} The player and their remember-me cookie value.
      */
@@ -164,7 +166,7 @@ final class PlayerCommandTest extends AccountTestCase
         self::assertNotNull($player);
         $this->players()->recordLogin($player->id, self::IP, $this->now->modify('+5 minutes'));
         EmailTokens::verification($this->db)->issue($player->id, $this->now);
-        (new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php')))->current($player->id, $this->now);
+        (new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php'), Catalog::load(self::ROOT . '/config')))->current($player->id, $this->now);
 
         return [$player, (new RememberTokens($this->db))->issue($player->id, $this->now)];
     }
@@ -185,7 +187,7 @@ final class PlayerCommandTest extends AccountTestCase
     private function footprint(Player $player): array
     {
         $counts = ['players' => $this->countRows('SELECT COUNT(*) FROM players WHERE id = ?', [$player->id])];
-        foreach (['verification_tokens', 'used_verification_tokens', 'password_reset_tokens', 'remember_tokens', 'player_state'] as $table) {
+        foreach (['verification_tokens', 'used_verification_tokens', 'password_reset_tokens', 'remember_tokens', 'player_state', 'player_gear'] as $table) {
             $counts[$table] = $this->countRows('SELECT COUNT(*) FROM ' . $table . ' WHERE player_id = ?', [$player->id]);
         }
         $counts['login_attempts'] = $this->countRows('SELECT COUNT(*) FROM login_attempts WHERE email_hash = ?', [LoginThrottle::emailHash($player->email)]);

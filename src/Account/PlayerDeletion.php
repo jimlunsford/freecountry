@@ -13,6 +13,7 @@ use FreeCountry\Database\Database;
  * - their row in players
  * - their verification links, used verification links, reset links and remember-me tokens
  * - their game state: game day, health, supplies, level
+ * - their latest patrol, and their gear, worn and packed
  * - every login attempt made with their email, from any network
  * - every rate-limit count kept against their email (Accounts::EMAIL_LIMIT_SCOPES)
  *
@@ -34,6 +35,7 @@ final class PlayerDeletion
         'remember_tokens',
         'player_state',
         'patrols',
+        'player_gear',
     ];
 
     public function __construct(private readonly Database $db)

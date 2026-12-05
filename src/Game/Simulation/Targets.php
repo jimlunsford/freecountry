@@ -74,6 +74,21 @@ final class Targets
     public const QUIET_LEVEL_10_DAY = [45.0, 75.0];
 
     /**
+     * Drops are rare. On Patrol about one a tier: a career's drops in each tier it plays through,
+     * on average, between these.
+     */
+    public const PATROL_DROPS_PER_TIER = [0.7, 1.4];
+
+    /** And one every five days or so: drops a day on Patrol, between these. */
+    public const PATROL_DROPS_PER_DAY = [0.15, 0.25];
+
+    /** About three a tier for the hunter, between these. */
+    public const HUNTER_DROPS_PER_TIER = [2.2, 4.0];
+
+    /** Almost none on Quiet: drops a tier, at most this many. */
+    public const QUIET_DROPS_PER_TIER = 0.5;
+
+    /**
      * No background is the obvious pick. Between the background with the fewest days lost and
      * the one with the most, at most this many, as fractions, by play style.
      */
@@ -275,6 +290,66 @@ final class Targets
                 self::within($day($quiet, 10), self::QUIET_LEVEL_10_DAY),
             ),
         ];
+    }
+
+    /**
+     * The drop pace: on Patrol about one drop a tier and one every five days or so, about three a
+     * tier for the hunter, and almost none on Quiet. A tier's count is a career's drops in it, on
+     * average, over every tier but the last: a career ends partway through it, at the top level.
+     *
+     * @param array<string, CareerResults> $careers Keyed by play style.
+     * @param int $tiers How many gear tiers there are.
+     * @return list<TargetCheck>
+     */
+    public static function drops(array $careers, int $tiers): array
+    {
+        $quiet = $careers[PlayStyle::Quiet->value] ?? null;
+        $patrol = $careers[PlayStyle::Patrol->value] ?? null;
+        $hunter = $careers[PlayStyle::Hunter->value] ?? null;
+        if ($quiet === null || $patrol === null || $hunter === null) {
+            throw new \InvalidArgumentException('The drop targets need a Quiet, a Patrol and a hunter career.');
+        }
+
+        return [
+            new TargetCheck(
+                'Drops a tier, Patrol player',
+                sprintf('About 1 (%s to %s)', self::number(self::PATROL_DROPS_PER_TIER[0], 1), self::number(self::PATROL_DROPS_PER_TIER[1], 1)),
+                self::number(self::dropsPerTier($patrol, $tiers), 2),
+                self::within(self::dropsPerTier($patrol, $tiers), self::PATROL_DROPS_PER_TIER),
+            ),
+            new TargetCheck(
+                'Drops a day, Patrol player',
+                sprintf('One every 5 days or so (%s to %s)', self::number(self::PATROL_DROPS_PER_DAY[0], 2), self::number(self::PATROL_DROPS_PER_DAY[1], 2)),
+                sprintf('%s (one every %s days)', self::number($patrol->dropsPerDay, 3), $patrol->dropsPerDay > 0 ? self::number(1 / $patrol->dropsPerDay, 1) : 'no'),
+                self::within($patrol->dropsPerDay, self::PATROL_DROPS_PER_DAY),
+            ),
+            new TargetCheck(
+                'Drops a tier, Hunter',
+                sprintf('About 3 (%s to %s)', self::number(self::HUNTER_DROPS_PER_TIER[0], 1), self::number(self::HUNTER_DROPS_PER_TIER[1], 1)),
+                self::number(self::dropsPerTier($hunter, $tiers), 2),
+                self::within(self::dropsPerTier($hunter, $tiers), self::HUNTER_DROPS_PER_TIER),
+            ),
+            new TargetCheck(
+                'Drops a tier, Quiet player',
+                sprintf('Almost none (at most %s)', self::number(self::QUIET_DROPS_PER_TIER, 1)),
+                self::number(self::dropsPerTier($quiet, $tiers), 2),
+                self::dropsPerTier($quiet, $tiers) <= self::QUIET_DROPS_PER_TIER,
+            ),
+        ];
+    }
+
+    /**
+     * A career's drops a tier, on average over every tier but the last.
+     */
+    public static function dropsPerTier(CareerResults $results, int $tiers): float
+    {
+        $full = max(1, $tiers - 1);
+        $total = 0.0;
+        for ($tier = 1; $tier <= $full; $tier++) {
+            $total += $results->dropsIn($tier);
+        }
+
+        return $total / $full;
     }
 
     /**

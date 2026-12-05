@@ -24,6 +24,9 @@ use FreeCountry\Game\Enemy;
  * doesn't act in round one, whatever the move: no roll for it, and a fall back gets away without a
  * roll, since only the enemy's hit stops one. The cop's line follows the contact line in the log
  * the player reads (Fight::shownLog()).
+ *
+ * Kit works through the moves: a scope adds to an aimed shot's extra damage, a trauma kit to a
+ * Bandage's heal, and a plate carrier insert to the Defense Take cover gives (see Fighter).
  */
 final class Combat
 {
@@ -130,7 +133,7 @@ final class Combat
             case Move::FightItOut:
                 $chance = $this->rules->hitChance($player->attack, $enemy->defense, $aimed ? $this->rules->aimHitBonus : 0);
                 if ($this->dice->percent($chance)) {
-                    $bonus = ($aimed ? $this->rules->aimDamagePercent : 0) + $player->damagePercent;
+                    $bonus = ($aimed ? $this->rules->aimDamagePercent + $player->aimDamageBonus : 0) + $player->damagePercent;
                     $dmg = $this->rules->damage($player->attack, $enemy->defense, $this->swing(), $bonus);
                     $enemyHealth = max(0, $enemyHealth - $dmg);
                     $entry($aimed ? LogLine::AimedShotHit : LogLine::AttackHit, $dmg);
@@ -147,7 +150,7 @@ final class Combat
 
             case Move::TakeCover:
                 $aimed = false;
-                $defense += $this->rules->coverDefense;
+                $defense += $this->rules->coverDefense + $player->coverDefenseBonus;
                 $entry(LogLine::TakeCover);
                 break;
 
@@ -155,7 +158,7 @@ final class Combat
                 $aimed = false;
                 $cost = $this->rules->bandageCost;
                 if ($supplies >= $cost) {
-                    $heal = min($this->rules->bandageHeal($player->maxHealth), $player->maxHealth - $health);
+                    $heal = min($this->rules->bandageHeal($player->maxHealth, $player->bandageHealBonus), $player->maxHealth - $health);
                     $supplies -= $cost;
                     $health += $heal;
                     $entry(LogLine::Bandage, heal: $heal, cost: $cost);

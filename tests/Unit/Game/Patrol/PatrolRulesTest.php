@@ -11,6 +11,7 @@ use FreeCountry\Game\Combat\EnemyStats;
 use FreeCountry\Game\Outcome;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
+use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Size;
 use FreeCountry\Support\SettingsException;
 use FreeCountry\Tests\Support\ScriptedDice;
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
 final class PatrolRulesTest extends TestCase
 {
     private const CONFIG = __DIR__ . '/../../../../config';
+
+    private const BALANCE = self::CONFIG . '/balance.php';
 
     public function testEventsAreAboutOneInFiveOnPatrolMoreOnQuietLessOnHunt(): void
     {
@@ -43,19 +46,77 @@ final class PatrolRulesTest extends TestCase
         arsort($hunt);
         self::assertSame('scout', array_key_first($quiet));
         self::assertSame('heavy', array_key_first($hunt));
-        self::assertSame(
-            ['russia' => 50, 'el-corredor' => 50, 'china' => 0, 'north-korea' => 0, 'iran-cells' => 0, 'la-llave' => 0],
-            $rules->factionWeights(),
-            'The other four sides stay off patrol until Phase 3, prompt 2.',
-        );
 
         $catalog = Catalog::load(self::CONFIG);
         foreach (Risk::cases() as $risk) {
             $chances = $rules->enemyChances($risk, $catalog);
             self::assertEqualsWithDelta(1.0, array_sum($chances), 1e-9, $risk->value);
-            self::assertEqualsWithDelta($chances['recon-scout'], $chances['halcon'], 1e-9, 'Half Russia, half El Corredor.');
+            self::assertEqualsWithDelta($chances['recon-scout'], $chances['halcon'], 1e-9, 'Russia and El Corredor alike.');
+            self::assertEqualsWithDelta($chances['pathfinder'], $chances['spotter'], 1e-9, 'China and La Llave alike.');
         }
-        self::assertEqualsWithDelta(0.18, $rules->enemyChances(Risk::Patrol, $catalog)['motor-rifleman'], 1e-9, 'Rifleman weight 36 of 100, then half.');
+        self::assertEqualsWithDelta(0.12, $rules->enemyChances(Risk::Patrol, $catalog)['motor-rifleman'], 1e-9, 'Rifleman weight 36 of 100, then 4 of 12.');
+        self::assertEqualsWithDelta(0.03, $rules->enemyChances(Risk::Patrol, $catalog)['kpa-rifleman'], 1e-9, 'Rifleman weight 36 of 100, then 1 of 12.');
+    }
+
+    public function testTwoThirdsOfFightsAreRussiaAndElCorredorAndEachOtherSideAboutOnceAPatrolDay(): void
+    {
+        $rules = self::rules();
+        $catalog = Catalog::load(self::CONFIG);
+        $balance = Balance::load(self::BALANCE);
+
+        $weights = $rules->factionWeights();
+        self::assertSame(['russia' => 4, 'el-corredor' => 4, 'china' => 1, 'north-korea' => 1, 'iran-cells' => 1, 'la-llave' => 1], $weights);
+        $total = array_sum($weights);
+        self::assertEqualsWithDelta(2 / 3, ($weights['russia'] + $weights['el-corredor']) / $total, 1e-9);
+
+        // By enemy, on every risk: each side's share is its weight's.
+        foreach (Risk::cases() as $risk) {
+            $bySide = [];
+            foreach ($rules->enemyChances($risk, $catalog) as $id => $chance) {
+                $side = $catalog->enemy($id)->faction->value;
+                $bySide[$side] = ($bySide[$side] ?? 0.0) + $chance;
+            }
+            foreach ($weights as $side => $weight) {
+                self::assertEqualsWithDelta($weight / $total, $bySide[$side] ?? 0.0, 1e-9, $risk->value . ', ' . $side);
+            }
+        }
+
+        // A Patrol day: 15 patrols, 80 percent fights, each fight 1 in 12 for an outside side.
+        $fights = $balance->int('patrol.per_day') * (100 - $rules->eventPercent(Risk::Patrol)) / 100;
+        foreach (['china', 'north-korea', 'iran-cells', 'la-llave'] as $side) {
+            self::assertEqualsWithDelta(1.0, $fights * $weights[$side] / $total, 0.2, $side . ' about once a Patrol day');
+        }
+
+        // And the dice agree: 12,000 seeded encounters.
+        $dice = RandomDice::seeded(11);
+        $seen = [];
+        $count = 0;
+        for ($i = 0; $i < 12000; $i++) {
+            $enemy = $rules->encounter(Risk::Patrol, $catalog, $dice)->enemy;
+            if ($enemy !== null) {
+                $seen[$enemy->faction->value] = ($seen[$enemy->faction->value] ?? 0) + 1;
+                $count++;
+            }
+        }
+        self::assertEqualsWithDelta(2 / 3, (($seen['russia'] ?? 0) + ($seen['el-corredor'] ?? 0)) / $count, 0.02);
+        foreach (['china', 'north-korea', 'iran-cells', 'la-llave'] as $side) {
+            self::assertEqualsWithDelta(1 / 12, ($seen[$side] ?? 0) / $count, 0.01, $side);
+        }
+    }
+
+    public function testARadioTurnsUpMoreEvents(): void
+    {
+        $rules = self::rules();
+
+        self::assertSame(20, $rules->eventChance(Risk::Patrol));
+        self::assertSame(30, $rules->eventChance(Risk::Patrol, 10), 'A grade 2 radio adds 10.');
+        self::assertSame(100, $rules->eventChance(Risk::Patrol, 500), 'Never past 100.');
+        self::assertSame(20, $rules->eventChance(Risk::Patrol, -5), 'Never below the risk\'s own.');
+
+        // The event roll comes up at 30 with the radio, where a plain patrol would fight.
+        $catalog = Catalog::load(self::CONFIG);
+        self::assertNotNull($rules->encounter(Risk::Patrol, $catalog, new ScriptedDice(30, 0), 10)->event);
+        self::assertNull($rules->encounter(Risk::Patrol, $catalog, new ScriptedDice(30, 23, 1, 0))->event);
     }
 
     public function testAPatrolIsAnEventWhenTheEventRollComesUp(): void
@@ -74,13 +135,18 @@ final class PatrolRulesTest extends TestCase
     {
         $catalog = Catalog::load(self::CONFIG);
 
-        // Patrol role weights: scout 1 to 22, rifleman 23 to 58. Russia 1 to 50, El Corredor 51 to 100.
-        $rifleman = self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(21, 23, 50, 0));
+        // Patrol role weights: scout 1 to 22, rifleman 23 to 58. Sides by weight, 1 to 12: Russia
+        // 1 to 4, El Corredor 5 to 8, then China, North Korea, Iran's cells and La Llave.
+        $rifleman = self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(21, 23, 4, 0));
         self::assertSame('motor-rifleman', $rifleman->enemy?->id);
         self::assertNull($rifleman->event);
 
-        $sicario = self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(100, 58, 51, 0));
+        $sicario = self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(100, 58, 5, 0));
         self::assertSame('sicario', $sicario->enemy?->id);
+
+        foreach ([9 => 'pla-infantryman', 10 => 'kpa-rifleman', 11 => 'insurgent-rifleman', 12 => 'gunrunner'] as $roll => $id) {
+            self::assertSame($id, self::rules()->encounter(Risk::Patrol, $catalog, new ScriptedDice(100, 58, $roll, 0))->enemy?->id);
+        }
     }
 
     public function testASideWithoutTheRoleFallsBackToAnyEnemyOfTheRole(): void
@@ -96,7 +162,10 @@ final class PatrolRulesTest extends TestCase
         );
 
         // A scout from El Corredor: it has none, so the Russian scout comes.
-        $encounter = self::rules()->encounter(Risk::Quiet, $catalog, new ScriptedDice(100, 1, 100, 0));
+        $encounter = self::rules()->encounter(Risk::Quiet, $catalog, new ScriptedDice(100, 1, 5, 0));
+        self::assertSame('grunt', $encounter->enemy?->id);
+        // A side with no enemies at all falls back the same way.
+        $encounter = self::rules()->encounter(Risk::Quiet, $catalog, new ScriptedDice(100, 1, 12, 0));
 
         self::assertSame('grunt', $encounter->enemy?->id);
         self::assertEqualsWithDelta(0.55, self::rules()->enemyChances(Risk::Quiet, $catalog)['grunt'], 1e-9);

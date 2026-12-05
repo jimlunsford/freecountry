@@ -477,8 +477,8 @@ final class ContentLoader
     }
 
     /**
-     * A gear file's items. Each needs an id, used once in the file, a name, and a card line: its
-     * own, or the file's when it has none.
+     * A gear file's items. Each needs an id, used once in the file, a name that doesn't start with
+     * a small letter, and a card line: its own, or the file's when it has none.
      *
      * @param list<string> $problems
      */
@@ -514,6 +514,10 @@ final class ContentLoader
             }
 
             self::requireText($item, 'name', $where, $problems);
+            $name = $item['name'] ?? null;
+            if (is_string($name) && preg_match('/^\p{Ll}/u', $name) === 1) {
+                $problems[] = sprintf('%s: "name" starts with a small letter. Every gear name starts with a capital.', $where);
+            }
             if (array_key_exists('card', $item)) {
                 self::requireText($item, 'card', $where, $problems);
             } elseif (!$fileHasCard) {

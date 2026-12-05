@@ -18,6 +18,8 @@ declare(strict_types=1);
  * @var list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}> $log Empty for an event.
  * @var \FreeCountry\Game\Patrol\Refusal|null $blocked Why the next patrol can't start now.
  * @var array{level: int, line: string, growth: \FreeCountry\Game\Growth}|null $levelUp The banner, when the win crossed a mark.
+ * @var array{item: \FreeCountry\Game\Gear\GearItem, status: \FreeCountry\Game\Patrol\DropStatus, worn: \FreeCountry\Game\Gear\OwnedItem|null, changes: list<array{label: string, from: string, to: string, change: string, sign: int}>, packFull: bool}|null $drop The win's drop, if it had one.
+ * @var \FreeCountry\View\GearText $gearText
  * @var array{kind: string, text: string}|null $flash
  * @var string $resetTime
  * @var string $resetZone
@@ -26,7 +28,10 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
+use FreeCountry\Game\Patrol\DropStatus;
 use FreeCountry\Game\Patrol\PatrolStatus;
+
+$dropWaiting = $drop !== null && $drop['status'] === DropStatus::Waiting;
 
 $changes = $patrol->changes;
 $isFight = $patrol->fight !== null;
@@ -63,6 +68,16 @@ if ($patrol->status === PatrolStatus::Won) {
         ? 'Top level. Your XP keeps counting.'
         : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
 }
+if ($drop !== null) {
+    $bodyHtml .= $view->render('partials/drop', [
+        'item' => $drop['item'],
+        'status' => $drop['status'],
+        'changes' => $drop['changes'],
+        'packFull' => $drop['packFull'],
+        'inventory' => $state->inventory,
+        'text' => $gearText,
+    ]);
+}
 if ($lossLine !== '') {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]);
 }
@@ -73,7 +88,34 @@ $bodyHtml .= $view->render('partials/status', [
     'secondsLeft' => $secondsLeft,
 ]);
 
-if ($patrol->status === PatrolStatus::Lost) {
+if ($drop !== null && $dropWaiting) {
+    // Wear it, Pack it or Leave it. Wearing puts what was worn in the pack, so both need room.
+    $item = $drop['item'];
+    $fields = ['patrol' => (string) $patrol->serial, 'id' => $item->id, 'worn' => (string) ($drop['worn']->id ?? 0)];
+    $actions = [
+        match (true) {
+            !$item->wearableAt($state->level) => ['label' => 'Wear it', 'disabled' => true, 'note' => sprintf('Level %d needed', $item->level)],
+            $drop['packFull'] && $drop['worn'] !== null => ['label' => 'Wear it', 'disabled' => true, 'note' => 'Pack is full'],
+            default => [
+                'label' => 'Wear it',
+                'post' => '/gear/drop',
+                'fields' => $fields + ['take' => 'wear'],
+                'note' => $drop['worn'] === null ? '' : 'What you wear now goes in your pack',
+                'primary' => true,
+            ],
+        },
+        $drop['packFull']
+            ? ['label' => 'Pack it', 'disabled' => true, 'note' => 'Pack is full']
+            : [
+                'label' => 'Pack it',
+                'post' => '/gear/drop',
+                'fields' => $fields + ['take' => 'pack'],
+                'note' => sprintf('%d of %d after', $state->inventory->packCount() + 1, $state->inventory->packSize),
+            ],
+        ['label' => 'Leave it', 'post' => '/gear/drop', 'fields' => $fields + ['take' => 'leave'], 'note' => 'Gone for good'],
+        ['label' => 'Gear', 'href' => '/gear'],
+    ];
+} elseif ($patrol->status === PatrolStatus::Lost) {
     $actions = [
         ['label' => 'Aid station', 'href' => '/aid-station', 'primary' => true],
         ['label' => 'Town', 'href' => '/town'],

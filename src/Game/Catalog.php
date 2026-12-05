@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace FreeCountry\Game;
 
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Gear\GearSpec;
+use FreeCountry\Game\Gear\KitKind;
+use FreeCountry\Game\Gear\Slot;
 
 /**
- * The game logic for enemies and patrol events, by id, read from config/enemies.php and
- * config/events.php, and the gear ids, read from config/gear.php. The rules for each file are in
- * its header.
+ * The game logic for enemies, patrol events and gear, by id, read from config/enemies.php,
+ * config/events.php and config/gear.php. The rules for each file are in its header.
  *
  * The files are checked when they load, and every problem is reported at once. The words that
  * go with each id live in the content folder. bin/content-check checks that the two agree.
@@ -33,11 +35,13 @@ final class Catalog
      * @param non-empty-array<string, Enemy> $enemies
      * @param non-empty-array<string, PatrolEvent> $events
      * @param array<string, non-empty-list<string>> $gear
+     * @param array<string, GearSpec> $gearItems
      */
     private function __construct(
         private readonly array $enemies,
         private readonly array $events,
         private readonly array $gear,
+        private readonly array $gearItems,
     ) {
     }
 
@@ -63,13 +67,14 @@ final class Catalog
         $problems = [];
         $enemyList = self::enemiesFrom($enemies, $problems);
         $eventList = self::eventsFrom($events, $enemyList, $problems);
-        $gearList = self::gearFrom($gear, $problems);
+        $gearItems = [];
+        $gearList = self::gearFrom($gear, $gearItems, $problems);
 
         if ($problems !== [] || $enemyList === [] || $eventList === []) {
             throw new CatalogException(implode("\n", $problems));
         }
 
-        return new self($enemyList, $eventList, $gearList);
+        return new self($enemyList, $eventList, $gearList, $gearItems);
     }
 
     /**
@@ -100,13 +105,23 @@ final class Catalog
 
     /**
      * The gear ids, by content file: the item ids in gear/<key>.json, lowest tier or grade first.
-     * A stand-in until Phase 3, prompt 2 gives each item its slot, tier and numbers.
      *
      * @return array<string, non-empty-list<string>>
      */
     public function gear(): array
     {
         return $this->gear;
+    }
+
+    /**
+     * Every gear item as config/gear.php gives it, by id, in the file's order. Armory gives each
+     * its level and numbers.
+     *
+     * @return array<string, GearSpec>
+     */
+    public function gearItems(): array
+    {
+        return $this->gearItems;
     }
 
     /**
@@ -175,40 +190,46 @@ final class Catalog
     }
 
     /**
-     * Gear files and their item ids. Every id is used once, across all the files.
+     * Gear files and their items. Every id is used once, across all the files.
      *
      * @param array<array-key, mixed> $data
+     * @param array<string, GearSpec> $items Filled with every item, by id.
      * @param list<string> $problems
      * @return array<string, non-empty-list<string>>
      */
-    private static function gearFrom(array $data, array &$problems): array
+    private static function gearFrom(array $data, array &$items, array &$problems): array
     {
         $where = self::GEAR_FILE;
         $gear = [];
         $seen = [];
-        foreach ($data as $file => $items) {
+        foreach ($data as $file => $fileItems) {
             $file = (string) $file;
             if (!self::isId($file)) {
                 $problems[] = sprintf('%s: "%s" is not an id. %s', $where, $file, self::ID_RULE);
                 continue;
             }
-            if (!is_array($items) || $items === [] || !array_is_list($items)) {
-                $problems[] = sprintf('%s: %s must be a list of item ids.', $where, $file);
+            if (!is_array($fileItems) || $fileItems === [] || array_is_list($fileItems)) {
+                $problems[] = sprintf('%s: %s must hold its items, keyed by item id.', $where, $file);
                 continue;
             }
 
             $ids = [];
-            foreach ($items as $item) {
-                if (!is_string($item) || !self::isId($item)) {
-                    $problems[] = sprintf('%s: %s holds "%s", which is not an id. %s', $where, $file, is_scalar($item) ? (string) $item : gettype($item), self::ID_RULE);
+            foreach ($fileItems as $id => $item) {
+                $id = (string) $id;
+                if (!self::isId($id)) {
+                    $problems[] = sprintf('%s: %s holds "%s", which is not an id. %s', $where, $file, $id, self::ID_RULE);
                     continue;
                 }
-                if (isset($seen[$item])) {
-                    $problems[] = sprintf('%s: %s holds "%s", which %s holds too. Each item id is used once.', $where, $file, $item, $seen[$item]);
+                if (isset($seen[$id])) {
+                    $problems[] = sprintf('%s: %s holds "%s", which %s holds too. Each item id is used once.', $where, $file, $id, $seen[$id]);
                     continue;
                 }
-                $seen[$item] = $file;
-                $ids[] = $item;
+                $seen[$id] = $file;
+                $spec = self::gearSpecFrom($id, $file, $item, sprintf('%s: %s, %s', $where, $file, $id), $problems);
+                if ($spec !== null) {
+                    $items[$id] = $spec;
+                    $ids[] = $id;
+                }
             }
             if ($ids !== []) {
                 $gear[$file] = $ids;
@@ -216,6 +237,59 @@ final class Catalog
         }
 
         return $gear;
+    }
+
+    /**
+     * One item: a weapon or armor with its tier, and its faction if it is a drop, or kit with
+     * its kind and grade.
+     *
+     * @param list<string> $problems
+     */
+    private static function gearSpecFrom(string $id, string $file, mixed $item, string $at, array &$problems): ?GearSpec
+    {
+        $slot = is_array($item) && is_string($item['slot'] ?? null) ? Slot::tryFrom($item['slot']) : null;
+        if (!is_array($item) || $slot === null) {
+            $problems[] = sprintf('%s: give its slot first: "weapon", "armor" or "kit".', $at);
+
+            return null;
+        }
+
+        $keys = array_keys($item);
+        if ($slot === Slot::Kit) {
+            if ($keys !== ['slot', 'kit', 'grade']) {
+                $problems[] = sprintf('%s: kit holds "slot", "kit" and then "grade", nothing else.', $at);
+
+                return null;
+            }
+            $kind = is_string($item['kit']) ? KitKind::tryFrom($item['kit']) : null;
+            $grade = $item['grade'];
+            if ($kind === null) {
+                $problems[] = sprintf('%s: kit must be "scope", "trauma-kit", "insert" or "radio".', $at);
+            }
+            if (!is_int($grade) || $grade < 1) {
+                $problems[] = sprintf('%s: grade must be a whole number, 1 or more.', $at);
+            }
+
+            return $kind !== null && is_int($grade) && $grade >= 1 ? new GearSpec($id, $file, $slot, kit: $kind, grade: $grade) : null;
+        }
+
+        if ($keys !== ['slot', 'tier'] && $keys !== ['slot', 'tier', 'faction']) {
+            $problems[] = sprintf('%s: a weapon or armor holds "slot" and "tier", and "faction" for a drop, nothing else.', $at);
+
+            return null;
+        }
+        $tier = $item['tier'];
+        $faction = array_key_exists('faction', $item) ? (is_string($item['faction']) ? Faction::tryFrom($item['faction']) : null) : false;
+        if (!is_int($tier) || $tier < 1) {
+            $problems[] = sprintf('%s: tier must be a whole number, 1 or more.', $at);
+        }
+        if ($faction === null) {
+            $problems[] = sprintf('%s: has an unknown faction.', $at);
+        }
+
+        return is_int($tier) && $tier >= 1 && $faction !== null
+            ? new GearSpec($id, $file, $slot, $tier, $faction === false ? null : $faction)
+            : null;
     }
 
     /**

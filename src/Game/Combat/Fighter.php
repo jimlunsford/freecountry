@@ -6,7 +6,7 @@ namespace FreeCountry\Game\Combat;
 
 /**
  * The player's side of a fight: health, carried supplies for bandages, Attack and Defense, the
- * level enemies grow with, and the background's fight bonuses.
+ * level enemies grow with, the background's fight bonuses and the kit's.
  */
 final class Fighter
 {
@@ -16,6 +16,10 @@ final class Fighter
      *     firefighter's bonus.
      * @param int $firstMovePercent In how many fights, in percent, the player moves first: the
      *     cop's bonus. The enemy doesn't act in round one.
+     * @param int $aimDamageBonus How much more an aimed shot's extra damage is, in percent: the scope.
+     * @param int $bandageHealBonus How much more a Bandage heals, in percent of full health: the
+     *     trauma kit.
+     * @param int $coverDefenseBonus How much more Defense Take cover gives: the plate carrier insert.
      */
     public function __construct(
         public readonly int $health,
@@ -27,6 +31,9 @@ final class Fighter
         public readonly int $damagePercent = 0,
         public readonly int $damageTakenPercent = 0,
         public readonly int $firstMovePercent = 0,
+        public readonly int $aimDamageBonus = 0,
+        public readonly int $bandageHealBonus = 0,
+        public readonly int $coverDefenseBonus = 0,
     ) {
     }
 
@@ -42,6 +49,9 @@ final class Fighter
             $this->damagePercent,
             $this->damageTakenPercent,
             $this->firstMovePercent,
+            $this->aimDamageBonus,
+            $this->bandageHealBonus,
+            $this->coverDefenseBonus,
         );
     }
 }

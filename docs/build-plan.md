@@ -69,7 +69,7 @@ Three prompts:
    three lines Phase 2 was missing. Done.
 2. Gear, drops and the other 16 enemies: the weapon, armor and kit slots, the 10-item pack, level
    requirements, the gear screen, enemy drops and all six factions on patrol. Real gear replaces the
-   gear stand-in, and every player starts with tier 1.
+   gear stand-in, and every player starts with tier 1. Done.
 3. Dutch's shop and the balance pass: buy and sell, fixed basics plus rotating stock at 0400, the
    mechanic's better trades, prices from the simulator and the Phase 3 close.
 

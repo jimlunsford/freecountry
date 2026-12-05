@@ -6,16 +6,16 @@ declare(strict_types=1);
  * The enemies, by id. Game logic only: which side each one fights for and its role.
  *
  * Everything an enemy says or shows (its name, card, contact, attack and down lines) lives in
- * the content folder, in dialogue/<id>.json. Its numbers (health, damage, rewards) go in
- * config/balance.php when fights are built.
+ * the content folder, in dialogue/<id>.json. Its numbers (health, damage, rewards) are its role's,
+ * in config/balance.php. Its portrait is enemy-<id> in public/assets/art/.
  *
  * faction  "russia", "el-corredor", "china", "north-korea", "iran-cells" or "la-llave".
  * role     "scout", "rifleman", "specialist" or "heavy". Scouts show up mostly on Quiet,
  *          heavies mostly on Hunt.
  *
- * The first eight are the Columbus enemies from Phase 2. The other 16 came with Writing Batch 2.
- * Their sides have a weight of 0 in patrol.factions in config/balance.php, so they stay off patrol
- * until Phase 3, prompt 2 sets the faction mix.
+ * The first eight are the Columbus enemies from Phase 2. The other 16 came with Writing Batch 2
+ * and went on patrol in Phase 3, prompt 2. patrol.factions in config/balance.php sets how often each
+ * side turns up. A win's drop comes from the beaten enemy's side (config/gear.php).
  */
 
 return [

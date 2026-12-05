@@ -9,6 +9,7 @@ use FreeCountry\App;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Patrol\LevelUp;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
@@ -34,6 +35,9 @@ final class PatrolFlowTest extends AccountTestCase
 
     /** The rifleman's place in the Patrol role weights: after 22 for scouts. */
     private const RIFLEMAN_ON_PATROL = 23;
+
+    /** A win's last roll, for a drop: 1 in gear.drop_one_in.patrol drops, so 2 doesn't. */
+    private const NO_DROP = 2;
 
     private ScriptedDice $dice;
 
@@ -142,7 +146,7 @@ final class PatrolFlowTest extends AccountTestCase
         $browser = $this->loggedIn();
         $this->startFight($browser);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
         $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
 
         $result = $browser->get('/patrol/result');
@@ -161,7 +165,7 @@ final class PatrolFlowTest extends AccountTestCase
         $this->states()->setXp($this->playerId(), 95, $this->now);
         $this->startFight($browser);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
         $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
 
         $result = $browser->get('/patrol/result')->body;
@@ -198,7 +202,7 @@ final class PatrolFlowTest extends AccountTestCase
         $browser = $this->loggedIn(balance: new Balance($settings));
         $this->startFight($browser);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
         $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
 
         $result = $browser->get('/patrol/result')->body;
@@ -376,7 +380,7 @@ final class PatrolFlowTest extends AccountTestCase
 
     private function states(): PlayerStates
     {
-        return new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php'));
+        return new PlayerStates($this->db, $this->clock, Balance::load(self::ROOT . '/config/balance.php'), Catalog::load(self::ROOT . '/config'));
     }
 
     private function state(): PlayerState

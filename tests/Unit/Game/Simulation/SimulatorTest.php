@@ -7,7 +7,12 @@ namespace FreeCountry\Tests\Unit\Game\Simulation;
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Faction;
+use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\GearRules;
+use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
+use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\HealingRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\RandomDice;
@@ -108,7 +113,7 @@ final class SimulatorTest extends TestCase
                 $days = self::days(1)->run($style, self::LEVEL_DAYS, Sittings::One, $level);
                 $byLevel[$level] = $days;
                 self::assertSame($level, $days->level);
-                self::assertSame(self::days(1)->players()->gear()->tier($level), $days->tier);
+                self::assertSame(self::days(1)->armory()->rules()->tier($level), $days->tier);
                 if ($level === 1) {
                     continue;
                 }
@@ -142,6 +147,9 @@ final class SimulatorTest extends TestCase
         }
 
         foreach (Targets::career($careers) as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+        foreach (Targets::drops($careers, GearRules::fromBalance(self::balance())->tiers()) as $check) {
             self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
         foreach ($careers as $career) {
@@ -187,6 +195,23 @@ final class SimulatorTest extends TestCase
         self::assertSame(0, $none->firstMoves);
         // The veteran's, farmer's and firefighter's edges are a couple of points of days lost, less
         // than the noise of a short run. CombatTest and PlayerRulesTest hold each one exactly.
+    }
+
+    public function testADropAndKitGradesCutDaysLostAndTheInsertChangesNothingForTheCarefulPlayer(): void
+    {
+        $armory = Armory::fromBalance(self::balance(), self::catalog());
+        $dutch = $armory->dutchLoadout(5);
+        $run = static fn (Loadout $loadout): DayResults => self::days(1)->run(PlayStyle::Patrol, 1000, Sittings::One, 5, null, $loadout);
+        $base = $run($dutch)->lossRate();
+
+        $drops = $dutch->with($armory->drop(Faction::Russia, Slot::Weapon, 3))->with($armory->drop(Faction::Russia, Slot::Armor, 3));
+        self::assertLessThan($base - 0.04, $run($drops)->lossRate(), 'A drop weapon and armor.');
+        self::assertLessThan($base - 0.02, $run($dutch->with($armory->kit(KitKind::Scope, 2)))->lossRate(), 'A scope 2: the player aims.');
+        self::assertLessThan($base - 0.02, $run($dutch->with($armory->kit(KitKind::TraumaKit, 2)))->lossRate(), 'A trauma kit 2.');
+        self::assertSame($base, $run($dutch->with($armory->kit(KitKind::Insert, 1)))->lossRate(), 'The careful player never takes cover.');
+
+        $radio = $run($dutch->with($armory->kit(KitKind::Radio, 2)));
+        self::assertLessThan($run($dutch)->xp, $radio->xp, 'A radio turns fights into events: less XP.');
     }
 
     public function testWithNoGearAPlayerLosesFarMoreDays(): void

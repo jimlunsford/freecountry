@@ -7,6 +7,7 @@ use FreeCountry\Content\ContentLoader;
 use FreeCountry\Controller\AidStationController;
 use FreeCountry\Controller\DevToolsController;
 use FreeCountry\Controller\EnlistController;
+use FreeCountry\Controller\GearController;
 use FreeCountry\Controller\HomeController;
 use FreeCountry\Controller\LoginController;
 use FreeCountry\Controller\PageController;
@@ -20,6 +21,7 @@ use FreeCountry\Game\PlayerRules;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
+use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
 
 /**
@@ -123,6 +125,7 @@ return static function (Router $router, App $app): void {
         $app->playerStates(),
         $app->patrols(),
         new PatrolText($app->content(), $app->clock()),
+        new GearText($app->content(), $app->patrols()->combat()->rules()),
         $app->flash(),
     );
     $router->get('/patrol', static fn (Request $request): Response => $patrol()->show($request));
@@ -130,6 +133,24 @@ return static function (Router $router, App $app): void {
     $router->post('/patrol/choice', static fn (Request $request): Response => $patrol()->choose($request));
     $router->post('/patrol/move', static fn (Request $request): Response => $patrol()->move($request));
     $router->get('/patrol/result', static fn (Request $request): Response => $patrol()->result($request));
+
+    // The Gear tab, and a win's drop.
+    $gear = static fn (): GearController => new GearController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->playerStates(),
+        $app->patrols(),
+        $app->playerGear(),
+        new GearText($app->content(), $app->patrols()->combat()->rules()),
+        $app->flash(),
+    );
+    $router->get('/gear', static fn (Request $request): Response => $gear()->show($request));
+    $router->get('/gear/swap', static fn (Request $request): Response => $gear()->swap($request));
+    $router->post('/gear/wear', static fn (Request $request): Response => $gear()->wear($request));
+    $router->get('/gear/leave', static fn (Request $request): Response => $gear()->confirmLeave($request));
+    $router->post('/gear/leave', static fn (Request $request): Response => $gear()->leave($request));
+    $router->post('/gear/drop', static fn (Request $request): Response => $gear()->takeDrop($request));
 
     // The aid station.
     $aidStation = static fn (): AidStationController => new AidStationController(
@@ -169,6 +190,8 @@ return static function (Router $router, App $app): void {
             new ContentLoader($app->root() . '/content-sample'),
             $app->clock(),
             PlayerRules::fromBalance($app->balance()),
+            $app->armory(),
+            $app->patrols()->combat()->rules(),
             $app->root() . '/public/assets/css/app.css',
             $app->config()->testErrorButton(),
         );
@@ -188,6 +211,8 @@ return static function (Router $router, App $app): void {
             $app->auth(),
             $app->playerStates(),
             $app->patrols(),
+            $app->playerGear(),
+            new GearText($app->content(), $app->patrols()->combat()->rules()),
             $app->flash(),
             $app->logger(),
             static fn (): Response => $app->errorResponse(404),

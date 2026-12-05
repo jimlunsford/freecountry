@@ -18,6 +18,7 @@ declare(strict_types=1);
  * @var string $artAlt What the art shows.
  * @var list<string> $hud Feed HUD chips. May be empty.
  * @var bool $live Show the red "recording" square on the feed.
+ * @var bool $portrait The art is a square portrait: the feed shows it whole, not cropped.
  * @var string $title A heading above the story text. May be empty.
  * @var list<string> $paragraphs Story text, one entry per paragraph.
  * @var string $bodyHtml Extra rendered markup after the story text. May be empty.
@@ -36,7 +37,7 @@ $titleTag = 'h' . ($level + 1);
 <?php endif ?>
     <<?= e($headingTag) ?> class="scene__title"><?= e($heading) ?></<?= e($headingTag) ?>>
   </header>
-  <?= $view->render('partials/feed', ['art' => $art, 'alt' => $artAlt, 'hud' => $hud, 'live' => $live]) ?>
+  <?= $view->render('partials/feed', ['art' => $art, 'alt' => $artAlt, 'hud' => $hud, 'live' => $live, 'portrait' => $portrait]) ?>
   <div class="scene__body story">
 <?php if ($title !== ''): ?>
     <<?= e($titleTag) ?> class="scene__subtitle"><?= e($title) ?></<?= e($titleTag) ?>>

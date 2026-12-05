@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: the outline of a person in a brimmed hat with a rifle sling</title>
+  <rect width="320" height="320" fill="#161a13"/>
+  <path d="M0 80 H320 M0 160 H320 M0 240 H320 M80 0 V320 M160 0 V320 M240 0 V320" stroke="#1f2519" stroke-width="2"/>
+  <circle cx="160" cy="136" r="50" fill="#3a4331"/>
+  <path d="M48 320 Q56 232 120 214 L160 236 L200 214 Q264 232 272 320 Z" fill="#3a4331"/>
+  <path d="M114 112 Q116 76 160 74 Q204 76 206 112 Z" fill="#5d6a4c"/>
+  <rect x="92" y="108" width="136" height="10" rx="5" fill="#5d6a4c"/>
+  <path d="M96 236 L220 320" stroke="#141a10" stroke-width="10"/>
+</svg>

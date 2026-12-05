@@ -6,6 +6,7 @@ namespace FreeCountry\Game;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Game\Combat\Fighter;
+use FreeCountry\Game\Gear\Inventory;
 
 /**
  * One player's game state in their current game day, as PlayerStates read it. Health is health as
@@ -29,6 +30,10 @@ final class PlayerState
      * @param \DateTimeImmutable|null $healingSince Where natural healing counts from, with the part of
      *     a point still on its way kept. Null when the clock starts again when this state is saved:
      *     health is full or just changed, a fight is open, or the player is out until 0400.
+     * @param Inventory $inventory What the player owns, worn and packed, as read with this state.
+     *     PlayerStates::save() doesn't store it: gear changes go through Inventories.
+     * @param int $fightsWon Wins counted since gear came in, for the gear screen's record.
+     * @param bool $dropNextWin The dev tools' "next win drops gear".
      */
     public function __construct(
         public readonly int $playerId,
@@ -43,6 +48,9 @@ final class PlayerState
         public readonly int $xp = 0,
         public readonly int $stashed = 0,
         public readonly ?\DateTimeImmutable $healingSince = null,
+        public readonly Inventory $inventory = new Inventory([], 0),
+        public readonly int $fightsWon = 0,
+        public readonly bool $dropNextWin = false,
     ) {
         $this->level = $stats->level;
         $this->maxHealth = $stats->maxHealth;
@@ -60,6 +68,8 @@ final class PlayerState
         ?int $xp = null,
         ?int $stashed = null,
         ?PlayerStats $stats = null,
+        ?int $fightsWon = null,
+        ?bool $dropNextWin = null,
     ): self {
         $health ??= $this->health;
 
@@ -76,6 +86,9 @@ final class PlayerState
             $xp ?? $this->xp,
             $stashed ?? $this->stashed,
             $health === $this->health ? $this->healingSince : null,
+            $this->inventory,
+            $fightsWon ?? $this->fightsWon,
+            $dropNextWin ?? $this->dropNextWin,
         );
     }
 

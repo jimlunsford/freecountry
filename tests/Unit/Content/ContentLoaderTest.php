@@ -228,6 +228,10 @@ final class ContentLoaderTest extends TestCase
                     ['id' => 'vest', 'name' => ' '],
                     ['id' => 'vest', 'name' => 'V', 'tier' => 2],
                     'helmet',
+                    ['id' => 'pistol', 'name' => 'pistol'],
+                    ['id' => 'old-vest', 'name' => 'élan vest'],
+                    ['id' => 'sample-vest', 'name' => '9 Sample vest'],
+                    ['id' => 'sample-pistol', 'name' => '.22 Sample pistol'],
                 ],
             ]),
             'gear/blank-card.json' => '{"id": "blank-card", "card": "", "items": [{"id": "coat", "name": "Coat"}]}',
@@ -243,9 +247,15 @@ final class ContentLoaderTest extends TestCase
             'gear/bad-items.json item 3: the id "vest" is used twice.',
             'gear/bad-items.json item 3: unknown field "tier".',
             'gear/bad-items.json item 4: must be an object.',
+            'gear/bad-items.json item 5: "name" starts with a small letter. Every gear name starts with a capital.',
+            'gear/bad-items.json item 6: "name" starts with a small letter. Every gear name starts with a capital.',
             'gear/blank-card.json: "card" must be text and not empty.',
         ] as $expected) {
             self::assertContains($expected, $problems);
+        }
+        foreach ($problems as $problem) {
+            self::assertStringNotContainsString('item 7:', $problem, 'A name may start with a number.');
+            self::assertStringNotContainsString('item 8:', $problem, 'Or with a caliber\'s dot.');
         }
     }
 

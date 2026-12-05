@@ -25,6 +25,9 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\PlayerState $topState A made-up player at the top level.
  * @var string $levelUpLine A sample level-up line.
  * @var \FreeCountry\Game\Growth $levelUpGrowth What level 4 adds.
+ * @var \FreeCountry\View\GearText $gearText
+ * @var \FreeCountry\Game\Gear\GearItem $gearSample A drop the sample player could wear.
+ * @var \FreeCountry\Game\Gear\Inventory $fullPack A small full pack, for the drop panel's full-pack sample.
  * @var string $resetTime
  * @var string $resetZone
  * @var int $secondsLeft
@@ -33,6 +36,8 @@ declare(strict_types=1);
  * @var bool $checkPassed
  * @var bool $testErrorButton
  */
+
+use FreeCountry\Game\Patrol\DropStatus;
 
 $sections = [
     'color' => 'Color',
@@ -45,6 +50,7 @@ $sections = [
     'log' => 'Combat log',
     'notices' => 'Notices and badges',
     'panels' => 'Panels and dialogue',
+    'gear' => 'Gear',
     'forms' => 'Forms',
     'tabbar' => 'Tab bar',
     'art' => 'Art',
@@ -179,9 +185,9 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
   <h2 id="feed-title">Feed</h2>
   <p>Art fills a 16:9 frame with scanlines, corner brackets and a reticle on top. It flickers once as it loads. Players who ask for reduced motion see no flicker.</p>
   <p class="label">With HUD chips</p>
-  <?= $view->render('partials/feed', ['art' => 'scene-town', 'alt' => 'A small town at dusk.', 'hud' => ['Live', 'Feed 01', 'Columbus IN', $clock], 'live' => true]) ?>
+  <?= $view->render('partials/feed', ['art' => 'scene-town', 'alt' => 'A small town at dusk.', 'hud' => ['Live', 'Feed 01', 'Columbus IN', $clock], 'live' => true, 'portrait' => false]) ?>
   <p class="label">Missing art</p>
-  <?= $view->render('partials/feed', ['art' => 'missing', 'alt' => 'No signal.', 'hud' => [], 'live' => false]) ?>
+  <?= $view->render('partials/feed', ['art' => 'missing', 'alt' => 'No signal.', 'hud' => [], 'live' => false, 'portrait' => false]) ?>
 </section>
 
 <section class="sg-section" id="bars" aria-labelledby="bars-title">
@@ -265,6 +271,36 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
   ]) ?>
 </section>
 
+<section class="sg-section" id="gear" aria-labelledby="gear-title">
+  <h2 id="gear-title">Gear</h2>
+  <p>A gear item: its name, badges for its slot, its level and a drop's side, its card line from the content and what it adds. On the swap screen it shows what wearing it would change, each change with its sign, and the button to wear it.</p>
+  <div class="panel">
+    <div class="panel__head"><p class="label">From your pack</p></div>
+    <div class="panel__body gear-list">
+      <?= $view->render('partials/gear-item', [
+          'item' => $gearSample,
+          'text' => $gearText,
+          'headingLevel' => 3,
+          'note' => '',
+          'changes' => $gearText->changes($sampleState->stats, $gearSample),
+          'buttons' => [
+              ['label' => 'Wear it', 'href' => '#gear', 'primary' => true, 'note' => 'What you wear now goes in your pack'],
+              ['label' => 'Leave', 'disabled' => true, 'note' => 'Fight in progress'],
+          ],
+      ]) ?>
+    </div>
+  </div>
+  <p>A win's drop on the result screen, with a full pack: the panel says so and lists the pack, so the player can leave an item to make room. Wear it, Pack it and Leave it are the scene's actions.</p>
+  <?= $view->render('partials/drop', [
+      'item' => $gearSample,
+      'status' => DropStatus::Waiting,
+      'changes' => $gearText->changes($sampleState->stats, $gearSample),
+      'packFull' => true,
+      'inventory' => $fullPack,
+      'text' => $gearText,
+  ]) ?>
+</section>
+
 <section class="sg-section" id="forms" aria-labelledby="forms-title">
   <h2 id="forms-title">Forms</h2>
   <p>Every form that posts carries a CSRF token. The app checks it before any page code runs.</p>
@@ -295,7 +331,7 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
 
 <section class="sg-section" id="tabbar" aria-labelledby="tabbar-title">
   <h2 id="tabbar-title">Tab bar</h2>
-  <p>Logged-in screens get the tab bar, pinned to the bottom of this page. Town is the active tab here. Patrol, Gear, Safehouse and Map are not built yet, so they are not links and say so.</p>
+  <p>Logged-in screens get the tab bar, pinned to the bottom of this page. Town is the active tab here. Map is not built yet, so it is not a link and says so.</p>
 </section>
 
 <section class="sg-section" id="art" aria-labelledby="art-title">

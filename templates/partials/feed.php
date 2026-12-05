@@ -12,13 +12,14 @@ declare(strict_types=1);
  * @var string $alt What the art shows. Required.
  * @var list<string> $hud Up to four chips: top left, top right, bottom left, bottom right.
  * @var bool $live Adds the red "recording" square to the first chip.
+ * @var bool $portrait The art is a square portrait: shown whole, centered, not cropped to the feed.
  */
 
 if (count($hud) > 4) {
     throw new InvalidArgumentException('The feed has room for four HUD chips.');
 }
 ?>
-<figure class="feed">
+<figure class="<?= e($portrait ? 'feed feed--portrait' : 'feed') ?>">
   <?= $view->art($art, $alt, 'feed__art') ?>
 <?php if ($hud !== []): ?>
   <div class="feed__hud" aria-hidden="true">
