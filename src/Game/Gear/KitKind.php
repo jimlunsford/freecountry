@@ -12,9 +12,9 @@ namespace FreeCountry\Game\Gear;
  *   insert      More Defense: added to the player's Defense in every round, as armor's is.
  *   radio       More events on patrol: added to every risk's event chance, in percent.
  *
- * The insert used to add to the Defense Take cover gives. Cover gives up a shot, so the fight
- * lasts a round longer and the enemy shoots once more: it never pays, whatever it adds. Phase 3,
- * prompt 3 gave the insert Defense in every round instead.
+ * The insert used to add to the Defense Take cover gives. Back then cover only gave up a shot, so
+ * it never paid, whatever it added: Phase 3, prompt 3 gave the insert Defense in every round
+ * instead. Decision 46 made cover pay on its own, with a steady shot after it.
  */
 enum KitKind: string
 {

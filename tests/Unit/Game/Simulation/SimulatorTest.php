@@ -124,6 +124,7 @@ final class SimulatorTest extends TestCase
                 $check = Targets::daysLost($days);
                 self::assertNotNull($check);
                 self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+                self::assertGreaterThan(0, $days->covers, "Level {$level}: the careful player takes cover now and then.");
             }
 
             $check = Targets::noHarderThanLevelOne($style, $byLevel);
@@ -235,6 +236,30 @@ final class SimulatorTest extends TestCase
 
         $radio = $run($dutch->with($armory->kit(KitKind::Radio, 2)));
         self::assertLessThan($run($dutch)->xp, $radio->xp, 'A radio turns fights into events: less XP.');
+    }
+
+    /**
+     * Decision 46: the careful player takes cover when their fight plan says it pays. At level 1 it
+     * cuts the days they lose, and they take cover about twice as often under half health as at
+     * half health or more. The every-level test checks they take cover at every level.
+     */
+    public function testTheCarefulPlayerTakesCoverWhenItPays(): void
+    {
+        // At least 1 point saved on Patrol and 2 hunting.
+        foreach ([[PlayStyle::Patrol, 0.01], [PlayStyle::Hunter, 0.02]] as [$style, $saved]) {
+            $with = self::days(1)->run($style, self::DAYS);
+            $without = self::days(1)->withoutCover()->run($style, self::DAYS);
+
+            self::assertSame(0, $without->covers, 'Without cover, never.');
+            self::assertLessThan($without->lossRate() - $saved, $with->lossRate(), $style->label() . ': cover cuts days lost.');
+        }
+
+        foreach (PlayStyle::cases() as $style) {
+            $days = self::days(1)->run($style, self::LEVEL_DAYS);
+
+            self::assertGreaterThan(1.5 * $days->coverRate(false), $days->coverRate(true), $style->label() . ': cover pays when hurt.');
+            self::assertGreaterThan(0.0, $days->coverRate(false), $style->label() . ': and now and then before.');
+        }
     }
 
     public function testTheDaySimulatorWearsTheCarefulPlayersGear(): void

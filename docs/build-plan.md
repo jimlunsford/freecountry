@@ -62,18 +62,22 @@ Each number goes in config/balance.php when the code that uses it is built.
 
 ## Phase 3: Gear and growth
 
-Three prompts:
+Three prompts and a close-out:
 
 1. Levels and growth: Writing Batch 2 saved as content, XP and levels to 10, the level-up banner, level
    growth, enemy growth, a gear stand-in, background bonuses, the background cards at sign-up and the
-   three lines Phase 2 was missing. Done.
+   three lines Phase 2 was missing. Done (pull request #9).
 2. Gear, drops and the other 16 enemies: the weapon, armor and kit slots, the 10-item pack, level
    requirements, the gear screen, enemy drops and all six factions on patrol. Real gear replaces the
-   gear stand-in, and every player starts with tier 1. Done.
+   gear stand-in, and every player starts with tier 1. Done (#10).
 3. Dutch's shop and the balance pass: buy and sell, all of Dutch's own gear always on the shelf plus one
    captured faction piece a day, changing at 0400 (decision 45), the mechanic's better trades, prices
    from the simulator, and a balance pass for a careful player in Dutch's gear and the best kit
-   (decision 44). Done. The Phase 3 close-out is still to come.
+   (decision 44). Done (#11).
+4. The close-out: Take cover blocks most of the enemy's hit and steadies the next Attack (decision 46),
+   the careful player takes cover when it pays, and every target checked again. Done (#12).
+
+Phase 3 was done Dec 5, 2026, in four pull requests: #9, #10, #11 and #12. Phase 4 is next.
 
 ### Decisions (Dec 4, 2026)
 
@@ -108,6 +112,8 @@ prompt 1 built to them, and the simulator's results.
   Farmer: more health. Firefighter: takes a little less damage.
 
 ## Phase 4: Story
+
+Next.
 
 - The opening night, with a tutorial fight.
 - Story briefings at level milestones.

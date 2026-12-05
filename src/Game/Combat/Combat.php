@@ -25,6 +25,11 @@ use FreeCountry\Game\Enemy;
  * roll, since only the enemy's hit stops one. The cop's line follows the contact line in the log
  * the player reads (Fight::shownLog()).
  *
+ * Aim and Take cover set up the next Attack (decision 46, see Setup): Aim for an aimed shot, cover
+ * for a steady one. A new setup replaces the old one. Attack spends it, Fight it out's first Attack
+ * included, and Bandage or Fall back loses it. Cover also adds its Defense against the enemy's
+ * answer that round. A steady shot logs the attack lines, and the answer to cover the cover line.
+ *
  * Kit works through the moves: a scope adds to an aimed shot's extra damage and a trauma kit to a
  * Bandage's heal (see Fighter). A plate carrier insert is part of the player's Defense.
  */
@@ -67,7 +72,7 @@ final class Combat
             $stats,
             $stats->health,
             0,
-            false,
+            Setup::None,
             FightStatus::Open,
             $seed,
             [new LogEntry(LogLine::Contact, 0, $at, $player->health)],
@@ -119,7 +124,7 @@ final class Combat
         $enemyHealth = $fight->enemyHealth;
         $health = $player->health;
         $supplies = $player->supplies;
-        $aimed = $fight->aimed;
+        $setup = $fight->setup;
         $defense = $player->defense;
         $status = FightStatus::Open;
         $sureHit = false;
@@ -131,31 +136,33 @@ final class Combat
         switch ($move) {
             case Move::Attack:
             case Move::FightItOut:
-                $chance = $this->rules->hitChance($player->attack, $enemy->defense, $aimed ? $this->rules->aimHitBonus : 0);
+                // An aimed or steady shot gets its setup's bonus. A steady one logs as a plain one.
+                $aimed = $setup === Setup::Aimed;
+                $chance = $this->rules->hitChance($player->attack, $enemy->defense, $this->rules->hitBonus($setup));
                 if ($this->dice->percent($chance)) {
-                    $bonus = ($aimed ? $this->rules->aimDamagePercent + $player->aimDamageBonus : 0) + $player->damagePercent;
+                    $bonus = $this->rules->damageBonus($setup, $player->aimDamageBonus) + $player->damagePercent;
                     $dmg = $this->rules->damage($player->attack, $enemy->defense, $this->swing(), $bonus);
                     $enemyHealth = max(0, $enemyHealth - $dmg);
                     $entry($aimed ? LogLine::AimedShotHit : LogLine::AttackHit, $dmg);
                 } else {
                     $entry($aimed ? LogLine::AimedShotMiss : LogLine::AttackMiss);
                 }
-                $aimed = false;
+                $setup = Setup::None;
                 break;
 
             case Move::Aim:
-                $aimed = true;
+                $setup = Setup::Aimed;
                 $entry(LogLine::Aim);
                 break;
 
             case Move::TakeCover:
-                $aimed = false;
+                $setup = Setup::Steady;
                 $defense += $this->rules->coverDefense;
                 $entry(LogLine::TakeCover);
                 break;
 
             case Move::Bandage:
-                $aimed = false;
+                $setup = Setup::None;
                 $cost = $this->rules->bandageCost;
                 if ($supplies >= $cost) {
                     $heal = min($this->rules->bandageHeal($player->maxHealth, $player->bandageHealBonus), $player->maxHealth - $health);
@@ -168,7 +175,7 @@ final class Combat
                 break;
 
             case Move::FallBack:
-                $aimed = false;
+                $setup = Setup::None;
                 if ($enemyWaits || $this->dice->percent($this->rules->fallBackPercent)) {
                     $status = FightStatus::FellBack;
                     $entry(LogLine::FallBack);
@@ -210,7 +217,7 @@ final class Combat
             $enemy,
             $enemyHealth,
             $round,
-            $status === FightStatus::Open && $aimed,
+            $status === FightStatus::Open ? $setup : Setup::None,
             $status,
             $fight->seed,
             [...$fight->log, ...$log],
@@ -230,7 +237,7 @@ final class Combat
             $fight->enemy,
             $fight->enemyHealth,
             $fight->round,
-            $fight->aimed,
+            $fight->setup,
             $fight->status,
             $fight->seed,
             [...$fight->log, ...$entries],

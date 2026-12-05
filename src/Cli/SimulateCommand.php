@@ -26,6 +26,7 @@ use FreeCountry\Game\Simulation\CareerSimulator;
 use FreeCountry\Game\Simulation\DayResults;
 use FreeCountry\Game\Simulation\DaySimulator;
 use FreeCountry\Game\Simulation\EnemyFights;
+use FreeCountry\Game\Simulation\FightPlan;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
 use FreeCountry\Game\Simulation\RiskFights;
@@ -72,7 +73,8 @@ final class SimulateCommand
                        level 1, and each risk at every level.
           days         A careful player's days at level 1, in one sitting and in two.
           levels       A careful player's days at every level from 1 to 10, wearing Dutch's weapon,
-                       armor and the best kit for the level, and with no gear at levels 5 and 10.
+                       armor and the best kit for the level, what Take cover saves them and when
+                       they take it, and with no gear at levels 5 and 10.
           careers      Careful players from level 1, day after day, buying their gear from Dutch:
                        the day they reach each level and wear each tier's gear, what they spend,
                        the same with drops, and the drops they find in each tier.
@@ -248,7 +250,9 @@ final class SimulateCommand
             . "Back in town before each patrol, under half health, they heal at the aid station, %d supplies from empty to full: to full, or as far\n"
             . "as their supplies reach, paying from what they carry first, then the stash. Then they carry %d supplies, enough for %d Bandages, and\n"
             . "stash the rest, or take out what they are short. They do that at the end of the day too.\n"
-            . "In a fight they Bandage when under the low-health line, never twice in a row, and never fall back. At an event they take any choice.\n"
+            . "In a fight they Bandage when under the low-health line, never twice in a row, and never fall back. Otherwise they Attack, Aim or\n"
+            . "Take cover by their fight plan: the move that leaves them the most health on average, with a loss counted as %d%% of full\n"
+            . "health below nothing (decision 46). They aim only with a scope. At an event they take any choice.\n"
             . "The day ends at a lost fight, which takes what they carry. The stash is safe.\n"
             . "Every number but Days lost is an average for one day.\n",
             Targets::number($days, 0),
@@ -257,6 +261,7 @@ final class SimulateCommand
             $healing->aidStationFullHeal,
             $reserve,
             DaySimulator::BANDAGE_RESERVE,
+            FightPlan::LOSS_PERCENT,
         ));
 
         $checks = [];
@@ -354,6 +359,39 @@ final class SimulateCommand
                 self::styles($results[$level], static fn (DayResults $result): string => Targets::number($result->roundsPerFight(), 2)),
             ], $levels),
             ['right', 'right', 'left', 'right', 'right', 'right', 'right'],
+        ));
+
+        $withoutCover = [];
+        foreach ($levels as $level) {
+            foreach (PlayStyle::cases() as $style) {
+                $withoutCover[$level][$style->value] = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))
+                    ->withoutCover()
+                    ->run($style, $days, Sittings::One, $level);
+            }
+        }
+        $this->write($this->out, "\nTake cover (decision 46): the same players, and the same players if they never took cover. Saved is the days lost that cover\n"
+            . "saves, in points. Fights is the share of fights they take cover in. Then how often they take cover when they pick a move, under half\n"
+            . "health and at half or more, Bandages aside, and their average health when they do, in percent of full health.\n\n");
+        $this->write($this->out, self::table(
+            ['Level', 'Days lost without cover: Q, P, H', 'Saved: Q, P, H', 'Fights: Q, P, H', 'Under half: Q, P, H', 'Half or more: Q, P, H', 'Health: Q, P, H'],
+            array_map(static function (int $level) use ($results, $withoutCover): array {
+                $saved = static function (DayResults $result) use ($withoutCover, $level): string {
+                    $without = $withoutCover[$level][$result->style->value] ?? throw new \LogicException('Every style played without cover.');
+
+                    return sprintf('%+.1f', 100 * ($without->lossRate() - $result->lossRate()));
+                };
+
+                return [
+                    (string) $level,
+                    self::styles($withoutCover[$level], static fn (DayResults $result): string => Targets::percent($result->lossRate())),
+                    self::styles($results[$level], $saved),
+                    self::styles($results[$level], static fn (DayResults $result): string => Targets::percent($result->coverFightShare())),
+                    self::styles($results[$level], static fn (DayResults $result): string => Targets::percent($result->coverRate(true))),
+                    self::styles($results[$level], static fn (DayResults $result): string => Targets::percent($result->coverRate(false))),
+                    self::styles($results[$level], static fn (DayResults $result): string => Targets::number($result->coverHealthPercent() ?? 0.0, 0)),
+                ];
+            }, $levels),
+            ['right', 'right', 'right', 'right', 'right', 'right', 'right'],
         ));
 
         $noGear = [];
@@ -580,8 +618,8 @@ final class SimulateCommand
             "\n## Gear\n\n%s days per player at each level, in one sitting, played as in Days. The first row is the careful player every other table\n"
             . "plays: Dutch's weapon and armor for the level and the best kit for it. Each row below changes one thing: a drop in place of Dutch's piece\n"
             . "(every side's drops add the same), or another kit grade the level can wear, or none, in place of the best kit. Change is days lost against\n"
-            . "the first row, in points. With a scope the player aims when aiming, then shooting, ends the fight after fewer enemy attacks, on average,\n"
-            . "than shooting now. They never take cover: the insert adds to their Defense in every round.\n",
+            . "the first row, in points. They play by their fight plan, as in Days: they aim only with a scope, and take cover when it pays. The\n"
+            . "insert adds to their Defense in every round.\n",
             Targets::number($days, 0),
         ));
 

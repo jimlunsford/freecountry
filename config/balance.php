@@ -14,8 +14,10 @@ declare(strict_types=1);
  * the pack, kit and the faction mix. Phase 3, prompt 3 added Dutch's prices, played the economy in
  * the career simulator, and retuned enemy growth, the enemies' Attack and Quiet's pay for a careful
  * player who wears Dutch's gear and the best kit for their level (decision 44). docs/decisions.md
- * has the targets and the results. After changing a number, run bin/simulate. "Starter" still
- * marks the first guesses no target checks: Aim, Take cover, Fall back and the starting supplies.
+ * has the targets and the results. The Phase 3 close-out made Take cover pay: it blocks most of a
+ * hit and steadies the next Attack, and the careful player takes cover when it pays (decision 46).
+ * After changing a number, run bin/simulate. "Starter" still marks the first guesses no target
+ * checks: Aim, Fall back and the starting supplies.
  * Use the 24-hour clock for times, written as four digits: "0400", not "4 a.m.".
  */
 
@@ -44,12 +46,14 @@ return [
         'risks' => [
             // Safer and pays less: three quarters of the supplies and 60 percent of the XP. Mostly
             // scouts. At 70 percent of the supplies a Quiet player still keeps up with Dutch's
-            // prices; at 66 they fall behind by days.
+            // prices; at 66 they fall behind by days. The Phase 3 close-out moved a point from
+            // scouts to heavies: with cover (decision 46), Quiet's level 1 had come down to the
+            // floor of its target. Most of Quiet's lost days come from its few heavies.
             'quiet' => [
                 'event_percent' => 25,
                 'pay_percent' => 75,
                 'xp_percent' => 60,
-                'roles' => ['scout' => 55, 'rifleman' => 25, 'specialist' => 15, 'heavy' => 5],
+                'roles' => ['scout' => 54, 'rifleman' => 25, 'specialist' => 15, 'heavy' => 6],
             ],
             // The middle: riflemen and specialists most.
             'patrol' => [
@@ -220,12 +224,21 @@ return [
         'damage_spread_percent' => 25,
         // How Defense soaks up a hit: the share that gets through is armor / (armor + Defense).
         'armor' => 20,
-        // Starter. Aim: the next Attack gets this much added to its chance to hit and does this many
-        // percent more damage. The bonus is lost if the next move isn't Attack.
+        // Starter. Aim, the risky setup (decision 46): the next Attack gets this much added to its
+        // chance to hit and does this many percent more damage. A scope adds to the damage. The
+        // bonus is lost if the next move isn't Attack, and the enemy's answer to Aim comes in full.
         'aim_hit_bonus' => 30,
         'aim_damage_percent' => 50,
-        // Starter. Take cover: Defense added against the enemy's answer that round.
-        'cover_defense' => 10,
+        // Take cover, the safe setup (decision 46): Defense added against the enemy's answer that
+        // round. At 45 a hit that lands does under half its damage at every level, and most
+        // enemies' chance to hit falls to min_hit_percent. All told, cover blocks more than three
+        // fifths of what the answer would do, at every level. A test checks this.
+        'cover_defense' => 45,
+        // Cover also steadies the next Attack: this much added to its chance to hit and this many
+        // percent more damage, each smaller than Aim's. The bonus is lost if the next move isn't
+        // Attack.
+        'steady_hit_bonus' => 15,
+        'steady_damage_percent' => 10,
         // Bandage: health back, in percent of full health, so it keeps pace with level, and its
         // cost in carried supplies, which stays put because a win's supplies do. With fewer
         // supplies carried, it heals nothing and the enemy still gets its turn.
