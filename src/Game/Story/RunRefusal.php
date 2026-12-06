@@ -48,7 +48,10 @@ enum RunRefusal: string
 
     case NoHealth = 'no-health';
 
-    /** The move can't be played now, like Fall back in a run or Bandage at full health. */
+    /**
+     * The move can't be played now, like Fall back in a run, Fight it out against a boss or Bandage
+     * at full health.
+     */
     case MoveNotAllowed = 'move-not-allowed';
 
     /** The pack is full: the boss gear needs room, and wearing it puts what was worn in the pack. */

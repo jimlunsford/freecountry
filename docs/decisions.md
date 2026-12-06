@@ -2435,6 +2435,52 @@ Every target. All hold.
   at every level, cover cutting days lost at level 1 on Patrol and hunting, and taking cover more than
   half again as often when hurt, and the new cover table.
 
+## Phase 4: summary
+
+- **Phase 4 (Story) is done, Dec 6, 2026.** It took four pull requests: the story path (#13), bounties
+  and the second wind (#14), the bosses (#15), and the close-out, with Fight it out off in boss fights
+  (#16). Two pull requests in the content repo went with them: Writing Batch 3 and content format 4
+  (jimlunsford/freecountry-content#6), and the three bounty lines and the tenth full board
+  (jimlunsford/freecountry-content#7). The sections below have each one's decisions. The close-out's
+  results are the latest.
+- **What was built:** invasion night, with its guided fight. Harlan's briefings at levels 2, 4, 6 and
+  8, with their supply drops, the current order and Harlan's corner. The 15 story events in five sets,
+  each leaving an intel line. The safehouse board, with three jobs a day, and the second wind. The
+  Bakalar and City Hall runs: their guards, the bosses' signature moves, the boss gear and the win
+  scenes. The town after each boss, and freed Columbus, with holdouts on patrol. The story itself lives
+  only in the content repo (decision 57).
+- **The targets:** every Phase 3 target still holds. On Quiet and Patrol, each story set from the
+  second is found before its step's level in nearly every career, and while a step waits, every patrol
+  is a story event, three at most (decision 59). Each board job is done on 85% of the days it's up and
+  the whole board on about 70% of days or more, on every risk, for small pay. Each boss run is won 40%
+  to 60% of the time, with no background and with each, after about 2 days of trying on every risk
+  (decision 48). Columbus is freed in about a month on Patrol, about two months on Quiet, and in about
+  half Patrol's time hunting. A day in freed Columbus loses at most half as many days as one before City
+  Hall, and earns within 10% of it (decisions 63 and 65). The bosses' numbers follow decision 66's
+  rules, and a player who ignores the warnings wins at most half as many bakalar runs.
+- **Where they landed,** from bin/simulate (seed 1) after the close-out. 76 of the 77 targets hold. The
+  other is the Hunter's riflemen, scouts and events jobs, which no count brings to 85% (decision 60).
+  They show as "Out of reach", and no target is missed:
+  - Story: every set from the second is found in time in 100.0% of Quiet and Patrol careers. A wait
+    lasts 0.20 days at most, unless a loss ends the day first.
+  - The board: the lowest job in reach is done on 95.1% of Quiet days, 90.2% of Patrol days and 87.5%
+    of Hunt days. The whole board is full on 95.8%, 91.7% and 74.4% of days, so a second wind comes
+    every 10.4, 10.9 and 13.4 days. It pays 29.5, 28.9 and 26.5 supplies a day: 8.1%, 5.1% and 2.5% of
+    what a day earns besides.
+  - The runs: bakalar is won 47.6% of the time (47.6% to 57.9% by background), and city-hall 47.3%
+    (47.3% to 55.3%). Ignoring the warnings wins 3.9% of bakalar runs. A boss takes 2.08 to 2.28 days
+    of trying on average, on every risk.
+  - Columbus is freed on day 27.1 on Patrol and day 51.5 on Quiet, and the Hunter takes 55.7% of
+    Patrol's time.
+  - Freed Columbus: days lost fall to 0.0%, 0.0% and 0.1% on Quiet, Patrol and Hunt, from 5.8%, 14.8%
+    and 34.6% at level 10 before City Hall. XP a day lands at 90.3%, 96.4% and 109.2% of a day before,
+    and supplies at 90.9%, 96.2% and 109.7%.
+  - Phase 3's targets: days lost at level 1 are 7.8%, 17.7% and 43.2% on Quiet, Patrol and Hunt, as at
+    the Phase 3 close-out. A Patrol player reaches level 10 on day 24.8, a hunter in 52.0% of that time,
+    and a Quiet player on day 49.4. A career spends 53.4%, 65.0% and 54.9% of what it keeps and sells at
+    Dutch's, less than in Phase 3 but over the 50% floor: Bakalar's weapon takes the place of Dutch's
+    tier 5 weapon, and the board and the boss wins add to what a career keeps.
+
 ## Phase 4, prompt 1: the story path
 
 Writing Batch 3 is saved in the content repo as content format 4. The game plays the start of the story:
@@ -3507,7 +3553,8 @@ How each plays:
   dialogue/<boss>.json. A boss isn't in config/enemies.php.
 - **Health carries from fight to fight** (decision 49). Bandages work and cost supplies. Fall back is
   off in every fight of a run: the button shows "No falling back in a run", and a move of it is
-  refused. Fight it out works.
+  refused. Fight it out works against the guards. Against the boss it's off since the close-out
+  (decision 67).
 - **Nothing heals between fights.** The aid station and the stash refuse an open run, as they refuse an
   open fight, and so do the gear screen's actions, the shop, patrols and briefings. Natural healing
   adds nothing while a run is open, and the 0400 reset keeps the run's health, as for an open fight:
@@ -3995,8 +4042,8 @@ On a phone, with content-sample/ and its placeholder lines, for a nurse:
   the threat color, Take cover's "Blocks most of the strike that is coming" and Fall back's "No falling
   back in a run".
 - docs/screenshots/run-won-phone.png: the Bakalar win: its XP and supplies, the second wind's line, and
-  the boss gear, packed, with its art and its Boss gear badge. The log shows a strike taken in cover,
-  for 19, and one taken in the open after Fight it out, which doesn't take cover, for 80.
+  the boss gear, packed, with its art and its Boss gear badge. The log shows a strike taken in cover
+  and one taken in the open.
 - docs/screenshots/boss-guard-phone.png: City Hall's boss fight with the guard in it: "A guard fires too,
   for 2 more rounds. You can't target the guard.", and the call and the guard's shot in the log.
 - docs/screenshots/town-freed-phone.png: freed Columbus: a freed standing order, the closing card's label
@@ -4005,7 +4052,8 @@ On a phone, with content-sample/ and its placeholder lines, for a nurse:
   Boss gear badge, Wear, and Leave marked "Boss gear stays".
 
 boss-warning-phone.png, run-won-phone.png and boss-guard-phone.png were retaken with decision 66's
-numbers. The other four show none of the numbers that changed.
+numbers, and again in the close-out, for decision 67. The other four show none of the numbers that
+changed.
 
 The style guide shows a boss's warning in the sample combat log, and a piece of boss gear with its art,
 its badge and its Leave off.
@@ -4057,3 +4105,215 @@ its badge and its Leave off.
   with both bosses at 90, 30, 6, each missing at its edge and holding one past it; the freed Columbus
   targets on every risk; the run pace in 200 careers; and bin/simulate's new section, tables and
   target rows, the guard share among them.
+
+## Phase 4: close-out
+
+Fight it out is off in a run's boss fight (decision 67). Every target holds where it did, and Phase 4
+is done. No content change.
+
+### Decision 67 (Dec 6, 2026): Fight it out is off in boss fights
+
+- **The decision:** in a run's boss fight, Fight it out is off. Its note says why, "No fighting it out
+  with a boss", the way Fall back shows "No falling back in a run". The two guard fights keep Fight it
+  out, with its usual note, "Attack until it ends".
+- **The server refuses it too, not just the button.** A Fight it out in a boss fight changes nothing,
+  from a stale form or a forged one.
+- **Why:** Fight it out plays Attack every round until the fight ends. Against bakalar-boss it never
+  answers the warning by taking cover, and a player who ignores the warnings wins 3.9% of bakalar runs,
+  against the careful player's 47.6%. The button made that the easy pick in the fight that matters
+  most.
+- **The guards keep it.** They have no signature move, and the careful player beats them nearly every
+  time: the first guard ends no run, and the second ends 0.3% of bakalar runs and 1.0% of city-hall
+  runs.
+
+### How it works
+
+- **One rule for the button and the server.** Combat::allows() allows Fight it out only in a fight with
+  no boss. The fight screen turns off a move allows() turns down, and BossRuns::move() refuses it with
+  RunRefusal::MoveNotAllowed, "That move can't be played now.", as it refuses Fall back. Combat::play()
+  refuses it too, so nothing plays it in a boss fight.
+- **A refused move changes nothing:** no roll, no round, no new serial, and no change to health,
+  supplies or XP. A form for the boss fight's current round, from a page shown before this release or
+  made by hand, gets "That move can't be played now." A form from an earlier step or round gets the
+  stale line, "That was already done. Here is where the run stands." Either way the run screen shows the
+  fight as it stands.
+- **The rest is as it was.** Patrol fights, holdouts and a run's guards have no boss, so Fight it out
+  works there. The guided fight keeps its own rules, with "Not tonight".
+- **Nothing new is stored,** so there's no migration, and a rollback works as before: the release before
+  shows Fight it out in a boss fight and plays it. A boss fight left open across a deploy keeps its
+  state, and the next page shows Fight it out off.
+
+### The simulators
+
+- **The careful player never used Fight it out in a boss fight.** The run simulator plays the fight
+  plan: Attack, Aim, Take cover and Bandage. So does the player who ignores the warnings, with no cover
+  for the strike. Fight it out plays only in the fights table's plain fights against the patrol enemies,
+  from full health, as it has since Phase 2.
+- **So nothing moved.** The full bin/simulate run gives the same output, byte for byte, on main before
+  decision 67 and on this branch after it.
+
+### Results
+
+Phase 4's final results, from `bin/simulate` (seed 1, 2,000 runs of each boss run a player, 3,000 days
+a player at each level and before and after City Hall, 200 careers a player). 76 of the 77 targets
+hold. The other is the Hunter's three board jobs out of reach (decision 60), and none is missed.
+
+Two tables follow: the story pace, which prompt 3 didn't print, and every target. Every table in prompt
+3's results is unchanged, row for row: the bosses, the runs, freed Columbus, the runs in the careers,
+the careers, supplies, the board's jobs and the whole board. So is the every level table in the Phase 3
+close-out. bin/simulate prints the rest: the levels, the fights, the days, the backgrounds and the gear.
+
+The story pace, as prompt 2 printed it. Set is the day the step's set was complete, Level the day its
+level came, on average. Waits is how often the level came first, and Wait how long the step then waited
+for its set, in days, on average and at most.
+
+| Player | Step | Set | Level | Waits | Wait: average, most |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Quiet player | Briefing 1, level 2 | 1.4 | 1.6 | 49.0% | 0.12, 0.20 |
+| Quiet player | Briefing 2, level 4 | 2.7 | 11.1 | 0.0% | 0.00, 0.00 |
+| Quiet player | Briefing 3, level 6 | 12.2 | 23.5 | 0.0% | 0.00, 0.00 |
+| Quiet player | Briefing 4, level 8 | 24.7 | 36.8 | 0.0% | 0.00, 0.00 |
+| Quiet player | City Hall, level 10 | 39.7 | 49.4 | 0.0% | 0.00, 0.00 |
+| Patrol player | Briefing 1, level 2 | 1.2 | 1.2 | 89.0% | 0.14, 0.20 |
+| Patrol player | Briefing 2, level 4 | 2.6 | 5.7 | 0.0% | 0.00, 0.00 |
+| Patrol player | Briefing 3, level 6 | 7.2 | 11.8 | 0.0% | 0.00, 0.00 |
+| Patrol player | Briefing 4, level 8 | 13.2 | 18.2 | 0.0% | 0.00, 0.00 |
+| Patrol player | City Hall, level 10 | 21.3 | 24.8 | 0.0% | 0.00, 0.00 |
+| Hunter | Briefing 1, level 2 | 1.1 | 1.1 | 99.0% | 0.18, 0.20 |
+| Hunter | Briefing 2, level 4 | 2.7 | 3.1 | 42.0% | 0.11, 0.20 |
+| Hunter | Briefing 3, level 6 | 5.1 | 6.1 | 25.5% | 0.11, 0.20 |
+| Hunter | Briefing 4, level 8 | 7.9 | 9.1 | 19.0% | 0.08, 0.20 |
+| Hunter | City Hall, level 10 | 12.4 | 12.9 | 49.0% | 0.13, 1.00 |
+
+Every target.
+
+| Target | Goal | Result | Holds |
+| --- | --- | ---: | --- |
+| Rounds a fight, Quiet, every level | 3 to 5 | 3.32 to 3.53 | Yes |
+| Rounds a fight, Patrol, every level | 3 to 5 | 3.65 to 3.89 | Yes |
+| Rounds a fight, Hunt, every level | 3 to 5 | 4.10 to 4.39 | Yes |
+| Supplies against Patrol | Hunt double, Quiet set by the price pace | Quiet 76%, Hunt 200% | Yes |
+| A full heal, in Patrol wins | About 2 (1.6 to 2.4) | 2.09 (100 supplies, 48.0 a win) | Yes |
+| A full heal, in Patrol wins, level 10 | About 2 (1.6 to 2.4) | 2.08 (100 supplies, 48.0 a win) | Yes |
+| Days lost, Quiet player | About 1 in 10 (7.0% to 13.0%) | 7.8% | Yes |
+| Days lost, Patrol player | About 1 in 5 (15.0% to 25.0%) | 17.7% | Yes |
+| Days lost, Hunter | About 1 in 2 (40.0% to 60.0%) | 43.2% | Yes |
+| Days lost, Quiet player, every level | 4.0% to 13.0%, and 7.0% to 13.0% at level 1 | 6.5% (level 4) to 7.8% (level 1) | Yes |
+| No level harder than level 1, Quiet player | At most 9.8% (level 1 plus 2 points) | Highest 7.8% (level 3) | Yes |
+| Days lost, Patrol player, every level | 13.0% to 25.0%, and 15.0% to 25.0% at level 1 | 15.1% (level 8) to 17.7% (level 1) | Yes |
+| No level harder than level 1, Patrol player | At most 19.7% (level 1 plus 2 points) | Highest 17.0% (level 10) | Yes |
+| Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 39.0% (level 10) to 43.2% (level 1) | Yes |
+| No level harder than level 1, Hunter | At most 45.2% (level 1 plus 2 points) | Highest 41.6% (level 2) | Yes |
+| Boss numbers, bakalar-boss Attack | Higher than either guard's, grown to level 8 | 54, against 38 and 50 | Yes |
+| Boss numbers, city-hall-boss health | More than any other enemy, bakalar-boss and every enemy at level 10 included | 130, against 79 at most at level 10 and 62 for bakalar-boss | Yes |
+| Boss numbers, city-hall-boss Attack | Lower than either guard's, grown to level 10, at the run's guard share of 86% | 26, against 41 and 54 | Yes |
+| Boss numbers, each its own | No two bosses share a number: health, Attack and Defense each differ | Health 62 and 130, Attack 54 and 26, Defense 5 and 7 | Yes |
+| Boss run won, bakalar | 40.0% to 60.0%, with no background and with each | 47.6%, 47.6% to 57.9% by background | Yes |
+| Boss run won, city-hall | 40.0% to 60.0%, with no background and with each | 47.3%, 47.3% to 55.3% by background | Yes |
+| Ignores the warnings, bakalar | Clearly fewer wins than the careful player (at most 50.0% as many) | 3.9%, against 47.6% | Yes |
+| Holdouts, days lost, Quiet player | Clearly fewer than before City Hall (at most 50.0% as many) | 0.0%, against 5.8% | Yes |
+| Holdouts, XP and supplies a day, Quiet player | Within 10.0% of a day before City Hall | XP 90.3%, supplies 90.9% | Yes |
+| Holdouts, days lost, Patrol player | Clearly fewer than before City Hall (at most 50.0% as many) | 0.0%, against 14.8% | Yes |
+| Holdouts, XP and supplies a day, Patrol player | Within 10.0% of a day before City Hall | XP 96.4%, supplies 96.2% | Yes |
+| Holdouts, days lost, Hunter | Clearly fewer than before City Hall (at most 50.0% as many) | 0.1%, against 34.6% | Yes |
+| Holdouts, XP and supplies a day, Hunter | Within 10.0% of a day before City Hall | XP 109.2%, supplies 109.7% | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.2 | Yes |
+| Patrol player, level 4 | By day 7 | day 5.7 | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.8 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 52.0% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 49.6% | Yes |
+| Quiet player, level 10 | About 2 months (day 45 to 75) | day 49.4 | Yes |
+| Dutch's weapon and armor, Quiet player | Around the level's day (at most 2 days after) | 0.1 days at most (tier 2 armor) | Yes |
+| Best kit, Quiet player | Within a few days of its level (at most 3) | 1.2 days at most (level 1) | Yes |
+| Spent at Dutch's, Quiet player | At least 50.0% of what they keep and sell | 53.4% | Yes |
+| Dutch's weapon and armor, Patrol player | Around the level's day (at most 2 days after) | 0.4 days at most (tier 2 armor) | Yes |
+| Best kit, Patrol player | Within a few days of its level (at most 3) | 1.1 days at most (level 1) | Yes |
+| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | 65.0% | Yes |
+| Dutch's weapon and armor, Hunter | Around the level's day (at most 2 days after) | 0.0 days at most (tier 2 weapon) | Yes |
+| Best kit, Hunter | Within a few days of its level (at most 3) | 1.1 days at most (level 1) | Yes |
+| Spent at Dutch's, Hunter | At least 50.0% of what they keep and sell | 54.9% | Yes |
+| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | 3.4 to 11.7 days | Yes |
+| Drops a tier, Patrol player | About 1 (0.7 to 1.4) | 1.04 | Yes |
+| Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | 0.199 (one every 5.0 days) | Yes |
+| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 2.89 | Yes |
+| Drops a tier, Quiet player | Almost none (at most 0.5) | 0.23 | Yes |
+| Story sets in time, Quiet player | Each set from the second found before its level, nearly every career (at least 95.0%) | 100.0% at the worst step | Yes |
+| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | 100.0% at the worst step | Yes |
+| Days trying, bakalar, Quiet player | About 2 on average (1.5 to 2.5) | 2.24 | Yes |
+| Days trying, city-hall, Quiet player | About 2 on average (1.5 to 2.5) | 2.08 | Yes |
+| Days trying, bakalar, Patrol player | About 2 on average (1.5 to 2.5) | 2.14 | Yes |
+| Days trying, city-hall, Patrol player | About 2 on average (1.5 to 2.5) | 2.28 | Yes |
+| Days trying, bakalar, Hunter | About 2 on average (1.5 to 2.5) | 2.15 | Yes |
+| Days trying, city-hall, Hunter | About 2 on average (1.5 to 2.5) | 2.13 | Yes |
+| Columbus freed, Patrol player | About a month (day 24 to 36) | day 27.1 | Yes |
+| Columbus freed, Quiet player | About 2 months (day 45 to 75) | day 51.5 | Yes |
+| Columbus freed, Hunter, against Patrol | About half the time (40.0% to 60.0%) | 55.7% | Yes |
+| Board jobs, Quiet player | Each job done on at least 85.0% of the days it is up | 95.1% at the lowest (riflemen) | Yes |
+| Full board, Quiet player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 95.8%, a second wind every 10.4 days | Yes |
+| Board pay, Quiet player | Small: at most 10.0% of what a day earns besides | 29.5 a day, 8.1% | Yes |
+| Board jobs, Patrol player | Each job done on at least 85.0% of the days it is up | 90.2% at the lowest (events) | Yes |
+| Full board, Patrol player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 91.7%, a second wind every 10.9 days | Yes |
+| Board pay, Patrol player | Small: at most 10.0% of what a day earns besides | 28.9 a day, 5.1% | Yes |
+| Board jobs, Hunter | Each job done on at least 85.0% of the days it is up, but riflemen, scouts, events | 87.5% at the lowest (other-wins) | Yes |
+| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count | riflemen 81.5%, scouts 55.2%, events 75.3% | Out of reach |
+| Full board, Hunter | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 74.4%, a second wind every 13.4 days | Yes |
+| Board pay, Hunter | Small: at most 10.0% of what a day earns besides | 26.5 a day, 2.5% | Yes |
+| Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 0.8 points | Yes |
+| Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.6% | Yes |
+| Backgrounds, days lost, Patrol player | Fewest to most, at most 4.0 points | 3.0 points | Yes |
+| Backgrounds, XP a day, Patrol player | Most at most 8.0% over least | 1.6% | Yes |
+| Backgrounds, supplies kept a day, Patrol player | Most at most 25.0% over least | 22.7% | Yes |
+| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | 3.8 points | Yes |
+| Backgrounds, XP a day, Hunter | Most at most 8.0% over least | 2.4% | Yes |
+| Backgrounds, supplies kept a day, Hunter | Most at most 25.0% over least | 15.4% | Yes |
+
+### Left for later
+
+For Jim to decide. None of these is built.
+
+- **A card before each boss.** Prompt 3 put the fights after cards 2, 4 and 5. The content's runs have
+  four cards each, so the boss follows card 4, right after the second guard: fights_after is [2, 4, 4]
+  in config/story.php. A card that leads into the boss is a content change: add it to each run's story
+  file, then set fights_after to [2, 4, 5]. bin/content-check checks the numbers either way.
+- **The Hunter's three board jobs.** Prompt 2 asked for every job to be done on 85% of the days it's up,
+  on every risk. On Hunt, riflemen are done on 81.5% of those days, scouts on 55.2% and events on
+  75.3%. Each already asks for 1, so no count gets there. Decision 60 took the first of the two ways
+  prompt 2's report offered. The other, a Hunter who reads the board and drops a risk for a job, isn't
+  built.
+- **A hurt player at invasion night.** Prompt 1 said the night leaves the player at full health. It never
+  touches the player's day, so a new player reports in at full health, but a player from before Phase 4
+  kept the health they had, hurt or not. That can happen only to an account made before Phase 4's first
+  deploy, on the dev site.
+
+### Interface words in code
+
+- Fight it out's note in a boss fight: "No fighting it out with a boss".
+
+### Screens
+
+Retaken for decision 67, on a phone, with content-sample/ and its placeholder lines, for a nurse in the
+careful player's gear for her level (decision 44):
+
+- docs/screenshots/boss-warning-phone.png: Bakalar's boss fight on a warned round, as before, with Fight
+  it out off: "No fighting it out with a boss".
+- docs/screenshots/boss-guard-phone.png: City Hall's boss fight with the guard in it, as before, with
+  Fight it out off.
+- docs/screenshots/run-won-phone.png: the Bakalar win, as before. The log shows a strike taken in cover,
+  for 16, and one taken in the open, after an Attack on the warned round, for 69. Before, the strike in
+  the open came after Fight it out.
+
+### Tests
+
+- **The fight engine** (BossFightTest): Fight it out is off in a boss fight on every round tried: the
+  warned-strike boss's first round and a warned round, the extra-guard boss's first round and with its
+  guard firing, and at low health. Each time allows() says no, play() refuses it, and nothing rolls. A
+  guard fight keeps it, and plays it to the end.
+- **The database** (BossRunsTest): in both runs, Fight it out is allowed in all four guard fights, and
+  each guard falls to one Fight it out. In both boss fights it's refused as a move that can't be played,
+  a stale one from the guard fight before is refused as stale, and neither changes the run, its fight,
+  health, supplies or XP, or rolls a die. Each boss then falls to Attacks.
+- **Through whole requests** (RunFlowTest): the four guard fights' screens show Fight it out on, with
+  "Attack until it ends", and both boss fights' screens show it off, with "No fighting it out with a
+  boss". A Fight it out posted in each boss fight with its serial and round shows "That move can't be
+  played now.", and one with the guard fight's serial shows the stale line. Neither changes anything.
+  The walkthroughs now win each boss fight with one Attack a round.

@@ -371,7 +371,8 @@ final class RunController
                         default => sprintf('+%d health for %d supplies', $rules->bandageHeal($fighter->maxHealth, $fighter->bandageHealBonus), $rules->bandageCost),
                     },
                     Move::FallBack => 'No falling back in a run',
-                    Move::FightItOut => 'Attack until it ends',
+                    // Decision 67: off against a boss, so the player answers its signature move. The guards keep it.
+                    Move::FightItOut => $fight->boss === null ? 'Attack until it ends' : 'No fighting it out with a boss',
                 },
             ];
         }

@@ -26,8 +26,9 @@ use FreeCountry\Tests\Support\ScriptedDice;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The boss fights' signature moves (decision 50), Fall back off in a run, a run's guards at its guard
- * share (decision 66), and the holdouts after City Hall (decisions 63 and 65), with scripted dice.
+ * The boss fights' signature moves (decision 50), Fall back off in a run, Fight it out off against a
+ * boss (decision 67), a run's guards at its guard share (decision 66), and the holdouts after City
+ * Hall (decisions 63 and 65), with scripted dice.
  * The rules are CombatRulesTest::small():
  *
  *   The player: health 100, Attack 10, Defense 5. The boss: health 40, Attack 8, Defense 0.
@@ -41,7 +42,7 @@ final class BossFightTest extends TestCase
 {
     private const AT = 1796313600;
 
-    public function testABossFightKeepsTheBossOwnNumbersAtAnyLevelWithFallBackOff(): void
+    public function testABossFightKeepsTheBossOwnNumbersAtAnyLevelWithFallBackAndFightItOutOff(): void
     {
         $dice = new ScriptedDice(1234);
         $combat = new Combat(CombatRulesTest::small([2 => new EnemyGrowth(150, 150)]), $dice);
@@ -58,11 +59,47 @@ final class BossFightTest extends TestCase
         self::assertSame([[0, Combat::SEED_MAX]], $dice->asked, 'One roll, for the seed.');
 
         self::assertFalse($combat->allows($fight, Move::FallBack, $player));
-        foreach ([Move::Attack, Move::Aim, Move::TakeCover, Move::FightItOut] as $move) {
+        self::assertFalse($combat->allows($fight, Move::FightItOut, $player), 'Decision 67.');
+        foreach ([Move::Attack, Move::Aim, Move::TakeCover] as $move) {
             self::assertTrue($combat->allows($fight, $move, $player), $move->value);
         }
         $this->expectException(\InvalidArgumentException::class);
         $combat->play($fight, Move::FallBack, $player, self::AT);
+    }
+
+    /**
+     * Decision 67: Fight it out plays Attack every round, so against a boss it would never answer
+     * the signature move. It is off in a boss fight with either move, on any round: the first, a
+     * warned one and one with the guard firing. Played anyway, the engine refuses it before any roll.
+     */
+    public function testFightItOutIsOffInABossFightOnEveryRound(): void
+    {
+        $warned = $this->bossPlay(new ScriptedDice(1, 100, 1), self::bossFight(self::strike()), Move::Attack);
+        self::assertTrue($warned->fight->warned());
+        $called = $this->bossPlay(new ScriptedDice(1, 100), self::bossFight(self::guard(), true), Move::Attack);
+        self::assertSame(3, $called->fight->guardLeft());
+        $hurt = self::player(20, 50);
+
+        $dice = new ScriptedDice();
+        $combat = new Combat(CombatRulesTest::small(), $dice);
+        foreach ([
+            'warned-strike, round 1' => [self::bossFight(self::strike()), self::player()],
+            'extra-guard, round 1' => [self::bossFight(self::guard()), self::player()],
+            'a warned round' => [$warned->fight, $warned->player],
+            'the guard firing' => [$called->fight, $called->player],
+            'low health' => [self::bossFight(self::strike(), player: $hurt), $hurt],
+        ] as $case => [$fight, $player]) {
+            self::assertTrue($fight->isOpen(), $case);
+            self::assertFalse($combat->allows($fight, Move::FightItOut, $player), $case);
+            self::assertTrue($combat->allows($fight, Move::Attack, $player), $case);
+            try {
+                $combat->play($fight, Move::FightItOut, $player, self::AT);
+                self::fail('Fight it out must be refused: ' . $case);
+            } catch (\InvalidArgumentException $exception) {
+                self::assertSame('Fight it out isn\'t allowed now.', $exception->getMessage(), $case);
+            }
+        }
+        self::assertSame([], $dice->asked, 'Nothing rolled.');
     }
 
     public function testAGuardFightInARunHasFallBackOff(): void
@@ -76,6 +113,29 @@ final class BossFightTest extends TestCase
         self::assertFalse($combat->allows($fight, Move::FallBack, self::player()));
         self::assertTrue($combat->allows($fight, Move::Bandage, self::player(60, 20)), 'Bandages work.');
         self::assertTrue(Fight::fromJson($fight->toJson())->noFallBack, 'Kept with the fight.');
+    }
+
+    /**
+     * Decision 67: a run's guards keep Fight it out. It plays Attack until the fight ends, as on
+     * patrol.
+     */
+    public function testAGuardFightInARunKeepsFightItOut(): void
+    {
+        // The seed, then two hits of 10 on the grunt's 20 health, and a miss in between.
+        $dice = new ScriptedDice(1234, 1, 100, 77, 1, 100);
+        $combat = new Combat(CombatRulesTest::small(), $dice);
+        $fight = $combat->startGuard(self::grunt(), self::player(), self::AT, 100);
+        self::assertTrue($combat->allows($fight, Move::FightItOut, self::player()));
+
+        $won = $combat->play($fight, Move::FightItOut, self::player(), self::AT);
+
+        self::assertSame(FightStatus::Won, $won->fight->status);
+        self::assertSame([
+            [LogLine::FightItOut, 1, 100],
+            [LogLine::AttackHit, 1, 100, 10], [LogLine::EnemyMiss, 1, 100],
+            [LogLine::AttackHit, 2, 100, 10], [LogLine::Down, 2, 100], [LogLine::Win, 2, 100],
+        ], self::lines($won->fight, 1));
+        self::assertSame(0, $dice->left());
     }
 
     /**

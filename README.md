@@ -9,14 +9,15 @@ level up and work toward freeing the town. The game day resets once, at 0400 Eas
 It follows the tradition of Legend of the Green Dragon: short daily turns, a story told in text, and a
 town you come back to every day.
 
-**Status: in development.** Phase 1 (Foundation), Phase 2 (Core loop) and Phase 3 (Gear and growth)
-are done. The game isn't open to players yet. The dev site has the landing page, invite-only sign-up,
-login and password reset, the core loop (the town, patrols and fights, the aid station, natural healing
-and the stash), and gear and growth: levels to 10, weapons, armor and kit, drops, and Dutch's shop.
-Phase 4, the story, is under way: invasion night, Harlan's briefings, the story events, the safehouse
-board's bounties, the second wind and the two boss runs are built, and the Phase 4 close-out comes
-next. The game will live at [freecountrygame.com](https://freecountrygame.com). The work in progress
-runs at [dev.freecountrygame.com](https://dev.freecountrygame.com).
+**Status: in development.** Phase 1 (Foundation), Phase 2 (Core loop), Phase 3 (Gear and growth)
+and Phase 4 (Story) are done. The game isn't open to players yet. The dev site has the landing page,
+invite-only sign-up, login and password reset, the core loop (the town, patrols and fights, the aid
+station, natural healing and the stash), gear and growth (levels to 10, weapons, armor and kit, drops,
+and Dutch's shop), and the story: invasion night, Harlan's briefings, the story events, the safehouse
+board's bounties, the second wind, the two boss runs and freed Columbus. Phase 4 was done Dec 6, 2026,
+in pull requests #13, #14, #15 and #16, with #6 and #7 in the content repo. Phase 5, Social, is next.
+The game will live at [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
+[dev.freecountrygame.com](https://dev.freecountrygame.com).
 
 ## How it's built
 

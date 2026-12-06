@@ -124,7 +124,12 @@ Three prompts, then the close-out:
 3. The bosses: the Bakalar and City Hall runs, their signature moves, boss gear, the win scenes, the
    loudspeaker and town changes, and freed Columbus. Decisions 62 to 64 set what a run pays, the
    holdouts and the boss gear, and decisions 65 and 66 the holdouts' pay and each boss's own numbers.
-   Done (pull request #15). Then the Phase 4 close-out.
+   Done (pull request #15).
+4. The close-out: Fight it out is off in a run's boss fight (decision 67), and every target checked
+   again. Done (#16).
+
+Phase 4 was done Dec 6, 2026, in four pull requests: #13, #14, #15 and #16, and two in the content
+repo: #6 and #7.
 
 The story itself is decided and written (decision 57). It lives only in the content repo, so neither
 this plan nor any other file in this repo tells it.
@@ -202,6 +207,13 @@ each prompt built to them, and the simulator's results.
   numbers, so each run is still won 40% to 60% of the time, with no background and with each. A
   player who ignores the warnings still wins clearly fewer bakalar runs. bin/simulate checks the
   rules on the bosses' numbers as targets.
+
+### Decision 67 (Dec 6, 2026)
+
+- 67, Fight it out is off in boss fights: in a run's boss fight, Fight it out is off, and its note says
+  why. The server refuses it too, so a stale or forged one changes nothing. The two guard fights keep
+  it. Fight it out plays Attack every round, so against bakalar-boss it never answers the warning: a
+  player who ignores the warnings wins 3.9% of bakalar runs.
 
 ## Phase 5: Social
 

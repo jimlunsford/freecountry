@@ -43,9 +43,11 @@ use FreeCountry\Support\Time;
  * A run is a row of steps (BossRun): its cards, one a screen, with each fight right after the card it
  * follows. The guards are their enemies grown to the player's level, as on patrol, at the run's guard
  * share (decision 66). The boss has its own numbers (BossRules) and its signature move. Health
- * carries from fight to fight, Bandages work and cost supplies, Fall back is off and Fight it out
- * works. Every finished fight counts on the safehouse board. Natural healing adds nothing while a
- * run is open, and the aid station, the stash, gear and the shop wait for it (PlayerState::$runOpen).
+ * carries from fight to fight, Bandages work and cost supplies, and Fall back is off. Fight it out
+ * works against the guards and is off against the boss (decision 67): a move of it there is refused
+ * like Fall back, and changes nothing. Every finished fight counts on the safehouse board. Natural
+ * healing adds nothing while a run is open, and the aid station, the stash, gear and the shop wait
+ * for it (PlayerState::$runOpen).
  *
  * A run ends only in a win or a loss. A loss anywhere is the usual loss: health to 0, carried supplies
  * gone, out until 0400. The next try starts from the first card. The boss going down is the win, in
@@ -490,7 +492,7 @@ final class BossRuns
     /**
      * A fight of the run, at its start: a guard grown to the player's level, as on patrol, at the
      * run's guard share of its health and Attack (decision 66), or the boss with its own numbers and
-     * its signature move. Fall back is off in both.
+     * its signature move. Fall back is off in both, and Fight it out in the boss's.
      */
     private function startFight(BossRun $run, int $fight, PlayerState $state, bool $force, \DateTimeImmutable $now): Fight
     {
