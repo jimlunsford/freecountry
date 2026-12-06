@@ -17,6 +17,7 @@ use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\Story\BossRules;
+use FreeCountry\Game\Story\BossRun;
 use FreeCountry\Game\Story\BossRuns;
 use FreeCountry\Game\Story\PlayerRun;
 use FreeCountry\Http\Response;
@@ -29,13 +30,19 @@ use FreeCountry\Tests\Support\StoryStart;
 
 /**
  * The boss runs through whole requests, with the sample content and scripted dice: the town's boss
- * button, a run's cards, fights and result, the warning in the log, the loss, the win cards, the
- * town after each boss, Harlan's corner, the boss gear with a full pack, and the run dev tools. The
- * test clock starts at 1000 EST on Dec 3, 2026.
+ * button, a run's cards, fights and result, the warning in the log, Fight it out off against a boss,
+ * the loss, the win cards, the town after each boss, Harlan's corner, the boss gear with a full pack,
+ * and the run dev tools. The test clock starts at 1000 EST on Dec 3, 2026.
  */
 final class RunFlowTest extends AccountTestCase
 {
     private const SEED = 4242;
+
+    /** Fight it out's button where it can be played: a guard fight. */
+    private const FIGHT_IT_OUT_ON = 'name="move" value="fight-it-out"><span class="btn__label"><span>Fight it out</span><span class="btn__note">Attack until it ends</span>';
+
+    /** Fight it out's button in a boss fight: off, saying why (decision 67). */
+    private const FIGHT_IT_OUT_OFF = 'name="move" value="fight-it-out" disabled><span class="btn__label"><span>Fight it out</span><span class="btn__note">No fighting it out with a boss</span>';
 
     private ScriptedDice $dice;
 
@@ -75,7 +82,7 @@ final class RunFlowTest extends AccountTestCase
         $this->assertRedirect('/run#fight', $browser->post('/run/next', self::fields($card, 'serial', 'step')));
         $this->assertRedirect('/run', $browser->post('/run/next', self::fields($card, 'serial', 'step')), 'Next, resent.');
         $fight = $browser->get('/run')->body;
-        foreach (['Bakalar, fight 1 of 3, round 1', 'Sample enemy (dog-team)', 'value="fall-back" disabled', 'No falling back in a run'] as $text) {
+        foreach (['Bakalar, fight 1 of 3, round 1', 'Sample enemy (dog-team)', 'value="fall-back" disabled', 'No falling back in a run', self::FIGHT_IT_OUT_ON] as $text) {
             self::assertStringContainsString($text, $fight);
         }
 
@@ -92,7 +99,7 @@ final class RunFlowTest extends AccountTestCase
         self::assertStringContainsString('A fight comes next', $won, 'The boss right after the second guard.');
         $this->toFight($browser);
         $boss = $browser->get('/run')->body;
-        foreach (['Bakalar, fight 3 of 3, round 1', 'Sample boss (bakalar-boss)', '<span class="badge badge--threat">Boss</span>', 'Placeholder boss contact line.'] as $text) {
+        foreach (['Bakalar, fight 3 of 3, round 1', 'Sample boss (bakalar-boss)', '<span class="badge badge--threat">Boss</span>', 'Placeholder boss contact line.', self::FIGHT_IT_OUT_OFF] as $text) {
             self::assertStringContainsString($text, $boss);
         }
 
@@ -146,6 +153,45 @@ final class RunFlowTest extends AccountTestCase
         self::assertStringContainsString('<span>City Hall</span><span class="btn__note">Level 10 needed, the last intel first</span>', $town);
         self::assertStringNotContainsString('name="run" value="bakalar"', $town, 'A beaten boss is never fought again.');
         self::assertSame(0, $this->dice->left());
+    }
+
+    /**
+     * Decision 67: on all four guard fights' screens, two a run, Fight it out is a button to press.
+     * On both boss fights' screens it is off and says why. A form for it in a boss fight is refused
+     * and changes nothing: a forged one, or one from a page shown before the change, with the boss
+     * fight's serial and round, and a stale one from the guard fight before it.
+     */
+    public function testFightItOutIsOnInEveryGuardFightAndOffInEveryBossFight(): void
+    {
+        $browser = $this->atBakalar();
+        foreach (['bakalar' => ['Bakalar', 8], 'city-hall' => ['City Hall', 10]] as $runId => [$name, $level]) {
+            $this->states()->setLevel($this->playerId(), $level, $this->now);
+            $run = $this->runs()->run($runId) ?? self::fail('No run ' . $runId);
+            $guardPage = '';
+            for ($number = 0; $number < BossRun::FIGHTS; $number++) {
+                $this->dice->then(self::SEED);
+                $this->runs()->startAt($this->playerId(), $runId, $run->fightStep($number), $this->now);
+                $page = $browser->get('/run')->body;
+                self::assertStringContainsString(sprintf('%s, fight %d of %d, round 1', $name, $number + 1, BossRun::FIGHTS), $page);
+                if (!$run->isBoss($number)) {
+                    self::assertStringContainsString(self::FIGHT_IT_OUT_ON, $page, sprintf('%s, guard %d', $runId, $number + 1));
+                    $guardPage = $page;
+                    continue;
+                }
+
+                self::assertStringContainsString(self::FIGHT_IT_OUT_OFF, $page, $runId);
+                $before = $this->current();
+                $state = $this->state();
+                $this->assertRedirect('/run', $browser->post('/run/move', self::fields($page, 'serial', 'round') + ['move' => 'fight-it-out']));
+                self::assertStringContainsString('That move can&#039;t be played now.', $browser->get('/run')->body);
+                $this->assertRedirect('/run', $browser->post('/run/move', self::fields($guardPage, 'serial', 'round') + ['move' => 'fight-it-out']));
+                self::assertStringContainsString('That was already done. Here is where the run stands.', $browser->get('/run')->body);
+                $after = $this->current();
+                self::assertSame([$before->serial, $before->fight?->toJson()], [$after->serial, $after->fight?->toJson()], 'Nothing changed.');
+                self::assertSame([$state->health, $state->supplies, $state->xp], [$this->state()->health, $this->state()->supplies, $this->state()->xp]);
+            }
+        }
+        self::assertSame(0, $this->dice->left(), 'Nothing rolled but each fight\'s seed.');
     }
 
     public function testALossShowsTheRunsLossLineAndTheNextTryStartsFromTheFirstCard(): void
@@ -376,9 +422,10 @@ final class RunFlowTest extends AccountTestCase
     }
 
     /**
-     * Win the open fight through its screen with Fight it out: every shot hits at the top swing, and
-     * every answer misses. The warned-strike boss doesn't warn. The extra-guard boss calls its guard
-     * under the line, with no roll.
+     * Win the open fight through its screen: every shot hits at the top swing, and every answer
+     * misses. A guard falls to one Fight it out, and the boss to one Attack a round, since Fight it
+     * out is off against a boss (decision 67). The warned-strike boss doesn't warn. The extra-guard
+     * boss calls its guard under the line, with no roll.
      */
     private function winFight(Browser $browser): void
     {
@@ -388,7 +435,9 @@ final class RunFlowTest extends AccountTestCase
         $damage = CombatRules::fromBalance($this->balance())->damage($stats->attack, $fight->enemy->defense, 125, $stats->damagePercent);
         $health = $fight->enemyHealth;
         $called = $fight->boss->guardCalled ?? false;
+        $rounds = 0;
         while (true) {
+            $rounds++;
             $this->dice->then(1, 125);
             $health -= $damage;
             if ($health <= 0) {
@@ -404,8 +453,15 @@ final class RunFlowTest extends AccountTestCase
             }
         }
 
-        $page = $browser->get('/run')->body;
-        $this->assertRedirect('/run', $browser->post('/run/move', self::fields($page, 'serial', 'round') + ['move' => 'fight-it-out']));
+        if ($fight->boss === null) {
+            $page = $browser->get('/run')->body;
+            $this->assertRedirect('/run', $browser->post('/run/move', self::fields($page, 'serial', 'round') + ['move' => 'fight-it-out']));
+        } else {
+            for ($round = 1; $round <= $rounds; $round++) {
+                $page = $browser->get('/run')->body;
+                $this->assertRedirect($round < $rounds ? '/run#fight' : '/run', $browser->post('/run/move', self::fields($page, 'serial', 'round') + ['move' => 'attack']));
+            }
+        }
         self::assertSame(0, $this->dice->left(), 'Every roll used.');
     }
 
@@ -470,7 +526,7 @@ final class RunFlowTest extends AccountTestCase
         return $run;
     }
 
-    private function bossRun(): \FreeCountry\Game\Story\BossRun
+    private function bossRun(): BossRun
     {
         return $this->runs()->run($this->current()->runId) ?? self::fail('No such run.');
     }

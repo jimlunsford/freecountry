@@ -33,9 +33,10 @@ use FreeCountry\Game\Enemy;
  * Kit works through the moves: a scope adds to an aimed shot's extra damage and a trauma kit to a
  * Bandage's heal (see Fighter). A plate carrier insert is part of the player's Defense.
  *
- * A boss run's fights have Fall back off (decision 49). A boss fight has the boss's numbers, not a
- * role's grown to the player's level, and its signature move (see Signature). Its turn rolls in
- * this order:
+ * A boss run's fights have Fall back off (decision 49). A boss fight has Fight it out off too
+ * (decision 67): it plays Attack every round, so it would never answer the signature move. A boss
+ * fight has the boss's numbers, not a role's grown to the player's level, and its signature move
+ * (see Signature). Its turn rolls in this order:
  *
  *   warned-strike  The strike, when the boss warned on its last turn: the swing only, since the
  *                  strike can't miss. Otherwise the chance to warn (1 to 100), unless the dev tools
@@ -95,7 +96,8 @@ final class Combat
 
     /**
      * A new boss fight: the boss at full health with its own numbers, not grown, its signature
-     * move, and Fall back off. $force makes the boss's first turn its signature move.
+     * move, and Fall back and Fight it out off. $force makes the boss's first turn its signature
+     * move.
      */
     public function startBoss(string $bossId, EnemyStats $stats, Signature $signature, Fighter $player, int $at, bool $force = false): Fight
     {
@@ -103,9 +105,9 @@ final class Combat
     }
 
     /**
-     * True when the player may pick the move now. Bandage needs health below full, and Fall back a
-     * fight that allows it; every move needs an open fight. Bandage with too few supplies is
-     * allowed: it heals nothing.
+     * True when the player may pick the move now. Bandage needs health below full, Fall back a
+     * fight that allows it, and Fight it out a fight that isn't a boss's (decision 67); every move
+     * needs an open fight. Bandage with too few supplies is allowed: it heals nothing.
      */
     public function allows(Fight $fight, Move $move, Fighter $player): bool
     {
@@ -116,6 +118,7 @@ final class Combat
         return match ($move) {
             Move::Bandage => $player->health < $player->maxHealth,
             Move::FallBack => !$fight->noFallBack,
+            Move::FightItOut => $fight->boss === null,
             default => true,
         };
     }

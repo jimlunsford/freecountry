@@ -63,10 +63,11 @@ use FreeCountry\Tests\Support\StoryStart;
  * and the runs in config/story.php: four cards, the first guard after card 2, and the second guard
  * and the boss after card 4.
  *
- * A fight's start rolls its seed, and a cop's whether they move first. A won fight here is Fight it
- * out with every shot a hit at the top swing (1, then 125) and every answer a miss (100). The
- * warned-strike boss rolls for its warning first (100 is no warning). The extra-guard boss calls its
- * guard under the line with no roll, in place of its attack.
+ * A fight's start rolls its seed, and a cop's whether they move first. A won fight here has every
+ * shot a hit at the top swing (1, then 125) and every answer a miss (100): a guard's is one Fight it
+ * out, and the boss's one Attack a round, since Fight it out is off against a boss (decision 67).
+ * The warned-strike boss rolls for its warning first (100 is no warning). The extra-guard boss calls
+ * its guard under the line with no roll, in place of its attack.
  */
 final class BossRunsTest extends AccountTestCase
 {
@@ -242,6 +243,63 @@ final class BossRunsTest extends AccountTestCase
         $this->dice->then(self::SEED);
         $boss = $this->runs()->startAt($this->playerId, 'bakalar', 6, $this->now);
         $this->assertRunRefused(RunRefusal::MoveNotAllowed, fn () => $this->move($boss, Move::FallBack), 'Not from the boss either.');
+    }
+
+    /**
+     * Decision 67: Fight it out is on in all four guard fights, two a run, and off in both boss
+     * fights. A Fight it out the server gets in a boss fight is refused and changes nothing: a forged
+     * form, or one from a page shown before the change, with the boss fight's own serial and round,
+     * and a stale one from the guard fight before it. Played a move at a time, the boss falls as
+     * before.
+     */
+    public function testFightItOutIsOnInEveryGuardFightAndOffInEveryBossFight(): void
+    {
+        $guards = [];
+        foreach (['bakalar', 'city-hall'] as $runId) {
+            if ($runId === 'bakalar') {
+                $this->atBakalar();
+            } else {
+                $this->db->execute('DELETE FROM players WHERE id = ?', [$this->playerId]);
+                $this->atCityHall();
+            }
+            $this->quietBoard();
+            $boss = $this->bossRun($runId);
+            $combat = $this->patrols()->combat();
+            $run = $this->start($runId);
+
+            // The guards: Fight it out is a move, and the server plays each fight to its end with it.
+            $stale = $run;
+            for ($number = 0; $number < BossRun::FIGHTS - 1; $number++) {
+                $run = $this->toFight($run);
+                $guard = $run->fight;
+                self::assertNotNull($guard);
+                self::assertSame([$boss->fightStep($number), null], [$run->step, $guard->boss]);
+                self::assertTrue($combat->allows($guard, Move::FightItOut, $this->state()->fighter()), sprintf('%s, guard %d', $runId, $number + 1));
+                $stale = $run;
+                $run = $this->winFight($run);
+                $lines = array_map(static fn (LogEntry $entry): LogLine => $entry->line, $run->fight->log ?? []);
+                self::assertContains(LogLine::FightItOut, $lines, 'Won with Fight it out.');
+                $guards[] = $guard->enemyId;
+            }
+
+            // The boss: off, and the server refuses it.
+            $run = $this->toFight($run);
+            $fight = $run->fight;
+            self::assertNotNull($fight);
+            self::assertSame([$boss->fightStep(BossRun::FIGHTS - 1), $boss->boss], [$run->step, $fight->enemyId]);
+            $before = $this->state();
+            self::assertFalse($combat->allows($fight, Move::FightItOut, $before->fighter()), $runId);
+            $this->assertRunRefused(RunRefusal::MoveNotAllowed, fn () => $this->move($run, Move::FightItOut), 'A forged form, or one from an old page.');
+            $this->assertRunRefused(RunRefusal::RunStale, fn () => $this->move($stale, Move::FightItOut), 'The second guard\'s form, resent.');
+            $stored = $this->current();
+            self::assertSame([$run->serial, $run->step, $fight->toJson()], [$stored->serial, $stored->step, $stored->fight?->toJson()], 'Nothing changed.');
+            $after = $this->state();
+            self::assertSame([$before->health, $before->supplies, $before->xp], [$after->health, $after->supplies, $after->xp]);
+            self::assertSame(0, $this->dice->left(), 'Nothing rolled.');
+
+            self::assertSame(RunStatus::Won, $this->winFight($run)->status, $runId);
+        }
+        self::assertSame(['dog-team', 'vdv-paratrooper', 'enforcer', 'vdv-paratrooper'], $guards, 'All four guard fights.');
     }
 
     public function testTheTownGearTheShopPatrolsAndBriefingsWaitForAnOpenRun(): void
@@ -427,7 +485,7 @@ final class BossRunsTest extends AccountTestCase
         // Nothing pays twice: not a resent move, a reload or a new start.
         $fight = $run->fight;
         self::assertNotNull($fight);
-        $this->assertRunRefused(RunRefusal::RunStale, fn () => $this->runs()->move($this->playerId, $run->serial - 1, 0, Move::FightItOut, $this->now), 'The winning form, resent.');
+        $this->assertRunRefused(RunRefusal::RunStale, fn () => $this->runs()->move($this->playerId, $run->serial - 1, $fight->round - 1, Move::Attack, $this->now), 'The winning form, resent.');
         $this->assertRunRefused(RunRefusal::Beaten, fn () => $this->start('bakalar', $run->serial), 'A beaten boss is never fought again.');
         $this->assertRunRefused(RunRefusal::Beaten, fn () => $this->runs()->startAt($this->playerId, 'bakalar', 0, $this->now));
         $after = $this->state();
@@ -821,9 +879,10 @@ final class BossRunsTest extends AccountTestCase
     }
 
     /**
-     * Win the open fight with Fight it out: every shot hits at the top swing, and every answer
-     * misses. The warned-strike boss doesn't warn. The extra-guard boss calls its guard under the
-     * line, with no roll, in place of its attack.
+     * Win the open fight: every shot hits at the top swing, and every answer misses. A guard falls to
+     * one Fight it out, and the boss to one Attack a round, since Fight it out is off against a boss
+     * (decision 67). The warned-strike boss doesn't warn. The extra-guard boss calls its guard under
+     * the line, with no roll, in place of its attack.
      */
     private function winFight(PlayerRun $run): PlayerRun
     {
@@ -849,7 +908,14 @@ final class BossRunsTest extends AccountTestCase
             }
         }
 
-        $won = $this->runs()->move($this->playerId, $run->serial, $fight->round, Move::FightItOut, $this->now);
+        if ($fight->boss === null) {
+            $won = $this->runs()->move($this->playerId, $run->serial, $fight->round, Move::FightItOut, $this->now);
+        } else {
+            $won = $run;
+            while ($won->fight?->isOpen() ?? false) {
+                $won = $this->move($won, Move::Attack);
+            }
+        }
         self::assertSame(FightStatus::Won, $won->fight?->status);
         self::assertSame(0, $this->dice->left(), 'Every roll used.');
 
