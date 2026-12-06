@@ -77,8 +77,9 @@ final class CareerResults
      * @param list<int> $kitLevels The levels the best kit changes at.
      * @param array<int, int> $storyLevels Each story step's level, keyed by step from 1, when the
      *     careers played the story.
+     * @param list<string> $runs The boss runs, by id, in order, when the careers played them.
      */
-    public static function from(PlayStyle $style, ?Background $background, array $careers, int $maxLevel, array $tierLevels = [], array $kitLevels = [], array $storyLevels = []): self
+    public static function from(PlayStyle $style, ?Background $background, array $careers, int $maxLevel, array $tierLevels = [], array $kitLevels = [], array $storyLevels = [], array $runs = []): self
     {
         $days = 0;
         $xp = 0;
@@ -164,7 +165,7 @@ final class CareerResults
             $shop['dropsSold'] / $count,
             $days > 0 ? $kept / $days : 0.0,
             $kept / $count,
-            $paces === [] || $storyLevels === [] ? null : StoryResults::from($paces, $storyLevels),
+            $paces === [] || $storyLevels === [] ? null : StoryResults::from($paces, $storyLevels, $runs),
             $boards === [] ? null : BoardResults::from($boards),
         );
     }

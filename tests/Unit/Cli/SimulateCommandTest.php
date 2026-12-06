@@ -59,6 +59,24 @@ final class SimulateCommandTest extends TestCase
             '| Level | Days lost without cover: Q, P, H | Saved: Q, P, H | Fights: Q, P, H | Under half: Q, P, H | Half or more: Q, P, H | Health: Q, P, H |',
             '| Level | Health | Attack | Defense | Days lost: Q, P, H | XP a day: Q, P, H |',
             '| 5 | 140 | 9 | 7 | ',
+            '## Boss runs',
+            '| Run | Level | Guard share | Guards | Boss | Win: XP, supplies | Signature move | Boss gear |',
+            '| bakalar | 8 | 86% | dog-team 52, 33, 4; vdv-paratrooper 59, 43, 5 | bakalar-boss 62, 54, 5 | 200, 560 | warned-strike | bakalar-weapon: +12 Attack, level 8 |',
+            '| city-hall | 10 | 86% | enforcer 60, 41, 4; vdv-paratrooper 68, 54, 5 | city-hall-boss 130, 26, 7 | 200, 555 | extra-guard | city-hall-armor: +9 Defense, level 10 |',
+            'warned-strike: on 45% of the boss\'s turns it warns, in place of its attack,',
+            'extra-guard: the first time the boss is under 50% of its full health on its turn, it calls a guard, once a fight.',
+            '100 runs of each boss run per player, each from full health,',
+            '| Run | Player | Level | Won | Lost to: guard 1, guard 2, boss | Health left | Bandages | Rounds |',
+            '| bakalar | Careful, firefighter | 8 | ',
+            '| bakalar | Ignores the warnings | 8 | ',
+            '| bakalar | Careful, a level under | 7 | ',
+            '| city-hall | Bandages earlier while the guard fires | 10 | ',
+            '| city-hall | Careful, a level under | 9 | ',
+            '### Freed Columbus',
+            '150 days per player at level 10, in one sitting,',
+            'every patrol fight is a holdout: the same enemies at 67% of their health and Attack, paying 88% of what',
+            '| Player | Days lost: before, freed | XP a day: before, freed | Change | Supplies a day: before, freed | Change |',
+            '| Hunter | ',
             '## Careers',
             '| Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |',
             'These careers find',
@@ -80,6 +98,11 @@ final class SimulateCommandTest extends TestCase
             '| Player | Step | Set | Level | Waits | Wait: average, most |',
             '| Quiet player | Briefing 1, level 2 | ',
             '| Hunter | City Hall, level 10 | ',
+            'The boss runs, in the same careers. Bakalar opens with the level 8 briefing, and City Hall at level 10 once Bakalar is beaten and',
+            '| Player | Run | Tried: average, slow | Opening to win: average, slow | Won |',
+            '| Quiet player | bakalar | ',
+            '| Hunter | city-hall | ',
+            'The board counts the days with no boss run: a lost run ends the day before its first',
             'The safehouse board, in the careers above (decisions 52 and 53). Each game day puts up 3 of the 12 jobs',
             '| Job | Count | Pays | Done, Quiet player | Done, Patrol player | Done, Hunter |',
             '| riflemen | 1 | 10 | ',
@@ -133,6 +156,20 @@ final class SimulateCommandTest extends TestCase
             '| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count | riflemen ',
             '| Full board, Patrol player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | ',
             '| Board pay, Hunter | Small: at most 10.0% of what a day earns besides | ',
+            '| Boss numbers, bakalar-boss Attack | Higher than either guard\'s, grown to level 8 | 54, against 38 and 50 | Yes |',
+            '| Boss numbers, city-hall-boss health | More than any other enemy, bakalar-boss and every enemy at level 10 included | 130, against 79 at most at level 10 and 62 for bakalar-boss | Yes |',
+            '| Boss numbers, city-hall-boss Attack | Lower than either guard\'s, grown to level 10, at the run\'s guard share of 86% | 26, against 41 and 54 | Yes |',
+            '| Boss numbers, each its own | No two bosses share a number: health, Attack and Defense each differ | Health 62 and 130, Attack 54 and 26, Defense 5 and 7 | Yes |',
+            '| Boss run won, bakalar | 40.0% to 60.0%, with no background and with each | ',
+            '| Boss run won, city-hall | 40.0% to 60.0%, with no background and with each | ',
+            '| Ignores the warnings, bakalar | Clearly fewer wins than the careful player (at most 50.0% as many) | ',
+            '| Holdouts, days lost, Quiet player | Clearly fewer than before City Hall (at most 50.0% as many) | ',
+            '| Holdouts, XP and supplies a day, Hunter | Within 10.0% of a day before City Hall | ',
+            '| Days trying, bakalar, Quiet player | About 2 on average (1.5 to 2.5) | ',
+            '| Days trying, city-hall, Hunter | About 2 on average (1.5 to 2.5) | ',
+            '| Columbus freed, Patrol player | About a month (day 24 to 36) | ',
+            '| Columbus freed, Quiet player | About 2 months (day 45 to 75) | ',
+            '| Columbus freed, Hunter, against Patrol | About half the time (40.0% to 60.0%) | ',
         ] as $expected) {
             self::assertStringContainsString($expected, $out);
         }
@@ -143,6 +180,11 @@ final class SimulateCommandTest extends TestCase
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| No level harder than level 1, '), 'One for each player.');
         self::assertSame(1, substr_count(self::section($out, '## Targets'), '| Board jobs out of reach, '), 'Only the Hunter, since decision 60.');
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Full board, '), 'One for each player.');
+        self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Holdouts, '), 'Two for each player.');
+        self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Days trying, '), 'Each boss, for each player.');
+        self::assertSame(4, substr_count(self::section($out, '## Targets'), '| Boss numbers, '), 'Decision 66: three rules on the numbers, one in two parts.');
+        self::assertSame(1, substr_count(self::section($out, '## Targets'), '| Ignores the warnings, '), 'Only the boss that warns.');
+        self::assertSame(2, substr_count(self::section($out, '## Boss runs'), '| Careful, mechanic | '), 'Each run, with each background.');
         self::assertStringContainsString("Out of reach: no number the game's content allows gets there.", $out, 'Scouts on Hunt, at least.');
         $levelOne = explode('### Level 5', self::section($out, '## Gear'))[0];
         self::assertStringNotContainsString('| Plate carrier insert', $levelOne, 'No row for a grade above the level: the insert needs level 3.');
@@ -175,11 +217,12 @@ final class SimulateCommandTest extends TestCase
     {
         foreach ([
             'levels' => ['## Every level', '| Days lost, Hunter, every level | '],
+            'runs' => ['## Boss runs', '| Holdouts, XP and supplies a day, Patrol player | '],
             'careers' => ['## Careers', '| Hunter, level 10, against Patrol | '],
             'backgrounds' => ['## Backgrounds', '| Backgrounds, XP a day, Quiet player | '],
             'gear' => ['## Gear', '| Drop weapon and armor | '],
         ] as $section => [$heading, $target]) {
-            [, $out] = $this->simulate([$section, '--days=20', '--careers=2']);
+            [, $out] = $this->simulate([$section, '--fights=20', '--days=20', '--careers=2']);
 
             self::assertStringContainsString($heading, $out, $section);
             self::assertStringContainsString($target, $out, $section);
@@ -201,7 +244,7 @@ final class SimulateCommandTest extends TestCase
         foreach ([
             [['--days=0'], '--days must be 1 to 1000000.'],
             [['--seed=abc'], 'Unknown option: --seed=abc'],
-            [['fights', 'days'], 'Give at most one of fights, days, levels, careers, backgrounds, gear.'],
+            [['fights', 'days'], 'Give at most one of fights, days, levels, runs, careers, backgrounds, gear.'],
             [['--careers=0'], '--careers must be 1 to 1000000.'],
             [['--fast'], 'Unknown option: --fast'],
         ] as [$args, $message]) {

@@ -10,7 +10,7 @@ use FreeCountry\Support\SettingsException;
 
 /**
  * The gear numbers in config/balance.php's gear section: the tiers, what a drop adds, how often a
- * win drops gear, the pack and the kit grades.
+ * win drops gear, the pack, the kit grades and the boss gear.
  *
  * Dutch's weapon and armor come in five tiers, a new one every 2 levels from level 1. A tier's
  * weapon adds its attack, and its armor its defense: the gear budget. A drop adds drop_bonus more.
@@ -28,6 +28,8 @@ final class GearRules
      *     first, keyed by kind.
      * @param array<string, int> $dropOneIn One win in this many drops gear, keyed by risk. 0 is never.
      * @param int $maxLevel The highest level a player can reach. Every gear level is at or under it.
+     * @param array<string, array{level: int, attack: int, defense: int}> $boss The boss gear's
+     *     numbers, by item id (decision 51): the level it needs and what it adds.
      */
     public function __construct(
         private readonly array $tiers,
@@ -36,8 +38,15 @@ final class GearRules
         private readonly array $kit,
         private readonly array $dropOneIn,
         public readonly int $maxLevel,
+        private readonly array $boss = [],
     ) {
         $problems = [];
+        foreach ($boss as $id => $numbers) {
+            $at = 'gear.boss.' . $id;
+            self::check($problems, $at . '.level', $numbers['level'], 1, $maxLevel);
+            self::check($problems, $at . '.attack', $numbers['attack'], 0, 1000);
+            self::check($problems, $at . '.defense', $numbers['defense'], 0, 1000);
+        }
         if ($tiers === []) {
             $problems[] = 'gear.tiers needs at least one tier.';
         }
@@ -121,6 +130,16 @@ final class GearRules
             $dropOneIn[$risk->value] = $balance->int('gear.drop_one_in.' . $risk->value);
         }
 
+        $boss = [];
+        foreach (array_keys($balance->array('gear.boss')) as $id) {
+            $at = 'gear.boss.' . $id . '.';
+            $boss[(string) $id] = [
+                'level' => $balance->int($at . 'level'),
+                'attack' => $balance->has($at . 'attack') ? $balance->int($at . 'attack') : 0,
+                'defense' => $balance->has($at . 'defense') ? $balance->int($at . 'defense') : 0,
+            ];
+        }
+
         return new self(
             $tiers,
             $balance->int('gear.drop_bonus'),
@@ -128,7 +147,18 @@ final class GearRules
             $kit,
             $dropOneIn,
             $balance->int('player.max_level'),
+            $boss,
         );
+    }
+
+    /**
+     * The boss gear's numbers, by item id: the level it needs and what it adds.
+     *
+     * @return array<string, array{level: int, attack: int, defense: int}>
+     */
+    public function boss(): array
+    {
+        return $this->boss;
     }
 
     /**

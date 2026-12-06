@@ -32,6 +32,18 @@ use FreeCountry\Game\Enemy;
  *
  * Kit works through the moves: a scope adds to an aimed shot's extra damage and a trauma kit to a
  * Bandage's heal (see Fighter). A plate carrier insert is part of the player's Defense.
+ *
+ * A boss run's fights have Fall back off (decision 49). A boss fight has the boss's numbers, not a
+ * role's grown to the player's level, and its signature move (see Signature). Its turn rolls in
+ * this order:
+ *
+ *   warned-strike  The strike, when the boss warned on its last turn: the swing only, since the
+ *                  strike can't miss. Otherwise the chance to warn (1 to 100), unless the dev tools
+ *                  made this turn the signature move, and then, if it doesn't warn, its attack as
+ *                  any enemy's. A warning takes the place of the attack.
+ *   extra-guard    No roll for the call: the first turn the boss is under its line, it calls its
+ *                  guard in place of its attack. The guard's shots roll nothing either: each does
+ *                  the guard's damage, less the firefighter's share, and cover doesn't stop it.
  */
 final class Combat
 {
@@ -59,30 +71,41 @@ final class Combat
     /**
      * A new fight with the enemy at full health, grown to the player's level, and its contact line
      * in the log. The fight keeps the enemy's numbers from the start, and whether the player moves
-     * first.
+     * first. A holdout comes at the holdouts' share of its numbers.
      */
-    public function start(Enemy $enemy, Fighter $player, int $at): Fight
+    public function start(Enemy $enemy, Fighter $player, int $at, ?Holdouts $holdouts = null): Fight
     {
         $stats = $this->rules->enemy($enemy->role, $player->level);
-        $seed = $this->dice->roll(0, self::SEED_MAX);
-        $firstMove = $player->firstMovePercent > 0 && $this->dice->percent($player->firstMovePercent);
+        if ($holdouts !== null) {
+            $stats = $holdouts->weaken($stats);
+        }
 
-        return new Fight(
-            $enemy->id,
-            $stats,
-            $stats->health,
-            0,
-            Setup::None,
-            FightStatus::Open,
-            $seed,
-            [new LogEntry(LogLine::Contact, 0, $at, $player->health)],
-            $firstMove,
-        );
+        return $this->open($enemy->id, $stats, $player, $at, false, $holdouts !== null, null);
     }
 
     /**
-     * True when the player may pick the move now. Bandage needs health below full; every move
-     * needs an open fight. Bandage with too few supplies is allowed: it heals nothing.
+     * A boss run's guard fight: the enemy grown to the player's level, as on patrol, at the run's
+     * guard share of its health and Attack, $percent (decision 66, BossRules::guardPercent()), with
+     * Fall back off (decision 49).
+     */
+    public function startGuard(Enemy $enemy, Fighter $player, int $at, int $percent): Fight
+    {
+        return $this->open($enemy->id, $this->rules->enemy($enemy->role, $player->level)->share($percent), $player, $at, true, false, null);
+    }
+
+    /**
+     * A new boss fight: the boss at full health with its own numbers, not grown, its signature
+     * move, and Fall back off. $force makes the boss's first turn its signature move.
+     */
+    public function startBoss(string $bossId, EnemyStats $stats, Signature $signature, Fighter $player, int $at, bool $force = false): Fight
+    {
+        return $this->open($bossId, $stats, $player, $at, true, false, new BossTurns($signature, force: $force));
+    }
+
+    /**
+     * True when the player may pick the move now. Bandage needs health below full, and Fall back a
+     * fight that allows it; every move needs an open fight. Bandage with too few supplies is
+     * allowed: it heals nothing.
      */
     public function allows(Fight $fight, Move $move, Fighter $player): bool
     {
@@ -90,7 +113,11 @@ final class Combat
             return false;
         }
 
-        return $move !== Move::Bandage || $player->health < $player->maxHealth;
+        return match ($move) {
+            Move::Bandage => $player->health < $player->maxHealth,
+            Move::FallBack => !$fight->noFallBack,
+            default => true,
+        };
     }
 
     /**
@@ -185,13 +212,33 @@ final class Combat
                 break;
         }
 
+        $boss = $fight->boss;
         if ($enemyHealth <= 0) {
             $status = FightStatus::Won;
             $entry(LogLine::Down);
             $entry(LogLine::Win);
         } elseif ($status === FightStatus::Open && !$enemyWaits) {
             $before = $health;
-            if ($sureHit || $this->dice->percent($this->rules->hitChance($enemy->attack, $defense))) {
+            $turn = $boss === null || $sureHit ? null : $this->signatureTurn($boss, $enemyHealth, $enemy->health);
+            if ($turn === LogLine::Warning) {
+                // The warning takes the place of the boss's attack. The strike comes on its next turn.
+                $entry(LogLine::Warning);
+                $boss = $boss->with(warned: true, force: false);
+            } elseif ($turn === LogLine::StrikeOpen) {
+                // The strike can't miss. Cover blocks its own share of it, in place of cover's Defense.
+                $dmg = $this->rules->damage($enemy->attack, $player->defense, $this->swing(), $boss->signature->strikePercent - 100 - $player->damageTakenPercent);
+                $inCover = $move === Move::TakeCover;
+                if ($inCover) {
+                    $dmg = max(1, intdiv(2 * $dmg * (100 - $boss->signature->coverBlockPercent) + 100, 200));
+                }
+                $health = max(0, $health - $dmg);
+                $entry($inCover ? LogLine::StrikeCover : LogLine::StrikeOpen, $dmg);
+                $boss = $boss->with(warned: false);
+            } elseif ($turn === LogLine::GuardCall) {
+                // The call takes the place of the boss's attack. The guard fires from the next round.
+                $entry(LogLine::GuardCall);
+                $boss = $boss->with(guardCalled: true, guardLeft: $boss->signature->guardRounds, force: false);
+            } elseif ($sureHit || $this->dice->percent($this->rules->hitChance($enemy->attack, $defense))) {
                 $dmg = $this->rules->damage($enemy->attack, $defense, $this->swing(), -$player->damageTakenPercent);
                 $health = max(0, $health - $dmg);
                 $entry(match (true) {
@@ -201,6 +248,17 @@ final class Combat
                 }, $dmg);
             } else {
                 $entry(LogLine::EnemyMiss);
+            }
+
+            // The boss's guard fires after the boss, from the round after the call, then leaves.
+            if ($boss !== null && $boss->guardHere() && $turn !== LogLine::GuardCall && $health > 0) {
+                $dmg = max(1, intdiv(2 * $boss->signature->guardDamage * (100 - $player->damageTakenPercent) + 100, 200));
+                $health = max(0, $health - $dmg);
+                $entry(LogLine::GuardFires, $dmg);
+                $boss = $boss->with(guardLeft: $boss->guardLeft - 1);
+                if (!$boss->guardHere() && $health > 0) {
+                    $entry(LogLine::GuardLeaves);
+                }
             }
 
             $low = $this->rules->lowHealth($player->maxHealth);
@@ -222,9 +280,55 @@ final class Combat
             $fight->seed,
             [...$fight->log, ...$log],
             $fight->firstMove,
+            $fight->noFallBack,
+            $fight->holdout,
+            $boss,
         );
 
         return new MoveResult($next, $player->with($health, $supplies));
+    }
+
+    /**
+     * What the boss's signature move does on this turn, if anything: the warning, the strike
+     * (StrikeOpen, for in the open or in cover) or the guard's call. Null when the boss attacks as
+     * any enemy does. The warning's roll is the only one.
+     */
+    private function signatureTurn(BossTurns $boss, int $health, int $maxHealth): ?LogLine
+    {
+        return match ($boss->move()) {
+            SignatureMove::WarnedStrike => match (true) {
+                $boss->warned => LogLine::StrikeOpen,
+                $boss->force || $this->dice->percent($boss->signature->warnPercent) => LogLine::Warning,
+                default => null,
+            },
+            SignatureMove::ExtraGuard => !$boss->guardCalled && ($boss->force || $boss->signature->underLine($health, $maxHealth))
+                ? LogLine::GuardCall
+                : null,
+        };
+    }
+
+    /**
+     * A new fight's first state, with the seed rolled, then whether the player moves first.
+     */
+    private function open(string $enemyId, EnemyStats $stats, Fighter $player, int $at, bool $noFallBack, bool $holdout, ?BossTurns $boss): Fight
+    {
+        $seed = $this->dice->roll(0, self::SEED_MAX);
+        $firstMove = $player->firstMovePercent > 0 && $this->dice->percent($player->firstMovePercent);
+
+        return new Fight(
+            $enemyId,
+            $stats,
+            $stats->health,
+            0,
+            Setup::None,
+            FightStatus::Open,
+            $seed,
+            [new LogEntry(LogLine::Contact, 0, $at, $player->health)],
+            $firstMove,
+            $noFallBack,
+            $holdout,
+            $boss,
+        );
     }
 
     /**
@@ -242,6 +346,9 @@ final class Combat
             $fight->seed,
             [...$fight->log, ...$entries],
             $fight->firstMove,
+            $fight->noFallBack,
+            $fight->holdout,
+            $fight->boss,
         );
     }
 

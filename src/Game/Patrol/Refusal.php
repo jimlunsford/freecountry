@@ -18,6 +18,12 @@ enum Refusal: string
     /** A win's drop waits to be worn, packed or left. */
     case DropWaiting = 'drop-waiting';
 
+    /** A boss run is on. It ends only in a win or a loss. */
+    case RunOpen = 'run-open';
+
+    /** A boss win's gear waits for room in the pack (decision 64). */
+    case BossGearWaiting = 'boss-gear-waiting';
+
     /** Invasion night comes before the first patrol. */
     case NightFirst = 'night-first';
 
@@ -57,6 +63,8 @@ enum Refusal: string
             self::FightOpen => 'Finish this fight first.',
             self::EventOpen => 'Make your choice first.',
             self::DropWaiting => 'Wear, pack or leave your drop first.',
+            self::RunOpen => 'Your boss run is still on. It ends in a win or a loss.',
+            self::BossGearWaiting => 'Wear or pack the boss gear first.',
             self::NightFirst => 'Invasion night comes first.',
             self::BriefingWaiting => 'Harlan wants to see you before you head out again.',
             self::OutUntilReset => sprintf('Out until %s. No patrols until the new day.', $reset),
@@ -79,6 +87,8 @@ enum Refusal: string
             self::FightOpen => 'Fight in progress',
             self::EventOpen => 'Choice waiting',
             self::DropWaiting => 'Drop waiting',
+            self::RunOpen => 'Run in progress',
+            self::BossGearWaiting => 'Boss gear waiting',
             self::NightFirst => 'Invasion night first',
             self::BriefingWaiting => 'Harlan wants to see you',
             self::OutUntilReset => 'Out until the new day',

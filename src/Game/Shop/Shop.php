@@ -66,11 +66,12 @@ final class Shop
     /**
      * Why nothing can be bought or sold now, or null when it can.
      */
-    public function blocked(?Patrol $latest): ?ShopRefusal
+    public function blocked(PlayerState $state, ?Patrol $latest): ?ShopRefusal
     {
-        return match ($latest?->status) {
-            PatrolStatus::Fight => ShopRefusal::FightOpen,
-            PatrolStatus::Event => ShopRefusal::EventOpen,
+        return match (true) {
+            $latest?->status === PatrolStatus::Fight => ShopRefusal::FightOpen,
+            $latest?->status === PatrolStatus::Event => ShopRefusal::EventOpen,
+            $state->runOpen => ShopRefusal::RunOpen,
             default => null,
         };
     }
@@ -238,7 +239,8 @@ final class Shop
     }
 
     /**
-     * Sell an item from the pack. What Dutch pays goes to carried supplies.
+     * Sell an item from the pack. What Dutch pays goes to carried supplies. He doesn't buy boss
+     * gear (decision 64).
      *
      * @param int $itemRow The pack item's row id, as the page showed it.
      * @param string $itemId Its item id, as the page showed it.
@@ -253,6 +255,9 @@ final class Shop
             // Only the pack: never what is worn, and never a drop still waiting, which isn't owned yet.
             if ($owned === null || $owned->worn || $owned->item->id !== $itemId) {
                 throw new ShopRefused(ShopRefusal::NotInPack);
+            }
+            if ($owned->item->isBoss()) {
+                throw new ShopRefused(ShopRefusal::BossGear);
             }
             if ($state->supplies !== $carried) {
                 throw new ShopRefused(ShopRefusal::ShopStale);
@@ -287,7 +292,7 @@ final class Shop
     {
         $state = $this->states->lock($playerId, $now);
         $latest = $this->patrols->lockLatest($playerId);
-        $blocked = $this->blocked($latest);
+        $blocked = $this->blocked($state, $latest);
         if ($blocked !== null) {
             throw new ShopRefused($blocked);
         }

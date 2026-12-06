@@ -130,6 +130,7 @@ final class AidStation
         return match (true) {
             $latest?->status === PatrolStatus::Fight => TownRefusal::FightOpen,
             $latest?->status === PatrolStatus::Event => TownRefusal::EventOpen,
+            $state->runOpen => TownRefusal::RunOpen,
             $state->outUntilReset => TownRefusal::OutUntilReset,
             default => null,
         };

@@ -88,8 +88,8 @@ final class Boards
 
     /**
      * A boss win gives a second wind, or the "holding two" news when the player holds the most.
-     * Phase 4, prompt 3 calls it inside the boss win's transaction, after locking the player's day
-     * and patrol. The dev tools fire it on its own.
+     * BossRuns calls it inside the boss win's transaction, after locking the player's day, patrol,
+     * run and story. The dev tools fire it on its own.
      */
     public function windFromBoss(int $playerId, string $gameDay, \DateTimeInterface $now): WindNews
     {

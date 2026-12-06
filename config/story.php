@@ -27,13 +27,19 @@ declare(strict_types=1);
  *                 move it names, in order, one a round.
  * briefings       Harlan's briefings, in order: scene cards in story/<id>.json that end with a new
  *                 order. Briefing k waits for set k.
- * runs            The boss runs, by id, for Phase 4, prompt 3: two guards by enemy id, then the
- *                 boss, the boss's signature move, and the boss gear a win gives. Each run's cards
- *                 are in story/<id>.json, its win in story/<id>-won.json and the boss's lines in
- *                 dialogue/<boss>.json. Stand-ins until prompt 3 builds the runs.
- * boss_gear       The boss gear, by id, with its slot. The names are in gear/boss-gear.json.
- *                 Stand-ins until prompt 3 gives them their numbers.
- * closing         The closing card after City Hall, story/<closing>.json, for prompt 3.
+ * runs            The boss runs, in order, by id: two guards by enemy id, then the boss, where the
+ *                 three fights come among the run's cards, the boss's signature move, and the boss
+ *                 gear a win gives. Each run's cards are in story/<id>.json, shown one a screen. The
+ *                 fights come in order: fights_after gives, for each, the number of the card it
+ *                 follows. The boss fight follows the last card, and two fights may follow the same
+ *                 card, one after the other. bin/content-check checks the numbers against the cards.
+ *                 The win's cards are in story/<id>-won.json and the boss's lines in
+ *                 dialogue/<boss>.json. A boss isn't in config/enemies.php: its numbers are its own,
+ *                 in the bosses section of config/balance.php, with the signature move's.
+ * boss_gear       The boss gear, by id, with its slot. The names are in gear/boss-gear.json and the
+ *                 numbers in the gear section of config/balance.php, under boss.
+ * closing         The closing card after City Hall, story/<closing>.json. Its label shows on the
+ *                 freed town as a button that's off.
  * bounties        The jobs on the safehouse board, by id (decision 52), each with its kind and what it
  *                 counts. Their lines are in dialogue/bounties.json, under the id with underscores for
  *                 hyphens. Each job's count and pay are in the bounties section of config/balance.php.
@@ -141,12 +147,14 @@ return [
         'bakalar' => [
             'guards' => ['dog-team', 'vdv-paratrooper'],
             'boss' => 'bakalar-boss',
+            'fights_after' => [2, 4, 4],
             'signature' => 'warned-strike',
             'gear' => 'bakalar-weapon',
         ],
         'city-hall' => [
             'guards' => ['enforcer', 'vdv-paratrooper'],
             'boss' => 'city-hall-boss',
+            'fights_after' => [2, 4, 4],
             'signature' => 'extra-guard',
             'gear' => 'city-hall-armor',
         ],

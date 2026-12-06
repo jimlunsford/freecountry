@@ -16,8 +16,9 @@ enum StoryStart
     case Night;
 
     /**
-     * The whole story path is behind them: every briefing had, every set found and Bakalar beaten.
-     * No story event turns up and no briefing waits, so a test of anything else plays as before.
+     * The whole story path up to City Hall is behind them: every briefing had, every set found and
+     * Bakalar beaten. No story event turns up and no briefing waits, and Columbus isn't free yet, so
+     * patrols meet the enemy at full strength and a test of anything else plays as before.
      */
     case Done;
 }

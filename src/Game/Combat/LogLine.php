@@ -6,7 +6,11 @@ namespace FreeCountry\Game\Combat;
 
 /**
  * Every line a fight's log can show, named by its line list in the content. Three come from the
- * enemy's own dialogue file; the rest come from dialogue/combat-log.json.
+ * enemy's own dialogue file, and a boss's signature move's lines from the boss's; the rest come
+ * from dialogue/combat-log.json.
+ *
+ * The signature move's lines only ever go in a boss fight, which is stored with the player's run,
+ * never with a patrol, so the release before them never reads one.
  */
 enum LogLine: string
 {
@@ -14,6 +18,16 @@ enum LogLine: string
     case Contact = 'contact';
     case EnemyAttack = 'attack';
     case Down = 'down';
+
+    // From a boss's file, dialogue/<boss id>.json: its signature move (SignatureMove).
+    // warned-strike: the warning, then the strike, in the open or in cover.
+    case Warning = 'warning';
+    case StrikeOpen = 'hit_open';
+    case StrikeCover = 'hit_cover';
+    // extra-guard: the call, the guard's shots and the guard leaving.
+    case GuardCall = 'call';
+    case GuardFires = 'guard_fires';
+    case GuardLeaves = 'guard_leaves';
 
     // From dialogue/combat-log.json.
     case AttackHit = 'attack_hit';
@@ -44,7 +58,15 @@ enum LogLine: string
      */
     public function isEnemys(): bool
     {
-        return in_array($this, [self::Contact, self::EnemyAttack, self::Down], true);
+        return in_array($this, [self::Contact, self::EnemyAttack, self::Down], true) || $this->isSignature();
+    }
+
+    /**
+     * True for the lines of a boss's signature move.
+     */
+    public function isSignature(): bool
+    {
+        return in_array($this, [self::Warning, self::StrikeOpen, self::StrikeCover, self::GuardCall, self::GuardFires, self::GuardLeaves], true);
     }
 
     /**
@@ -52,7 +74,7 @@ enum LogLine: string
      */
     public function hurtsThePlayer(): bool
     {
-        return in_array($this, [self::EnemyAttack, self::CoverHit, self::FallBackCaught], true);
+        return in_array($this, [self::EnemyAttack, self::CoverHit, self::FallBackCaught, self::StrikeOpen, self::StrikeCover, self::GuardFires], true);
     }
 
     /**
@@ -73,7 +95,7 @@ enum LogLine: string
     public function fills(): array
     {
         return match ($this) {
-            self::EnemyAttack, self::AttackHit, self::AimedShotHit, self::CoverHit, self::FallBackCaught => ['enemy', 'hp', 'dmg'],
+            self::EnemyAttack, self::AttackHit, self::AimedShotHit, self::CoverHit, self::FallBackCaught, self::StrikeOpen, self::StrikeCover, self::GuardFires => ['enemy', 'hp', 'dmg'],
             self::Bandage => ['enemy', 'hp', 'heal', 'cost'],
             self::BandageEmpty => ['enemy', 'hp', 'cost'],
             default => ['enemy', 'hp'],

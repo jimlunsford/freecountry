@@ -223,8 +223,8 @@ final class StoryFlowTest extends AccountTestCase
         self::assertSame(150, $this->state()->supplies);
 
         $town = $browser->get('/town')->body;
-        self::assertStringContainsString('<span>Bakalar</span><span class="btn__note">Soon</span>', $town);
-        self::assertStringContainsString('aria-disabled="true"', $town);
+        self::assertStringContainsString('<input type="hidden" name="run" value="bakalar">', $town, 'Bakalar opens.');
+        self::assertStringContainsString('<span>Bakalar</span><span class="btn__note">Uses a patrol</span>', $town);
         self::assertStringContainsString('Placeholder order from briefing 4.', $town);
     }
 
@@ -330,8 +330,6 @@ final class StoryFlowTest extends AccountTestCase
             [['tool' => 'story-step', 'briefings' => 'x', 'sets' => '1'], 'Enter whole numbers.'],
             [['tool' => 'story-next-on'], 'On. No set is open now, so it waits'],
             [['tool' => 'story-next-off'], 'Off. Story events turn up at the share, or on every patrol while a step waits for its set.'],
-            [['tool' => 'bakalar-on'], 'Bakalar is beaten. Set 5 opens once all 4 briefings are had.'],
-            [['tool' => 'bakalar-off'], 'Bakalar is not beaten. Set 5 stays shut.'],
             [['tool' => 'night-replay'], 'Invasion night starts again from its first card.'],
         ] as [$fields, $message]) {
             $this->assertRedirect('/dev/tools', $browser->post('/dev/tools', $fields));
@@ -347,14 +345,14 @@ final class StoryFlowTest extends AccountTestCase
         $story = $this->stories()->current($this->playerId());
         self::assertSame([false, 0, []], [$story->nightDone, $story->briefingsHad, $story->found]);
         self::assertSame(50, $this->state()->supplies, 'No drop was paid.');
-        self::assertSame(10, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
+        self::assertSame(8, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
     }
 
     public function testTheStoryDevToolsDoNotExistInProduction(): void
     {
         $browser = $this->loggedIn(StoryStart::Night, admin: true, environment: 'production');
 
-        foreach (['story-step', 'story-next-on', 'bakalar-on', 'night-replay', 'story-reset'] as $tool) {
+        foreach (['story-step', 'story-next-on', 'night-replay', 'story-reset'] as $tool) {
             self::assertSame(404, $browser->post('/dev/tools', ['tool' => $tool, 'briefings' => '4', 'sets' => '5'])->status, $tool);
         }
         $story = $this->stories()->current($this->playerId());

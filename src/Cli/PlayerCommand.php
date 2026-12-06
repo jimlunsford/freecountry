@@ -139,6 +139,7 @@ final class PlayerCommand
             'Story events found' => (string) $removed['player_story_events'],
             'Board' => (string) $removed['player_board'],
             'Board jobs' => (string) $removed['player_bounties'],
+            'Boss run' => (string) $removed['player_runs'],
             'Login attempts' => (string) $removed['login_attempts'],
             'Rate-limit counts' => (string) $removed['rate_limits'],
         ]));

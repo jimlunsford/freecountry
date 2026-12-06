@@ -48,7 +48,11 @@ final class Tally
      * read the way the fight played it (decision 46): Aim and Take cover set up the next Attack, a new
      * setup replaces the old one, an Attack spends it, and a Bandage or a try at Fall back loses it.
      */
-    public static function fight(Fight $fight, Enemy $enemy): self
+    /**
+     * What a fight did. A boss has no role or side, so its fight counts only toward jobs that ask
+     * for neither: pass no enemy.
+     */
+    public static function fight(Fight $fight, ?Enemy $enemy): self
     {
         $setup = Setup::None;
         $bandaged = false;
@@ -94,8 +98,8 @@ final class Tally
 
         return new self(
             $fight->status === FightStatus::Won,
-            $enemy->role,
-            $enemy->faction,
+            $enemy?->role,
+            $enemy?->faction,
             $bandaged,
             $triedFallBack,
             $aimedHits,

@@ -273,7 +273,7 @@ final class PlayerStatesTest extends AccountTestCase
 
         // The real balance file, with a lower full health, a level cap of 5 and fewer patrols.
         // Every gear level must be at or under the cap, so each one is halved, rounded up: the
-        // tiers come in at levels 1 to 5.
+        // tiers come in at levels 1 to 5, and the boss gear at 4 and 5.
         $settings = [];
         foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing'] as $section) {
             $settings[$section] = $this->balance->array($section);
@@ -460,8 +460,8 @@ final class PlayerStatesTest extends AccountTestCase
     }
 
     /**
-     * The real gear section, with every level halved and rounded up: tiers at levels 1 to 5, and
-     * kit grades at 1, 3 and 5 or 2 and 4.
+     * The real gear section, with every level halved and rounded up: tiers at levels 1 to 5, kit
+     * grades at 1, 3 and 5 or 2 and 4, and the boss gear at 4 and 5.
      *
      * @return array<array-key, mixed>
      */
@@ -481,8 +481,13 @@ final class PlayerStatesTest extends AccountTestCase
                 $kit[$kind][$grade]['level'] = $halve("gear.kit.{$kind}.{$grade}.level");
             }
         }
+        $boss = [];
+        foreach (array_keys($this->balance->array('gear.boss')) as $item) {
+            $boss[$item] = $this->balance->array("gear.boss.{$item}");
+            $boss[$item]['level'] = $halve("gear.boss.{$item}.level");
+        }
 
-        return ['tiers' => $tiers, 'kit' => $kit] + $this->balance->array('gear');
+        return ['tiers' => $tiers, 'kit' => $kit, 'boss' => $boss] + $this->balance->array('gear');
     }
 
     private function states(): PlayerStates

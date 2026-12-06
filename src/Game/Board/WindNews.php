@@ -13,7 +13,7 @@ enum WindNews: string
     /** A full-board day gave a second wind, as every tenth does: "earned_board". */
     case FromBoard = 'board';
 
-    /** A boss win gave a second wind: "earned_boss". Phase 4, prompt 3 wins them. */
+    /** A boss win gave a second wind: "earned_boss". */
     case FromBoss = 'boss';
 
     /** One was due, but the player already held the most: "holding_two". The count goes on. */

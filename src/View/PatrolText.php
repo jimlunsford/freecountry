@@ -10,6 +10,7 @@ use FreeCountry\Content\Lines;
 use FreeCountry\Game\Combat\Fight;
 use FreeCountry\Game\Combat\LogEntry;
 use FreeCountry\Game\Combat\LogLine;
+use FreeCountry\Game\Patrol\Changes;
 use FreeCountry\Game\Patrol\LevelUp;
 use FreeCountry\Game\Patrol\Patrol;
 use FreeCountry\Game\Patrol\PatrolStatus;
@@ -27,6 +28,9 @@ final class PatrolText
 
     /** The lines under the level-up banner. */
     public const LEVEL_UP = 'level-up';
+
+    /** The holdouts' contact lines, after City Hall. */
+    public const HOLDOUT = 'holdout';
 
     public function __construct(
         private readonly ContentLoader $content,
@@ -62,14 +66,18 @@ final class PatrolText
 
     /**
      * The whole log, oldest first, as the player reads it: with the cop's line when they moved first.
+     * A holdout's contact line comes from the holdouts' file, and a boss's warning is marked.
      *
      * @param array<string, array{string, string}> $own Lines to show in place of the usual ones, by log
      *     line: the dialogue file and its list. Invasion night's guided fight has its own contact and
      *     down lines.
-     * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
+     * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>, warning: bool}>
      */
     public function log(Fight $fight, array $own = []): array
     {
+        if ($fight->holdout) {
+            $own += [LogLine::Contact->value => [self::HOLDOUT, 'contact']];
+        }
         $rows = [];
         $name = $this->enemyInLine($fight->enemyId);
         foreach ($fight->shownLog() as $index => $entry) {
@@ -78,6 +86,7 @@ final class PatrolText
                 'round' => $entry->round,
                 'text' => $this->entryText($fight, $index, $entry, $name, $own),
                 'values' => self::values($entry),
+                'warning' => $entry->line === LogLine::Warning,
             ];
         }
 
@@ -88,7 +97,7 @@ final class PatrolText
      * The lines of the latest round: what just happened. Before the first move, the contact line.
      *
      * @param array<string, array{string, string}> $own See log().
-     * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>}>
+     * @return list<array{time: string, round: int, text: string, values: list<array{text: string, kind: string}>, warning: bool}>
      */
     public function lastRound(Fight $fight, array $own = []): array
     {
@@ -111,10 +120,19 @@ final class PatrolText
             throw new \LogicException('Only a finished fight has a headline.');
         }
 
+        return $this->fightHeadline($fight, $key, $patrol->changes);
+    }
+
+    /**
+     * A finished fight's headline, from the after-the-fight lines: "win", "lose" or "fell_back", with
+     * the enemy's name and what the win paid filled in. A boss run's results use it too.
+     */
+    public function fightHeadline(Fight $fight, string $key, Changes $changes): string
+    {
         return $this->line(self::AFTER_THE_FIGHT, $key, $fight->seed, 'headline', [
             'enemy' => $this->enemyInLine($fight->enemyId),
-            'xp' => $patrol->changes->xp,
-            'supplies' => $patrol->changes->supplies,
+            'xp' => $changes->xp,
+            'supplies' => $changes->supplies,
         ]);
     }
 

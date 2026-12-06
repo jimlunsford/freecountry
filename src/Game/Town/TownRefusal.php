@@ -18,6 +18,9 @@ enum TownRefusal: string
     /** An event on patrol waits for a choice. */
     case EventOpen = 'event-open';
 
+    /** A boss run is on. It ends only in a win or a loss. */
+    case RunOpen = 'run-open';
+
     /** Lost a fight: no healing until the next daily reset. */
     case OutUntilReset = 'out-until-reset';
 
@@ -56,6 +59,7 @@ enum TownRefusal: string
         return match ($this) {
             self::FightOpen => 'Finish your fight first.',
             self::EventOpen => 'Make your choice on patrol first.',
+            self::RunOpen => 'Your boss run is still on. It ends in a win or a loss.',
             self::OutUntilReset => sprintf('Out until %s. No healing until the new day.', $reset),
             self::FullHealth => 'Your health is already full.',
             self::NotEnoughSupplies => 'Not enough supplies to heal.',
@@ -78,6 +82,7 @@ enum TownRefusal: string
         return match ($this) {
             self::FightOpen => 'Fight in progress',
             self::EventOpen => 'Choice waiting',
+            self::RunOpen => 'Run in progress',
             self::OutUntilReset => 'Out until the new day',
             self::FullHealth => 'Health is full',
             self::NotEnoughSupplies => 'Not enough supplies',

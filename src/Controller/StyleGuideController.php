@@ -14,6 +14,7 @@ use FreeCountry\Game\Board\WindNews;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
+use FreeCountry\Game\Gear\GearItem;
 use FreeCountry\Game\Gear\Inventory;
 use FreeCountry\Game\Gear\OwnedItem;
 use FreeCountry\Game\Gear\Slot;
@@ -99,6 +100,7 @@ final class StyleGuideController
             'gearText' => new GearText($this->content, $this->combat),
             'gearSample' => $this->armory->drop(Faction::Russia, Slot::Weapon, $this->armory->rules()->tier(3)),
             'fullPack' => $this->fullPack(),
+            'bossGearSample' => $this->bossGear(),
             'boardSamples' => $this->boardSamples($this->sampleState($now), ClockData::reset($this->clock, $now)),
             'resetTime' => $this->clock->dailyReset(),
             'resetZone' => $this->clock->zoneLabel($nextReset),
@@ -164,6 +166,21 @@ final class StyleGuideController
                 'every' => $rules->windEvery,
             ],
         ];
+    }
+
+    /**
+     * The first piece of boss gear, for its sample: its art, its badge and a Leave that's off. Null
+     * when config/gear.php has none.
+     */
+    private function bossGear(): ?GearItem
+    {
+        foreach ($this->armory->items() as $item) {
+            if ($item->isBoss()) {
+                return $item;
+            }
+        }
+
+        return null;
     }
 
     /**

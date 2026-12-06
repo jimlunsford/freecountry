@@ -176,6 +176,7 @@ final class ContentContractTest extends TestCase
             'story/briefing.json: needs an "order", the new order the cards end with.',
             'story/briefing.json: a card needs "backgrounds", a line for each background.',
             'story/first-run.json: has an "order", but the game shows one only for the briefings and the first run\'s win.',
+            'story/first-run.json: needs exactly 2 cards, because config/story.php puts the run\'s last fight, the boss, after card 2, the last card. It has 1. Change fights_after there to match the cards.',
             'story/first-run-won.json card 1: "backgrounds" needs a line for each background, mechanic, nurse, hunter, cop, veteran, farmer, firefighter, and no other.',
             'story/the-end.json: the last card needs a "label".',
             'story/intercept.json: must be a passage, with "title" and "paragraphs".',
@@ -601,7 +602,7 @@ final class ContentContractTest extends TestCase
                 'invasion_night' => ['cards' => 'night', 'fight_after' => 1, 'enemy' => 'grunt', 'lines' => 'night', 'steps' => ['shoot' => 'attack']],
                 'briefings' => ['briefing'],
                 'runs' => [
-                    'first-run' => ['guards' => ['grunt', 'grunt'], 'boss' => 'big-boss', 'signature' => 'warned-strike', 'gear' => 'boss-rifle'],
+                    'first-run' => ['guards' => ['grunt', 'grunt'], 'boss' => 'big-boss', 'fights_after' => [1, 2, 2], 'signature' => 'warned-strike', 'gear' => 'boss-rifle'],
                 ],
                 'boss_gear' => ['boss-rifle' => 'weapon'],
                 'closing' => 'the-end',

@@ -42,6 +42,7 @@ final class PlayerDeletion
         'player_story_events',
         'player_board',
         'player_bounties',
+        'player_runs',
     ];
 
     public function __construct(private readonly Database $db)

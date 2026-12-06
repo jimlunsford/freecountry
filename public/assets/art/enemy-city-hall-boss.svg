@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: the second boss, a figure in silhouette before a columned building</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e09"/>
+      <stop offset="1" stop-color="#1f2519"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <polygon points="150,110 320,52 490,110" fill="#1a2016"/>
+  <rect x="150" y="110" width="340" height="16" fill="#1a2016"/>
+  <g fill="#1a2016">
+    <rect x="172" y="126" width="22" height="120"/>
+    <rect x="232" y="126" width="22" height="120"/>
+    <rect x="386" y="126" width="22" height="120"/>
+    <rect x="446" y="126" width="22" height="120"/>
+  </g>
+  <rect x="130" y="246" width="380" height="12" fill="#22281d"/>
+  <rect x="110" y="258" width="420" height="12" fill="#1a2016"/>
+  <rect y="270" width="640" height="90" fill="#121710"/>
+  <g fill="#141a10">
+    <circle cx="320" cy="168" r="20"/>
+    <path d="M292 192 Q320 180 348 192 L360 262 L280 262 Z"/>
+  </g>
+  <rect x="296" y="158" width="48" height="6" fill="#a4a694" opacity="0.5"/>
+  <circle cx="320" cy="84" r="9" fill="none" stroke="#d4b660" stroke-width="2" opacity="0.7"/>
+</svg>

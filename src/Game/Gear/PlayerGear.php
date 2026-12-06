@@ -46,11 +46,12 @@ final class PlayerGear
     /**
      * Why gear can't change now, or null when it can.
      */
-    public function blocked(?Patrol $latest): ?GearRefusal
+    public function blocked(PlayerState $state, ?Patrol $latest): ?GearRefusal
     {
-        return match ($latest?->status) {
-            PatrolStatus::Fight => GearRefusal::FightOpen,
-            PatrolStatus::Event => GearRefusal::EventOpen,
+        return match (true) {
+            $latest?->status === PatrolStatus::Fight => GearRefusal::FightOpen,
+            $latest?->status === PatrolStatus::Event => GearRefusal::EventOpen,
+            $state->runOpen => GearRefusal::RunOpen,
             default => null,
         };
     }
@@ -113,7 +114,7 @@ final class PlayerGear
 
     /**
      * Leave an item from the pack behind. It is gone for good. Worn gear can't be left: it can
-     * only be swapped.
+     * only be swapped. Boss gear can't be left at all (decision 64).
      *
      * @param int $itemRow The pack item's row id, as the page showed it.
      * @param string $itemId Its item id, as the page showed it.
@@ -125,6 +126,9 @@ final class PlayerGear
             $item = $state->inventory->find($itemRow);
             if ($item === null || $item->worn || $item->item->id !== $itemId) {
                 throw new GearRefused(GearRefusal::GearStale);
+            }
+            if ($item->item->isBoss()) {
+                throw new GearRefused(GearRefusal::BossGear);
             }
 
             $this->states->inventories()->leave($playerId, $item);
@@ -230,7 +234,7 @@ final class PlayerGear
         return $this->db->transaction(function () use ($playerId, $now, $change): Inventory {
             $state = $this->states->lock($playerId, $now);
             $patrol = $this->patrols->lockLatest($playerId);
-            $refusal = $this->blocked($patrol);
+            $refusal = $this->blocked($state, $patrol);
             if ($refusal !== null) {
                 throw new GearRefused($refusal);
             }

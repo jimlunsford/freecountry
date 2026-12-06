@@ -6,7 +6,8 @@ namespace FreeCountry\Game\Simulation;
 
 /**
  * The story pace over many careers of one play style: for each step, the average day its set was
- * complete and its level came, how often the step waited for its set, and for how long.
+ * complete and its level came, how often the step waited for its set, and for how long. Then each
+ * boss run: how many days it was tried and how long it took from its opening to its win (RunPace).
  *
  * The steps are Harlan's briefings, in order, then City Hall (StoryPace).
  */
@@ -26,6 +27,7 @@ final class StoryResults
      * @param array<int, float> $wait How long a step waited when it did, in days, on average.
      * @param array<int, float> $longest The longest wait, in days.
      * @param float $drops Supplies the briefings' drops paid a career, on average.
+     * @param array<string, RunPace> $runs Each boss run, keyed by run id, in order.
      */
     public function __construct(
         public readonly int $careers,
@@ -38,14 +40,24 @@ final class StoryResults
         public readonly array $wait,
         public readonly array $longest,
         public readonly float $drops,
+        public readonly array $runs = [],
     ) {
+    }
+
+    /**
+     * The last run: the day it was won is the day Columbus is freed. Null without runs.
+     */
+    public function freed(): ?RunPace
+    {
+        return $this->runs === [] ? null : $this->runs[array_key_last($this->runs)];
     }
 
     /**
      * @param non-empty-list<StoryPace> $paces
      * @param array<int, int> $levels Each step's level, keyed by step from 1.
+     * @param list<string> $runs The boss runs, by id, in order.
      */
-    public static function from(array $paces, array $levels): self
+    public static function from(array $paces, array $levels, array $runs = []): self
     {
         $count = count($paces);
         $setDay = $setsDone = $gateDay = $gatesReached = $waitShare = $wait = $longest = [];
@@ -95,6 +107,7 @@ final class StoryResults
             $wait,
             $longest,
             array_sum(array_map(static fn (StoryPace $pace): int => $pace->drops, $paces)) / $count,
+            array_combine($runs, array_map(static fn (string $run): RunPace => RunPace::from($run, $paces), $runs)),
         );
     }
 }

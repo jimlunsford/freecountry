@@ -16,6 +16,12 @@ enum GearRefusal: string
     /** An event on patrol waits for a choice. */
     case EventOpen = 'event-open';
 
+    /** A boss run is on. It ends only in a win or a loss. */
+    case RunOpen = 'run-open';
+
+    /** Boss gear can't be left behind (decision 64). */
+    case BossGear = 'boss-gear';
+
     /** The form was for other gear than the player has now: worn, packed or left in another tab. */
     case GearStale = 'gear-stale';
 
@@ -38,6 +44,8 @@ enum GearRefusal: string
         return match ($this) {
             self::FightOpen => 'Finish your fight first.',
             self::EventOpen => 'Make your choice on patrol first.',
+            self::RunOpen => 'Your boss run is still on. It ends in a win or a loss.',
+            self::BossGear => 'Boss gear stays with you. It can\'t be left behind.',
             self::GearStale => 'That page was out of date: your gear had changed. Nothing moved. Here is where it stands.',
             self::DropStale => 'That page was out of date: the drop was already taken care of. Here is where things stand.',
             self::PackFull => sprintf('Your pack is full: %1$d of %1$d. Leave something to make room.', $packSize),
@@ -53,6 +61,8 @@ enum GearRefusal: string
         return match ($this) {
             self::FightOpen => 'Fight in progress',
             self::EventOpen => 'Choice waiting',
+            self::RunOpen => 'Run in progress',
+            self::BossGear => 'Boss gear stays',
             self::PackFull => 'Pack is full',
             self::AboveLevel => 'Level too low',
             default => 'Not now',

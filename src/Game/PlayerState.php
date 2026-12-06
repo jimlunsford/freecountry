@@ -36,6 +36,9 @@ final class PlayerState
      * @param bool $dropNextWin The dev tools' "next win drops gear".
      * @param string|null $capturedOn The game day the player last bought Dutch's captured piece,
      *     like "2026-12-05", or null for never. One a game day.
+     * @param bool $runOpen True while a boss run is open: the town, gear and the shop wait for it.
+     * @param bool $bossGearWaiting True while a boss win's gear waits for room in the pack: the next
+     *     patrol and run wait for it (decision 64).
      */
     public function __construct(
         public readonly int $playerId,
@@ -54,6 +57,8 @@ final class PlayerState
         public readonly int $fightsWon = 0,
         public readonly bool $dropNextWin = false,
         public readonly ?string $capturedOn = null,
+        public readonly bool $runOpen = false,
+        public readonly bool $bossGearWaiting = false,
     ) {
         $this->level = $stats->level;
         $this->maxHealth = $stats->maxHealth;
@@ -94,6 +99,8 @@ final class PlayerState
             $fightsWon ?? $this->fightsWon,
             $dropNextWin ?? $this->dropNextWin,
             $capturedOn ?? $this->capturedOn,
+            $this->runOpen,
+            $this->bossGearWaiting,
         );
     }
 

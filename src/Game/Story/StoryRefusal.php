@@ -34,6 +34,9 @@ enum StoryRefusal: string
     /** An event on patrol waits for a choice. */
     case EventOpen = 'event-open';
 
+    /** A boss run is on. It ends only in a win or a loss. */
+    case RunOpen = 'run-open';
+
     /**
      * What the player reads.
      */
@@ -48,6 +51,7 @@ enum StoryRefusal: string
             self::BriefingStale => 'That briefing isn\'t waiting for you. Here is where things stand.',
             self::FightOpen => 'Finish your fight first.',
             self::EventOpen => 'Make your choice on patrol first.',
+            self::RunOpen => 'Your boss run is still on. It ends in a win or a loss.',
         };
     }
 }

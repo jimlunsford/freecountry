@@ -366,7 +366,7 @@ final class StoryTest extends AccountTestCase
         self::assertFalse($this->patrols()->start($this->playerId, 0, Risk::Patrol, $this->now)->story);
         $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now);
 
-        $this->stories()->setBakalarBeaten($this->playerId, true, $this->now);
+        $this->stories()->setBeaten($this->playerId, true, false, $this->now);
         self::assertTrue($this->startStoryEvent(2, 'story-15', serial: 1)->story);
     }
 

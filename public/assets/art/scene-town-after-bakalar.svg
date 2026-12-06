@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: the town after the first boss, with less smoke</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e110c"/>
+      <stop offset="0.6" stop-color="#1f2519"/>
+      <stop offset="1" stop-color="#4a2c1b"/>
+    </linearGradient>
+    <linearGradient id="smoke" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#5d6a4c" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#5d6a4c" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <path d="M450 262 C436 222 466 196 452 160 L482 160 C494 196 470 222 480 262 Z" fill="url(#smoke)"/>
+  <path fill="#1a2016" d="M0 270 V250 H38 V236 H70 V246 H96 V222 H120 V240 H160 V228 H196 V248 H226 V214 H246 V246 H282 V232 H326 V244 H356 V222 H384 V240 H424 V230 H462 V250 H494 V218 H520 V244 H556 V232 H596 V248 H640 V270 Z"/>
+  <rect x="292" y="232" width="96" height="44" fill="#141a10"/>
+  <rect x="326" y="186" width="28" height="48" fill="#141a10"/>
+  <polygon points="322,188 340,156 358,188" fill="#141a10"/>
+  <rect x="334" y="204" width="12" height="14" fill="#d4b660" opacity="0.8"/>
+  <rect x="176" y="104" width="26" height="170" fill="#141a10"/>
+  <rect y="270" width="640" height="90" fill="#121710"/>
+</svg>

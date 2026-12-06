@@ -19,7 +19,7 @@ use FreeCountry\Support\Time;
  */
 final class Stories
 {
-    private const COLUMNS = 'player_id, serial, night_step, night_fight, night_done_at, briefings_had, bakalar_beaten, story_next';
+    private const COLUMNS = 'player_id, serial, night_step, night_fight, night_done_at, briefings_had, bakalar_beaten, city_hall_beaten, story_next';
 
     public function __construct(
         private readonly Database $db,
@@ -66,7 +66,7 @@ final class Stories
     {
         $this->db->execute(
             'UPDATE player_story SET serial = ?, night_step = ?, night_fight = ?, night_done_at = IF(? = 1, COALESCE(night_done_at, ?), NULL),'
-            . ' briefings_had = ?, bakalar_beaten = ?, story_next = ?, updated_at = ? WHERE player_id = ?',
+            . ' briefings_had = ?, bakalar_beaten = ?, city_hall_beaten = ?, story_next = ?, updated_at = ? WHERE player_id = ?',
             [
                 $story->serial,
                 $story->nightStep,
@@ -75,6 +75,7 @@ final class Stories
                 Time::db($now),
                 $story->briefingsHad,
                 $story->bakalarBeaten ? 1 : 0,
+                $story->cityHallBeaten ? 1 : 0,
                 $story->next ? 1 : 0,
                 Time::db($now),
                 $story->playerId,
@@ -149,11 +150,12 @@ final class Stories
     }
 
     /**
-     * Set or clear the "Bakalar beaten" flag, a stand-in until Phase 4, prompt 3 builds the run.
+     * Set the bosses beaten, with nothing paid: the dev tools' "set a boss beaten or not" goes
+     * through BossRuns, which keeps the flags in step (City Hall beaten means Bakalar beaten).
      */
-    public function setBakalarBeaten(int $playerId, bool $beaten, \DateTimeInterface $now): PlayerStory
+    public function setBeaten(int $playerId, bool $bakalar, bool $cityHall, \DateTimeInterface $now): PlayerStory
     {
-        return $this->change($playerId, $now, static fn (PlayerStory $story): PlayerStory => $story->with(bakalarBeaten: $beaten));
+        return $this->change($playerId, $now, static fn (PlayerStory $story): PlayerStory => $story->with(bakalarBeaten: $bakalar, cityHallBeaten: $cityHall));
     }
 
     /**
@@ -217,6 +219,7 @@ final class Stories
             Row::int($row, 'bakalar_beaten') === 1,
             Row::int($row, 'story_next') === 1,
             $found,
+            Row::int($row, 'city_hall_beaten') === 1,
         );
     }
 }

@@ -243,13 +243,21 @@ shows the time left when the page loaded.
   jpg, svg. Finished art wins over a placeholder SVG left behind.
 - An unknown name shows `missing` (a "NO SIGNAL" card) and writes a warning to the log.
 - Scenes are 16:9. Portraits are square. Icons are 24 by 24 on a 2px stroke.
-- Today's art is simple placeholder SVGs: scene-town, scene-patrol, scene-event, scene-aid-station,
-  scene-safehouse, scene-garage, scene-night, scene-briefing, portrait-placeholder, portrait-harlan, portrait-starikov,
-  portrait-reyes, portrait-dutch, the seven player portraits, the 24 enemy- images, missing, the five
-  tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
+- Today's art is simple placeholder SVGs: scene-town, scene-town-after-bakalar, scene-town-freed,
+  scene-patrol, scene-event, scene-aid-station, scene-safehouse, scene-garage, scene-night,
+  scene-briefing, portrait-placeholder, portrait-harlan, portrait-starikov, portrait-reyes,
+  portrait-dutch, the seven player portraits, the 24 enemy- images, the two bosses' (enemy-bakalar-boss
+  and enemy-city-hall-boss), the two pieces of boss gear (item-bakalar-weapon and item-city-hall-armor),
+  missing, the five tab icons, icon-app and poster-landing (the landing page's full-screen poster, 9:16).
 - The player's portrait is named by background, like portrait-player-nurse. The gear screens show it.
 - Enemy art is 16:9, like a scene: it fills the feed at the top of the fight. It is named by enemy id,
-  like enemy-halcon.
+  like enemy-halcon. A boss is named by its id in config/story.php, like enemy-bakalar-boss, and its
+  art also heads the run's win cards.
+- The town has three looks, each player's by their story: scene-town while Columbus is occupied,
+  scene-town-after-bakalar once Bakalar is beaten, and scene-town-freed once City Hall is. The closing
+  card uses scene-town-freed too.
+- Only boss gear has its own art, 16:9 like a scene, above its name wherever the gear item shows:
+  item-bakalar-weapon and item-city-hall-armor, by item id. The other gear has none.
 
 ### Upgrade candidates
 
@@ -270,11 +278,17 @@ The placeholders that most need finished art, the most seen first:
   for now. Events can get their own scenes later, by name.
 - **scene-night,** invasion night's scene cards: the first screens every new player sees. One scene
   serves all six cards for now. Each card can get its own later, by name.
-- **scene-patrol,** the patrol screen, and **scene-town,** the town.
+- **scene-patrol,** the patrol screen and every card of the boss runs, and **scene-town,** the town.
 - **portrait-reyes** and **scene-aid-station,** where every loss ends and most days stop at least once.
 - **portrait-dutch** and **scene-garage,** Dutch's shop, where every tier's gear is bought.
 - **scene-safehouse,** the stash. Phase 5 adds the radio net to the same room.
 - **scene-briefing,** every card of Harlan's four briefings, and their replays from Harlan's corner.
+- **The two bosses,** enemy-bakalar-boss and enemy-city-hall-boss: at the top of each boss fight, every
+  try, and of each run's win cards and their replays.
+- **The town after each boss,** scene-town-after-bakalar and scene-town-freed: every visit to the town
+  from the first boss win on, then from the City Hall win on, and the closing card.
+- **The two pieces of boss gear,** item-bakalar-weapon and item-city-hall-armor: on the win, the full-pack
+  panel and the gear screen.
 
 ## Screenshots
 
@@ -310,3 +324,7 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
 - Phase 4, prompt 2: the safehouse board with a second wind held (safehouse-board-phone.png), the town's
   board button (town-board-phone.png), a result that finishes a job (board-done-phone.png) and the
   second wind on a loss (second-wind-phone.png), on a phone, with content-sample/.
+- Phase 4, prompt 3: the town with Bakalar's button (town-boss-phone.png), a run's first card
+  (run-card-phone.png), Bakalar's warning (boss-warning-phone.png), the Bakalar win with its boss gear
+  (run-won-phone.png), City Hall's guard (boss-guard-phone.png), freed Columbus (town-freed-phone.png)
+  and boss gear on the gear screen (gear-boss-phone.png), on a phone, with content-sample/.

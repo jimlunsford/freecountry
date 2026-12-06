@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">Placeholder art: the second boss's armor</title>
+  <rect width="640" height="360" fill="#141a10"/>
+  <rect y="290" width="640" height="70" fill="#1f2519"/>
+  <rect x="314" y="60" width="12" height="230" fill="#22281d"/>
+  <path d="M250 80 Q320 60 390 80 L404 240 Q320 262 236 240 Z" fill="#3a4331"/>
+  <g fill="#5d6a4c">
+    <rect x="266" y="120" width="34" height="44" rx="4"/>
+    <rect x="304" y="120" width="34" height="44" rx="4"/>
+    <rect x="342" y="120" width="34" height="44" rx="4"/>
+    <rect x="262" y="180" width="116" height="16" rx="3"/>
+  </g>
+  <rect x="282" y="206" width="76" height="8" fill="#a4a694" opacity="0.5"/>
+</svg>

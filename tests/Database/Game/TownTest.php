@@ -327,8 +327,12 @@ final class TownTest extends AccountTestCase
         return DailyLine::pick((new ContentLoader(self::SAMPLE))->dialogueLines('harlan', 'standing_orders'), $day, 'harlan');
     }
 
+    /**
+     * The day's loudspeaker line. Every player here has Bakalar beaten (StoryStart::Done), so the
+     * loudspeaker plays its after-Bakalar set.
+     */
     private static function loudspeaker(string $day): string
     {
-        return DailyLine::pick((new ContentLoader(self::SAMPLE))->dialogueLines('starikov', 'loudspeaker'), $day, 'starikov');
+        return DailyLine::pick((new ContentLoader(self::SAMPLE))->dialogueLines('after-bakalar', 'loudspeaker'), $day, 'after-bakalar');
     }
 }

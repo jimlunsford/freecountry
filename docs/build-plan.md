@@ -122,7 +122,9 @@ Three prompts, then the close-out:
    using a second wind. Decision 59 makes every patrol a story event while a step waits. Done (pull
    request #14).
 3. The bosses: the Bakalar and City Hall runs, their signature moves, boss gear, the win scenes, the
-   loudspeaker and town changes, and freed Columbus. Then the Phase 4 close-out.
+   loudspeaker and town changes, and freed Columbus. Decisions 62 to 64 set what a run pays, the
+   holdouts and the boss gear, and decisions 65 and 66 the holdouts' pay and each boss's own numbers.
+   Done (pull request #15). Then the Phase 4 close-out.
 
 The story itself is decided and written (decision 57). It lives only in the content repo, so neither
 this plan nor any other file in this repo tells it.
@@ -176,6 +178,30 @@ each prompt built to them, and the simulator's results.
   corredor-wins that ask for one. They are in the content repo, and those three jobs ask for 1.
 - 61, a second wind every tenth full board: second_wind.full_boards goes from 5 to 10. It amends
   decision 53. Boss wins still give one each.
+
+### Decisions 62 to 64 (Dec 6, 2026)
+
+- 62, what a boss run pays: only a win pays. Beat the boss and get about one careful Patrol day's XP and
+  supplies at the boss's level, the boss gear and a second wind. The guards pay nothing on their own,
+  and a loss anywhere in the run pays nothing.
+- 63, holdouts after City Hall: they fight at about two-thirds of their numbers and pay about
+  two-thirds. A careful player loses fewer fights, so a day in freed Columbus earns about what a Patrol
+  day did before City Hall. Decision 65 amends the pay: holdouts pay 88%, not two-thirds.
+- 64, boss gear: it can't be sold to Dutch or left behind. If the pack is full, the win waits until the
+  player wears it or makes room.
+
+### Decisions 65 and 66 (Dec 6, 2026)
+
+- 65, holdouts pay 88%: holdouts.pay_percent stays at 88 and fight_percent at 67. It amends decision
+  63's two-thirds pay: a freed day earns within 10% of a day before City Hall, on every risk.
+- 66, each boss gets numbers of its own: bakalar-boss's Attack is higher than either of its guards'
+  Attack, grown to level 8. city-hall-boss has more health than any other enemy in Columbus,
+  bakalar-boss and every enemy grown to level 10 included, and Attack lower than either of its guards'
+  Attack, grown to level 10. Its threat stays the guard it calls. The two bosses' numbers differ. Each
+  run eases its guards by a named share in config/balance.php, not by changing the enemies' own
+  numbers, so each run is still won 40% to 60% of the time, with no background and with each. A
+  player who ignores the warnings still wins clearly fewer bakalar runs. bin/simulate checks the
+  rules on the bosses' numbers as targets.
 
 ## Phase 5: Social
 

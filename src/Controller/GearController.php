@@ -30,7 +30,9 @@ use FreeCountry\View\View;
  *   POST /gear/wear      Wear an item from the pack. What was worn goes in the pack.
  *   POST /gear/take-off  Take the worn kit off, into the pack.
  *   GET  /gear/leave     ?item=<row id>: the confirm before an item is left behind. &back=result
- *                        comes back to the result screen, to make room for a drop.
+ *                        comes back to the result screen, to make room for a drop, and &back=run
+ *                        to the boss run's, to make room for the boss gear. Boss gear can't be
+ *                        left.
  *   POST /gear/leave     Leave an item from the pack behind.
  *   POST /gear/drop      Wear, pack or leave the drop on the result screen.
  *
@@ -42,7 +44,7 @@ use FreeCountry\View\View;
 final class GearController
 {
     /** Where a leave sends the player back to, by the form's "back" value. */
-    private const BACK = ['gear' => '/gear', 'result' => '/patrol/result'];
+    private const BACK = ['gear' => '/gear', 'result' => '/patrol/result', 'run' => '/run'];
 
     /** What a drop's form can ask for. */
     private const TAKE = ['wear' => DropStatus::Worn, 'pack' => DropStatus::Packed, 'leave' => DropStatus::Left];
@@ -75,7 +77,7 @@ final class GearController
             'player' => $player,
             'state' => $state,
             'text' => $this->text,
-            'blocked' => $this->gear->blocked($this->patrols->latest($player->id)),
+            'blocked' => $this->gear->blocked($state, $this->patrols->latest($player->id)),
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));
     }
@@ -102,7 +104,7 @@ final class GearController
             'state' => $state,
             'slot' => $slot,
             'text' => $this->text,
-            'blocked' => $this->gear->blocked($this->patrols->latest($player->id)),
+            'blocked' => $this->gear->blocked($state, $this->patrols->latest($player->id)),
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));
     }
@@ -154,16 +156,25 @@ final class GearController
 
             return Response::redirect(self::BACK[$back]);
         }
+        if ($item->item->isBoss()) {
+            $this->flash->set(Flash::INFO, GearRefusal::BossGear->message($state->inventory->packSize));
+
+            return Response::redirect(self::BACK[$back]);
+        }
 
         return Response::html($this->view->page('gear-leave', [
             'pageTitle' => 'Leave it behind?',
-            'activeTab' => $back === 'result' ? 'patrol' : 'gear',
+            'activeTab' => match ($back) {
+                'result' => 'patrol',
+                'run' => 'town',
+                default => 'gear',
+            },
             'player' => $player,
             'state' => $state,
             'item' => $item,
             'back' => $back,
             'text' => $this->text,
-            'blocked' => $this->gear->blocked($this->patrols->latest($player->id)),
+            'blocked' => $this->gear->blocked($state, $this->patrols->latest($player->id)),
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));
     }
@@ -252,10 +263,10 @@ final class GearController
     }
 
     /**
-     * Where a leave goes back to: "result" or "gear".
+     * Where a leave goes back to: "result", "run" or "gear".
      */
     private static function back(?string $value): string
     {
-        return $value === 'result' ? 'result' : 'gear';
+        return in_array($value, ['result', 'run'], true) ? $value : 'gear';
     }
 }

@@ -8,6 +8,9 @@ use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\EnemyStats;
+use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
 use FreeCountry\Game\Gear\GearRules;
@@ -15,6 +18,7 @@ use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\HealingRules;
+use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Shop\ShopRules;
@@ -25,8 +29,12 @@ use FreeCountry\Game\Simulation\DayResults;
 use FreeCountry\Game\Simulation\DaySimulator;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
+use FreeCountry\Game\Simulation\RunPlay;
+use FreeCountry\Game\Simulation\RunSimulator;
 use FreeCountry\Game\Simulation\Sittings;
+use FreeCountry\Game\Simulation\TargetCheck;
 use FreeCountry\Game\Simulation\Targets;
+use FreeCountry\Game\Story\BossRules;
 use FreeCountry\Game\Story\StoryRules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -49,7 +57,20 @@ final class SimulatorTest extends TestCase
 
     private const BACKGROUND_DAYS = 1000;
 
-    private const CAREERS = 60;
+    /** Careers per player, as many as bin/simulate plays, so the run pace checked here is the one it reports. */
+    private const CAREERS = 200;
+
+    /** Runs of each boss run per player, and days before and after City Hall, as bin/simulate plays them. */
+    private const RUNS = 2000;
+
+    private const FREED_DAYS = 3000;
+
+    /**
+     * The careers each test reads, played once: keyed 1 with drops and 0 without, then by play style.
+     *
+     * @var array<int, array<string, CareerResults>>
+     */
+    private static array $careers = [];
 
     /**
      * @return array<string, array{int}>
@@ -149,9 +170,10 @@ final class SimulatorTest extends TestCase
      * The careful player of decision 44 buys every piece from Dutch and finds no drops: the pace,
      * the drop pace and Dutch's prices, on every risk, with Harlan's drops and the board's pay paid.
      * The story pace of decision 54: each set from the second is found before its level in nearly
-     * every career. And the safehouse board of decisions 52, 53, 60 and 61, played without a second wind:
-     * each job done on 85% of its days and the whole board on 70%, but what is out of reach, and a
-     * small pay.
+     * every career. The boss runs: each boss about 2 days of trying, and Columbus freed in about a
+     * month on Patrol, two on Quiet and half Patrol's time on Hunt. And the safehouse board of
+     * decisions 52, 53, 60 and 61, played without a second wind: each job done on 85% of its days and
+     * the whole board on 70%, but what is out of reach, and a small pay.
      */
     public function testTheCareerPaceThePricePaceTheStoryPaceAndTheBoardHoldOnEveryRisk(): void
     {
@@ -172,6 +194,7 @@ final class SimulatorTest extends TestCase
             ...Targets::prices($careers, self::shop(), self::armory()),
             ...Targets::drops($careers, GearRules::fromBalance(self::balance())->tiers()),
             ...Targets::story($careers),
+            ...Targets::runPace($careers),
         ] as $check) {
             self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
@@ -210,6 +233,106 @@ final class SimulatorTest extends TestCase
             foreach (['aimed-shot', 'steady-shot', 'no-bandage'] as $job) {
                 self::assertGreaterThan(0.98, $results->rate($job), $career->style->label() . ': ' . $job);
             }
+        }
+    }
+
+    /**
+     * The boss runs of decisions 48 and 66, played whole as bin/simulate plays them: each won 40% to
+     * 60% of the time by a careful player at the boss's level, with no background and with each. The
+     * strike matters, so ignoring the warnings wins clearly fewer runs, and a level under wins less.
+     */
+    public function testEachBossRunIsWonAboutHalfTheTimeWithNoBackgroundAndWithEach(): void
+    {
+        $simulator = static fn (): RunSimulator => RunSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1));
+        $byRun = [];
+        $ignores = [];
+        foreach ($simulator()->runs() as $run) {
+            $careful = $simulator()->many($run, self::RUNS);
+            $byRun[$run->id] = [$careful];
+            foreach (Background::cases() as $background) {
+                $byRun[$run->id][] = $simulator()->many($run, self::RUNS, $background);
+            }
+            self::assertSame(0.0, $careful->lostRate(0), $run->id . ': the first guard is no wall.');
+            self::assertGreaterThan($careful->lostRate(1), $careful->lostRate(2), $run->id . ': the boss, not the guards, ends most runs.');
+            self::assertLessThan($careful->winRate() - 0.03, $simulator()->many($run, self::RUNS, null, -1)->winRate(), $run->id . ': a level under wins less.');
+            if (RunPlay::IgnoresWarnings->meets($run->signature)) {
+                $ignores[$run->id] = $simulator()->many($run, self::RUNS, null, 0, RunPlay::IgnoresWarnings);
+            }
+        }
+
+        self::assertSame([Targets::HARD_HITTER_RUN], array_keys($ignores), 'The boss that warns.');
+        $checks = [...Targets::runs($byRun), ...Targets::warnings($byRun, $ignores)];
+        self::assertCount(3, $checks);
+        foreach ($checks as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+    }
+
+    /**
+     * Decision 66: each boss has numbers of its own. bakalar-boss hits harder than either of its
+     * guards at level 8, city-hall-boss has more health than any other enemy in Columbus and hits
+     * softer than either of its guards at level 10, and no two bosses share a number.
+     */
+    public function testEachBossHasNumbersOfItsOwn(): void
+    {
+        $level = PlayerRules::fromBalance(self::balance())->levels()->maxLevel;
+        $checks = self::bossChecks(self::balance(), $level);
+        self::assertSame(['Boss numbers, bakalar-boss Attack', 'Boss numbers, city-hall-boss health', 'Boss numbers, city-hall-boss Attack', 'Boss numbers, each its own'], array_map(static fn (TargetCheck $check): string => $check->target, $checks));
+        foreach ($checks as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+
+        $holds = static fn (Balance $balance): array => array_map(static fn (TargetCheck $check): bool => $check->holds, self::bossChecks($balance, $level));
+
+        // The numbers both bosses shared before miss three of the four. Its Attack of 30 was already
+        // under city-hall-boss's guards'.
+        $shared = ['health' => 90, 'attack' => 30, 'defense' => 6];
+        self::assertSame([false, false, true, false], $holds(self::withBosses(['bakalar-boss' => $shared, 'city-hall-boss' => $shared])));
+
+        // Equal is neither higher nor lower: the strongest guard's Attack, grown to level 8, the
+        // weakest guard's at level 10 and the run's share, and the most health of any enemy at level 10.
+        $combat = CombatRules::fromBalance(self::balance());
+        $story = StoryRules::fromBalance(self::balance(), self::catalog()->story());
+        $runs = self::catalog()->story()->runs;
+        $share = BossRules::fromBalance(self::balance(), self::catalog()->story())->guardPercent($runs['city-hall']);
+        $attacks = static fn (string $run, int $percent): array => array_map(static fn (string $id): int => $combat->enemy(self::catalog()->enemy($id)->role, $story->runLevel($runs[$run]))->share($percent)->attack, $runs[$run]->guards);
+        $strongest = $attacks('bakalar', 100);
+        $weakest = $attacks('city-hall', $share);
+        self::assertNotEmpty($strongest);
+        self::assertNotEmpty($weakest);
+        $most = max(array_map(static fn (Enemy $enemy): int => $combat->enemy($enemy->role, $level)->health, self::catalog()->enemies()));
+        self::assertSame([false, false, false, true], $holds(self::withBosses([
+            'bakalar-boss' => ['attack' => max($strongest)],
+            'city-hall-boss' => ['attack' => min($weakest), 'health' => $most],
+        ])));
+        self::assertSame([true, true, true, true], $holds(self::withBosses([
+            'bakalar-boss' => ['attack' => max($strongest) + 1],
+            'city-hall-boss' => ['attack' => min($weakest) - 1, 'health' => $most + 1],
+        ])), 'One over or under is enough.');
+    }
+
+    /**
+     * Freed Columbus (decisions 63 and 65), as bin/simulate plays it: at the top level, against
+     * holdouts and in both pieces of boss gear, a careful player loses clearly fewer days than before
+     * City Hall, and a day's XP and supplies land within 10% of a day before, on every risk.
+     */
+    public function testInFreedColumbusADayEarnsAboutWhatItDidBeforeWithFarFewerDaysLost(): void
+    {
+        $runs = RunSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1));
+        $all = $runs->runs();
+        $last = $all[count($all) - 1];
+        $level = PlayerRules::fromBalance(self::balance())->levels()->maxLevel;
+        $before = $runs->loadout($last, $level);
+        $after = $before->with(self::armory()->find($last->gear) ?? self::fail('The last run has no boss gear.'));
+
+        $was = [];
+        $now = [];
+        foreach (PlayStyle::cases() as $style) {
+            $was[$style->value] = self::days(1)->run($style, self::FREED_DAYS, Sittings::One, $level, null, $before);
+            $now[$style->value] = self::days(1)->run($style, self::FREED_DAYS, Sittings::One, $level, null, $after, true);
+        }
+        foreach (Targets::holdouts($was, $now) as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
     }
 
@@ -467,19 +590,24 @@ final class SimulatorTest extends TestCase
     }
 
     /**
-     * Careers on every risk, seed 1, with drops or without.
+     * Careers on every risk, seed 1, with drops or without. Each set is played once and kept for the
+     * tests that read it.
      *
      * @return array<string, CareerResults>
      */
     private static function careers(bool $drops): array
     {
-        $careers = [];
-        foreach (PlayStyle::cases() as $style) {
-            $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))
-                ->run($style, self::CAREERS, null, CareerSimulator::MAX_DAYS, $drops);
+        $key = $drops ? 1 : 0;
+        if (!isset(self::$careers[$key])) {
+            $careers = [];
+            foreach (PlayStyle::cases() as $style) {
+                $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))
+                    ->run($style, self::CAREERS, null, CareerSimulator::MAX_DAYS, $drops);
+            }
+            self::$careers[$key] = $careers;
         }
 
-        return $careers;
+        return self::$careers[$key];
     }
 
     private static function armory(): Armory
@@ -495,6 +623,46 @@ final class SimulatorTest extends TestCase
     private static function catalog(): Catalog
     {
         return Catalog::load(self::ROOT . '/config');
+    }
+
+    /**
+     * The boss number targets (decision 66) for these numbers.
+     *
+     * @return list<TargetCheck>
+     */
+    private static function bossChecks(Balance $balance, int $level): array
+    {
+        $catalog = self::catalog();
+
+        return Targets::bosses(
+            StoryRules::fromBalance($balance, $catalog->story()),
+            BossRules::fromBalance($balance, $catalog->story()),
+            CombatRules::fromBalance($balance),
+            $catalog,
+            $level,
+        );
+    }
+
+    /**
+     * The balance file with some of the bosses' numbers changed: by boss id, each number by its name
+     * in the bosses section.
+     *
+     * @param array<string, array<string, int>> $bosses
+     */
+    private static function withBosses(array $bosses): Balance
+    {
+        $data = require self::ROOT . '/config/balance.php';
+        self::assertIsArray($data);
+        $all = $data['bosses'];
+        self::assertIsArray($all);
+        foreach ($bosses as $id => $numbers) {
+            $boss = $all[$id];
+            self::assertIsArray($boss);
+            $all[$id] = array_replace($boss, $numbers);
+        }
+        $data['bosses'] = $all;
+
+        return new Balance($data);
     }
 
     private static function balance(): Balance

@@ -71,8 +71,20 @@ final class SimulatedPlayer
     /** @var array<int, float> When each of Harlan's briefings was had, keyed by briefing from 1. */
     public array $briefingClocks = [];
 
-    /** When Bakalar fell: the stand-in's win, some days after the last briefing. */
-    public ?float $bakalarClock = null;
+    /** @var array<string, float> When each boss run opened, by the clock, keyed by run id. */
+    public array $runOpened = [];
+
+    /** @var array<string, float> When each boss run was won, by the clock, keyed by run id. */
+    public array $runWon = [];
+
+    /** @var array<string, int> The days each boss run was tried, keyed by run id. */
+    public array $runTries = [];
+
+    /** True once Columbus is freed: every patrol fight is a holdout (decisions 63 and 65). */
+    public bool $freed = false;
+
+    /** True when the day being played started with a boss run, won or lost. */
+    public bool $runDay = false;
 
     /** Supplies Harlan's briefings paid. */
     public int $storyDrops = 0;

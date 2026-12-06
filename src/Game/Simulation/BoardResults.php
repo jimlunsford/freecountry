@@ -24,6 +24,7 @@ final class BoardResults
      * @param float $payPerDay Supplies the jobs paid a day.
      * @param float $earnedPerDay Supplies earned a day from wins, events and Harlan's drops.
      * @param float $lossRate Days lost over days played, 0 to 1.
+     * @param float $runDays Days left out a career, on average, because they started with a boss run.
      */
     public function __construct(
         public readonly array $finishRate,
@@ -32,6 +33,7 @@ final class BoardResults
         public readonly float $payPerDay,
         public readonly float $earnedPerDay,
         public readonly float $lossRate,
+        public readonly float $runDays = 0.0,
     ) {
     }
 
@@ -42,7 +44,7 @@ final class BoardResults
     {
         $onBoard = [];
         $done = [];
-        $days = $full = $pay = $earned = $lost = 0;
+        $days = $full = $pay = $earned = $lost = $runDays = 0;
         foreach ($paces as $pace) {
             foreach ($pace->onBoard as $job => $count) {
                 $onBoard[$job] = ($onBoard[$job] ?? 0) + $count;
@@ -55,6 +57,7 @@ final class BoardResults
             $pay += $pace->pay;
             $earned += $pace->earned;
             $lost += $pace->daysLost;
+            $runDays += $pace->runDays;
         }
 
         $finishRate = [];
@@ -69,6 +72,7 @@ final class BoardResults
             $days > 0 ? $pay / $days : 0.0,
             $days > 0 ? $earned / $days : 0.0,
             $days > 0 ? $lost / $days : 0.0,
+            $runDays / count($paces),
         );
     }
 

@@ -63,6 +63,9 @@ final class Briefings
             if ($latest?->status === PatrolStatus::Event) {
                 throw new StoryRefused(StoryRefusal::EventOpen);
             }
+            if ($state->runOpen) {
+                throw new StoryRefused(StoryRefusal::RunOpen);
+            }
 
             $drop = min($rules->drop($number), PlayerStates::MAX_SUPPLIES - $state->supplies);
             $this->states->save($state->with(supplies: $state->supplies + $drop), $now);

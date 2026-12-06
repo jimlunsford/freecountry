@@ -7,14 +7,15 @@ namespace FreeCountry\Game\Story;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\Board\Job;
 use FreeCountry\Game\Combat\Move;
+use FreeCountry\Game\Combat\SignatureMove;
 use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\PatrolEvent;
 
 /**
  * The story path's logic, by id, from config/story.php: the story events and their sets,
- * invasion night, the briefings, the jobs on the safehouse board and the second wind's file, and
- * the ids the boss runs and the boss gear will use. The rules for the file are in its header. No
+ * invasion night, the briefings, the boss runs and the boss gear, the closing card, the jobs on the
+ * safehouse board and the second wind's file. The rules for the file are in its header. No
  * story text: the words live in the content folder under the same ids.
  *
  * Catalog loads it with the other logic files, and every problem is reported at once.
@@ -30,10 +31,10 @@ final class StoryBook
 
     private const NIGHT_KEYS = ['cards', 'fight_after', 'enemy', 'lines', 'steps'];
 
-    private const RUN_KEYS = ['guards', 'boss', 'signature', 'gear'];
+    private const RUN_KEYS = ['guards', 'boss', 'fights_after', 'signature', 'gear'];
 
     /** A run meets two guards before its boss (decision 49). */
-    private const GUARDS = 2;
+    private const GUARDS = BossRun::FIGHTS - 1;
 
     /** Line list names: lowercase words joined by underscores, as in the content's dialogue files. */
     private const LINE_KEY = '/\A[a-z0-9]+(?:_[a-z0-9]+)*\z/';
@@ -338,21 +339,61 @@ final class StoryBook
             $guards = self::guardsFrom($run['guards'], $enemies, $at, $problems);
             $boss = self::idFrom($run['boss'], 'runs.' . $id . '.boss', $problems);
             if ($boss !== null && isset($enemies[$boss])) {
-                $problems[] = sprintf('%s: the boss %s is in config/enemies.php. Bosses get their own numbers in Phase 4, prompt 3.', $at, $boss);
+                $problems[] = sprintf('%s: the boss %s is in config/enemies.php. A boss has its own numbers, in the bosses section of config/balance.php.', $at, $boss);
                 $boss = null;
             }
-            $signature = self::idFrom($run['signature'], 'runs.' . $id . '.signature', $problems);
+            $fightsAfter = self::fightsAfterFrom($run['fights_after'], $at, $problems);
+            $signature = is_string($run['signature']) ? SignatureMove::tryFrom($run['signature']) : null;
+            if ($signature === null) {
+                $problems[] = sprintf('%s: signature must be %s.', $at, implode(' or ', array_map(static fn (SignatureMove $move): string => $move->value, SignatureMove::cases())));
+            }
             $gear = is_string($run['gear']) && isset($bossGear[$run['gear']]) ? $run['gear'] : null;
             if ($gear === null) {
                 $problems[] = sprintf('%s: gear must name boss gear from boss_gear.', $at);
             }
 
-            if ($guards !== null && $boss !== null && $signature !== null && $gear !== null) {
-                $runs[$id] = new BossRun($id, $guards, $boss, $signature, $gear);
+            if ($guards !== null && $boss !== null && $fightsAfter !== null && $signature !== null && $gear !== null) {
+                $runs[$id] = new BossRun($id, $guards, $boss, $fightsAfter, $signature, $gear);
             }
         }
 
         return $runs;
+    }
+
+    /**
+     * Where a run's fights come among its cards: for each fight, in order, the number of the card it
+     * follows, from 1, rising or level. Null when they are wrong. bin/content-check checks them
+     * against the run's cards: the last must be the last card.
+     *
+     * @param list<string> $problems
+     * @return list<int>|null
+     */
+    private static function fightsAfterFrom(mixed $data, string $at, array &$problems): ?array
+    {
+        $rule = sprintf(
+            '%s: fights_after must list %d whole numbers, 1 or more, rising or level: for each fight, the number of the card it follows.',
+            $at,
+            BossRun::FIGHTS,
+        );
+        if (!is_array($data) || !array_is_list($data) || count($data) !== BossRun::FIGHTS) {
+            $problems[] = $rule;
+
+            return null;
+        }
+
+        $after = [];
+        $before = 1;
+        foreach ($data as $card) {
+            if (!is_int($card) || $card < $before) {
+                $problems[] = $rule;
+
+                return null;
+            }
+            $after[] = $card;
+            $before = $card;
+        }
+
+        return $after;
     }
 
     /**

@@ -15,8 +15,10 @@ declare(strict_types=1);
  * @var bool $fightOpen
  * @var string $resetTime The daily reset, like "0400".
  * @var array<string, list<array{id: string, label: string}>> $items Every gear item for the give tool, by content file.
- * @var array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool, bakalarOpen: bool, bakalarBeaten: bool} $story
+ * @var array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool} $story
  *     Where the player's story stands.
+ * @var array{current: string, bosses: list<array{id: string, name: string, beaten: bool}>, freed: bool, town: string, steps: list<array{value: string, label: string}>, open: bool} $runs
+ *     Where the player's boss runs stand, and every step of every run for the start tool.
  * @var array{jobs: list<array{id: string, progress: int, count: int, pay: int, done: bool}>, devBoard: bool, fullBoards: int, every: int, held: int, most: int, usedToday: bool} $board
  *     Where the player's safehouse board and second winds stand.
  * @var list<array{id: string, label: string}> $jobs Every job, for the board tools.
@@ -47,12 +49,6 @@ $healingNow = match (true) {
     $state->outUntilReset, $fightOpen => 'Paused',
     $state->health >= $state->maxHealth => 'Full',
     default => 'On',
-};
-
-$bakalarNow = match (true) {
-    $story['bakalarBeaten'] => 'Beaten',
-    $story['bakalarOpen'] => 'Open, Soon',
-    default => 'Not yet',
 };
 
 $numberTools = [
@@ -165,8 +161,7 @@ $numberTools = [
           <div class="stat"><dt class="label">Open set</dt><dd class="readout"><?= e($story['openSet'] === null ? 'None' : sprintf('Set %d', $story['openSet'])) ?></dd></div>
           <div class="stat"><dt class="label">Story share</dt><dd class="readout"><?= e($story['waiting'] && $story['share'] > 0 ? 'Every patrol: a step waits' : sprintf('%d%%', $story['share'])) ?></dd></div>
           <div class="stat"><dt class="label">Briefing due</dt><dd class="readout"><?= e($story['due'] === null ? 'None' : sprintf('Briefing %d', $story['due'])) ?></dd></div>
-          <div class="stat"><dt class="label">Next patrol</dt><dd class="readout"><?= e(($story['next'] || $story['waiting']) && $story['share'] > 0 ? 'Story event' : 'As usual') ?></dd></div>
-          <div class="stat"><dt class="label">Bakalar</dt><dd class="readout"><?= e($bakalarNow) ?></dd></div>
+          <div class="stat stat--wide"><dt class="label">Next patrol</dt><dd class="readout"><?= e(($story['next'] || $story['waiting']) && $story['share'] > 0 ? 'Story event' : 'As usual') ?></dd></div>
         </dl>
         <p>The story share is the chance a patrol's event is a story event from the open set. While a briefing, or City Hall, waits for its set, every patrol is a story event until the set is found.</p>
       </div>
@@ -313,19 +308,92 @@ $numberTools = [
       </div>
     </form>
 
-    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-bakalar-title">
-      <div class="panel__head"><h2 class="label" id="dev-bakalar-title">Bakalar beaten</h2></div>
+    <section class="panel" aria-labelledby="dev-runs-title">
+      <div class="panel__head"><h2 class="label" id="dev-runs-title">Your boss runs</h2></div>
+      <div class="panel__body">
+        <dl class="stats stats--two">
+          <div class="stat stat--wide"><dt class="label">Run</dt><dd class="readout"><?= e($runs['current']) ?></dd></div>
+<?php foreach ($runs['bosses'] as $boss): ?>
+          <div class="stat"><dt class="label"><?= e($boss['name']) ?></dt><dd class="readout"><?= e($boss['beaten'] ? 'Beaten' : 'Not beaten') ?></dd></div>
+<?php endforeach ?>
+          <div class="stat stat--wide"><dt class="label">Columbus</dt><dd class="readout"><?= e($runs['freed'] ? 'Free' : 'Occupied') ?></dd></div>
+          <div class="stat stat--wide"><dt class="label">Town button</dt><dd class="readout"><?= e($runs['town']) ?></dd></div>
+        </dl>
+<?php if ($runs['open']): ?>
+        <p><a class="btn" href="/run">Go to the run</a></p>
+<?php endif ?>
+      </div>
+    </section>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-run-start-title">
+      <div class="panel__head"><h2 class="label" id="dev-run-start-title">Start a run at any step</h2></div>
       <div class="panel__body">
         <?= $view->csrfField() ?>
-<?php if ($story['bakalarBeaten']): ?>
-        <input type="hidden" name="tool" value="bakalar-off">
-        <p>Set: Bakalar counts as beaten, so the last set opens once every briefing is had. A stand-in until the Bakalar run is built.</p>
-        <button class="btn" type="submit">Clear the flag</button>
+        <input type="hidden" name="tool" value="run-start">
+        <div class="field">
+          <label class="label" for="dev-run-start">Run and step</label>
+          <select class="input" id="dev-run-start" name="value" aria-describedby="dev-run-start-help">
+<?php foreach ($runs['steps'] as $step): ?>
+            <option value="<?= e($step['value']) ?>"><?= e($step['label']) ?></option>
+<?php endforeach ?>
+          </select>
+          <p class="field__help" id="dev-run-start-help">Starts the run on that card or fight, from your health as it is. It uses no patrol and skips what the run waits on, but not a beaten boss, an open fight or event, or no health. An open run is dropped.</p>
+        </div>
+        <button class="btn" type="submit">Start the run</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-run-signature-title">
+      <div class="panel__head"><h2 class="label" id="dev-run-signature-title">Make the boss's next turn its signature move</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="run-signature">
+        <p>In the boss fight that is open, or in the run's boss fight when it starts. A boss calls its extra guard once a fight.</p>
+        <button class="btn" type="submit">Signature move next</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-boss-title">
+      <div class="panel__head"><h2 class="label" id="dev-boss-title">Set a boss beaten or not</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <div class="field">
+          <label class="label" for="dev-boss">Boss</label>
+          <select class="input" id="dev-boss" name="value" aria-describedby="dev-boss-help">
+<?php foreach ($runs['bosses'] as $boss): ?>
+            <option value="<?= e($boss['id']) ?>"><?= e($boss['name']) ?></option>
+<?php endforeach ?>
+          </select>
+          <p class="field__help" id="dev-boss-help">What a win sets, with nothing paid: Bakalar opens the last set, City Hall frees Columbus. City Hall beaten needs Bakalar beaten, so setting it sets both, and clearing Bakalar clears both. An open run is dropped.</p>
+        </div>
+        <button class="btn" type="submit" name="tool" value="boss-on">Set beaten</button>
+        <button class="btn" type="submit" name="tool" value="boss-off">Set not beaten</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-free-title">
+      <div class="panel__head"><h2 class="label" id="dev-free-title"><?= e($runs['freed'] ? 'Take Columbus back' : 'Free Columbus') ?></h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+<?php if ($runs['freed']): ?>
+        <input type="hidden" name="tool" value="free-off">
+        <p>City Hall is not beaten again: the town is occupied, patrols meet the enemy at full strength, and the City Hall run is open. Bakalar stays beaten.</p>
+        <button class="btn" type="submit">Take Columbus back</button>
 <?php else: ?>
-        <input type="hidden" name="tool" value="bakalar-on">
-        <p>Clear: the last set stays shut. Set the flag to open it, a stand-in until the Bakalar run is built.</p>
-        <button class="btn" type="submit">Set Bakalar beaten</button>
+        <input type="hidden" name="tool" value="free-on">
+        <p>The whole story to its end: invasion night done, every briefing had, every set found and both bosses beaten, with nothing paid. The town is freed and patrols meet holdouts.</p>
+        <button class="btn" type="submit">Free Columbus</button>
 <?php endif ?>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-boss-reset-title">
+      <div class="panel__head"><h2 class="label" id="dev-boss-reset-title">Reset the bosses</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="boss-reset">
+        <p>Neither boss beaten, and no run, open or played. Your briefings and story events stay. Gear and supplies from wins stay.</p>
+        <button class="btn" type="submit">Reset the bosses</button>
       </div>
     </form>
 
@@ -344,7 +412,7 @@ $numberTools = [
       <div class="panel__body">
         <?= $view->csrfField() ?>
         <input type="hidden" name="tool" value="story-reset">
-        <p>Back to before invasion night: no briefings had, no story events found, Bakalar not beaten. Supplies from drops stay.</p>
+        <p>Back to before invasion night: no briefings had, no story events found, no boss beaten and no run. Supplies from drops and gear from wins stay.</p>
         <button class="btn" type="submit">Reset the story</button>
       </div>
     </form>
@@ -455,7 +523,7 @@ $numberTools = [
       <div class="panel__body">
         <?= $view->csrfField() ?>
         <input type="hidden" name="tool" value="wind-boss">
-        <p>Fires the boss win's hook, which Phase 4, prompt 3 calls after each boss win: one second wind with the boss's line.</p>
+        <p>Fires the hook every boss win calls: one second wind with the boss's line, with nothing else paid.</p>
         <button class="btn" type="submit">Give one from a boss</button>
       </div>
     </form>

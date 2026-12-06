@@ -365,7 +365,7 @@ final class ShopTest extends AccountTestCase
         self::assertSame('makarov-pm', $won->drop?->itemId);
         $state = $this->state();
         self::assertSame([], $state->inventory->pack, 'A drop waits on the patrol, not in the pack.');
-        self::assertNull($this->shop()->blocked($this->patrols()->latest($this->playerId)), 'The shop is open.');
+        self::assertNull($this->shop()->blocked($this->state(), $this->patrols()->latest($this->playerId)), 'The shop is open.');
         $before = $this->everything();
 
         foreach ([0, 999999] as $row) {
@@ -527,18 +527,18 @@ final class ShopTest extends AccountTestCase
 
         $this->assertRefused(ShopRefusal::FightOpen, $this->buyForm('red-dot-sight'));
         $this->assertRefused(ShopRefusal::FightOpen, $this->sellForm($pistol));
-        self::assertSame(ShopRefusal::FightOpen, $this->shop()->blocked($this->patrols()->latest($this->playerId)));
+        self::assertSame(ShopRefusal::FightOpen, $this->shop()->blocked($this->state(), $this->patrols()->latest($this->playerId)));
         self::assertSame($before, $this->everything());
 
         $this->win($fight, self::NO_DROP);
-        self::assertNull($this->shop()->blocked($this->patrols()->latest($this->playerId)));
+        self::assertNull($this->shop()->blocked($this->state(), $this->patrols()->latest($this->playerId)));
 
         $this->dice->then(1, 1);
         $this->patrols()->start($this->playerId, $fight->serial, Risk::Patrol, $this->now);
         $before = $this->everything();
         $this->assertRefused(ShopRefusal::EventOpen, $this->buyForm('red-dot-sight'));
         $this->assertRefused(ShopRefusal::EventOpen, $this->sellForm($pistol));
-        self::assertSame(ShopRefusal::EventOpen, $this->shop()->blocked($this->patrols()->latest($this->playerId)));
+        self::assertSame(ShopRefusal::EventOpen, $this->shop()->blocked($this->state(), $this->patrols()->latest($this->playerId)));
         self::assertSame($before, $this->everything());
     }
 

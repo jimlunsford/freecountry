@@ -16,6 +16,7 @@ use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Combat\EnemyStats;
 use FreeCountry\Game\Combat\Fighter;
 use FreeCountry\Game\Combat\FightStatus;
+use FreeCountry\Game\Combat\Holdouts;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
 use FreeCountry\Game\Combat\Setup;
@@ -31,6 +32,8 @@ use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Story\BossRules;
+use FreeCountry\Game\Story\BossRun;
 use FreeCountry\Game\Story\PlayerStory;
 use FreeCountry\Game\Story\StoryRules;
 
@@ -58,10 +61,13 @@ use FreeCountry\Game\Story\StoryRules;
  * A career plays the story path too (decisions 47 and 54), by the game's own story rules
  * (StoryRules): invasion night is done before the first patrol, and from then on a patrol's event
  * can be a story event from the open set, at the story share. Back in town, before the aid station,
- * they open Harlan's briefing as soon as it is due and carry its supply drop. Until Phase 4, prompt 3
- * builds the Bakalar run, the Bakalar win comes story.simulated_bakalar_days after the last briefing.
- * A career that reaches the top level before the last set is found plays on, to see how long City
- * Hall waits for it, but none of those days count toward anything else.
+ * they open Harlan's briefing as soon as it is due and carry its supply drop. Once a boss run is
+ * open, they start it at the start of each game day, at full health, before patrolling, by the run
+ * simulator's play (RunSimulator), carrying its bandages from the stash. A run uses one of the
+ * day's patrols. A loss ends the day as any loss does. A win pays the boss's XP and supplies, and
+ * they wear the boss gear when it beats what they wear, and the day goes on (decision 62). A career
+ * that reaches the top level before Columbus is freed plays on until it is, to see the runs and
+ * City Hall's wait, but none of those days count toward anything else.
  *
  * A career plays the safehouse board too (decisions 52 and 53), by the game's own board rules
  * (BoardRules): each day's board comes from its game day, and the jobs count what the day does, as
@@ -89,6 +95,9 @@ use FreeCountry\Game\Story\StoryRules;
  *   set up, they take the shot, even under the low-health line. Without a scope they never aim.
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
+ *
+ * run() can play freed Columbus too: every patrol fight is a holdout (Holdouts, decisions 63 and
+ * 65).
  *
  * A loss takes what they carry. The stash is safe. A background's bonus counts wherever the game
  * counts it: in fights, at the aid station, on a win's supplies, in events and at Dutch's. So does
@@ -143,6 +152,8 @@ final class DaySimulator
         private readonly ShopRules $shop,
         private readonly ?StoryRules $story = null,
         private readonly ?BoardRules $board = null,
+        private readonly ?Holdouts $holdouts = null,
+        private readonly ?RunSimulator $runs = null,
     ) {
     }
 
@@ -152,20 +163,25 @@ final class DaySimulator
     public static function fromBalance(Balance $balance, Catalog $catalog, Dice $dice): self
     {
         $armory = Armory::fromBalance($balance, $catalog);
+        $combat = new Combat(CombatRules::fromBalance($balance), $dice);
+        $players = PlayerRules::fromBalance($balance);
+        $story = StoryRules::fromBalance($balance, $catalog->story());
 
         return new self(
-            new Combat(CombatRules::fromBalance($balance), $dice),
+            $combat,
             PatrolRules::fromBalance($balance),
             HealingRules::fromBalance($balance),
-            PlayerRules::fromBalance($balance),
+            $players,
             $armory,
             $catalog,
             $dice,
             $balance->int('patrol.per_day'),
             $balance->int('economy.starting_supplies'),
             ShopRules::fromBalance($balance, $armory->rules()),
-            StoryRules::fromBalance($balance, $catalog->story()),
+            $story,
             BoardRules::fromBalance($balance, $catalog->story()),
+            Holdouts::fromBalance($balance),
+            new RunSimulator($combat, $players, $armory, $story, BossRules::fromBalance($balance, $catalog->story()), $catalog),
         );
     }
 
@@ -230,9 +246,18 @@ final class DaySimulator
     }
 
     /**
+     * The run simulator a career plays its boss runs with, or null for a simulator without them.
+     */
+    public function runs(): ?RunSimulator
+    {
+        return $this->runs;
+    }
+
+    /**
      * Play $days days in a row at one level, in this style, with a background (null for none),
      * wearing $loadout: the careful player's gear for the level (CarefulGear: Dutch's weapon and
-     * armor and the best kit) when null. XP adds up, but the level stays.
+     * armor and the best kit) when null. XP adds up, but the level stays. With $freed, Columbus is
+     * freed: every patrol fight is a holdout.
      */
     public function run(
         PlayStyle $style,
@@ -241,13 +266,18 @@ final class DaySimulator
         int $level = 1,
         ?Background $background = null,
         ?Loadout $loadout = null,
+        bool $freed = false,
     ): DayResults {
         if ($days < 1) {
             throw new \InvalidArgumentException('Play at least one day.');
         }
+        if ($freed && $this->holdouts === null) {
+            throw new \LogicException('This simulator has no holdouts to play freed Columbus with.');
+        }
 
         $loadout ??= CarefulGear::loadout($this->armory, $level);
         $player = new SimulatedPlayer($this->players->stats($level, $background, $loadout), $this->startingSupplies);
+        $player->freed = $freed;
         $totals = self::TOTALS;
         for ($day = 1; $day <= $days; $day++) {
             $player->day = $day;
@@ -317,10 +347,22 @@ final class DaySimulator
         $this->noteGear($player);
         $reached = [1 => 0];
         $totals = self::TOTALS;
+        // The board's own count leaves out the days that start with a boss run. A lost run ends the
+        // day before its first patrol, so the board can't fill: that is once or twice a boss in a
+        // whole career, but one day in a dozen of a hunter's short career to the top level.
+        $board = self::TOTALS;
+        $runDays = 0;
         $top = $this->players->levels()->maxLevel;
         while ($player->day < $maxDays && $player->stats->level < $top) {
             $player->day++;
-            $this->day($style, $sittings, $player, $totals, true);
+            $day = self::TOTALS;
+            $this->day($style, $sittings, $player, $day, true);
+            $totals = self::sum($totals, $day);
+            if ($player->runDay) {
+                $runDays++;
+            } else {
+                $board = self::sum($board, $day);
+            }
             for ($level = 2; $level <= $player->stats->level; $level++) {
                 $reached[$level] ??= $player->day;
             }
@@ -345,17 +387,18 @@ final class DaySimulator
             $totals['earned'] - $totals['healCost'] - $totals['bandageCost'] - $totals['suppliesLost'],
         );
         if ($this->board !== null) {
-            $career = $career->withBoard($this->boardPace($totals));
+            $career = $career->withBoard($this->boardPace($board, $runDays));
         }
         if ($this->story === null) {
             return $career;
         }
 
-        // The story plays on past the top level until the last set is found, to see how long City
-        // Hall waits for it. Nothing after the top level counts toward the career's other numbers.
+        // The story plays on past the top level until Columbus is freed, to see the runs and how
+        // long City Hall waits for its set. Nothing after the top level counts toward the career's
+        // other numbers.
         $after = self::TOTALS;
         $sets = count($this->story->book()->sets);
-        while ($player->day < $maxDays && count($player->setClocks) < $sets) {
+        while ($player->day < $maxDays && !$player->freed) {
             $player->day++;
             $this->day($style, $sittings, $player, $after, true);
         }
@@ -372,9 +415,11 @@ final class DaySimulator
             $player->setClocks,
             $gates,
             $player->briefingClocks,
-            $player->bakalarClock,
             $player->day,
             $player->storyDrops,
+            $player->runOpened,
+            $player->runWon,
+            $player->runTries,
         ));
     }
 
@@ -387,6 +432,7 @@ final class DaySimulator
     {
         $stashedBefore = $player->stashed;
         $player->health = $player->stats->maxHealth;
+        $player->runDay = false;
         $secondSitting = $sittings->secondStartsAt($this->patrolsPerDay);
         $bonuses = $this->players->bonuses();
         $background = $player->stats->background;
@@ -401,6 +447,18 @@ final class DaySimulator
                 $player->health = min($maxHealth, $player->health + $this->healing->naturalHealing(Sittings::GAP_MINUTES * 60, $maxHealth));
             }
             $this->inTown($player, $totals, $career);
+            if ($career && $patrol === 1) {
+                // An open boss run takes the day's first patrol.
+                $won = $this->bossRun($player, $totals);
+                if ($won === false) {
+                    $totals['stashGrowth'] += $player->stashed - $stashedBefore;
+
+                    return;
+                }
+                if ($won === true) {
+                    continue;
+                }
+            }
 
             $totals['patrols']++;
             $risk = $style->risk($patrol);
@@ -431,7 +489,8 @@ final class DaySimulator
 
             $totals['fights']++;
             $moves = $this->jobMoves($player);
-            $result = $this->fight($enemy, $player->stats->fighter($player->health, $player->carried), $totals, $moves['aim'], $moves['cover'], $moves['noBandage']);
+            $holdouts = $player->freed ? $this->holdouts : null;
+            $result = $this->fight($enemy, $player->stats->fighter($player->health, $player->carried), $totals, $moves['aim'], $moves['cover'], $moves['noBandage'], $holdouts);
             $player->health = $result->player->health;
             $player->carried = $result->player->supplies;
             $tally = Tally::fight($result->fight, $enemy);
@@ -508,8 +567,8 @@ final class DaySimulator
     }
 
     /**
-     * Harlan's side of town, in a career: the Bakalar stand-in's win once its days have passed,
-     * then the briefing that is due, opened at once, with its drop carried.
+     * Harlan's side of town, in a career: the briefing that is due, opened at once, with its drop
+     * carried. Then the boss run that is open, if one is: the time it opened.
      *
      * @param array<string, int> $totals Added to.
      */
@@ -521,14 +580,6 @@ final class DaySimulator
             return;
         }
 
-        if ($player->bakalarClock === null && $rules->bakalarOpen($story)) {
-            $opened = $player->briefingClocks[$rules->briefingCount()] ?? $player->clock;
-            if ($player->clock >= $opened + $rules->simulatedBakalarDays) {
-                $player->bakalarClock = $player->clock;
-                $story = $story->with(bakalarBeaten: true);
-            }
-        }
-
         while (($due = $rules->dueBriefing($story, $player->stats->level)) !== null) {
             $story = $story->with(briefingsHad: $due);
             $player->briefingClocks[$due] = $player->clock;
@@ -538,6 +589,104 @@ final class DaySimulator
             $totals['earned'] += $drop;
         }
         $player->story = $story;
+
+        $run = $this->openRun($player);
+        if ($run !== null) {
+            $player->runOpened[$run->id] ??= $player->clock;
+        }
+    }
+
+    /**
+     * The boss run open to the player: the next one not beaten, once nothing holds it back. Null
+     * when none is, or for a simulator without runs.
+     */
+    private function openRun(SimulatedPlayer $player): ?BossRun
+    {
+        $story = $player->story;
+        $rules = $this->story;
+        if ($story === null || $rules === null || $this->runs === null) {
+            return null;
+        }
+
+        $run = $rules->townRun($story);
+
+        return $run !== null && $rules->runWaits($story, $player->stats->level, $run) === [] ? $run : null;
+    }
+
+    /**
+     * The day's boss run, in a career, once one is open: at the start of the day, at full health,
+     * before patrolling (decision 62). They carry the run simulator's bandages, out of the stash as
+     * far as it goes. Each fight counts toward the board when it ends, as in the game. A loss takes
+     * what they carry and ends the day. A win pays the boss's XP and supplies, with the background's
+     * share of supplies, beats the boss, and they wear its gear when it beats what they wear.
+     *
+     * @param array<string, int> $totals Added to.
+     * @return bool|null True for a win, false for a loss, null when no run is open.
+     */
+    private function bossRun(SimulatedPlayer $player, array &$totals): ?bool
+    {
+        $run = $this->openRun($player);
+        $runs = $this->runs;
+        $story = $player->story;
+        if ($run === null || $runs === null || $story === null) {
+            return null;
+        }
+
+        $player->runOpened[$run->id] ??= $player->clock;
+        $player->runTries[$run->id] = ($player->runTries[$run->id] ?? 0) + 1;
+        $player->runDay = true;
+        $short = $runs->carried() - $player->carried;
+        if ($short > 0) {
+            $take = min($short, $player->stashed);
+            $player->carried += $take;
+            $player->stashed -= $take;
+        }
+
+        $totals['patrols']++;
+        $before = $player->carried;
+        $outcome = $runs->play($run, $player->stats, $player->health, $player->carried);
+        $player->health = $outcome->health;
+        $player->carried = $outcome->carried;
+        $totals['bandages'] += $outcome->bandages;
+        $totals['bandageCost'] += $before - $outcome->carried;
+        $tallies = $outcome->tallies;
+        $last = array_pop($tallies);
+        foreach ($tallies as $tally) {
+            $this->countJobs($player, $tally, $totals);
+        }
+
+        if (!$outcome->won()) {
+            // A loss takes what they carry, then the board counts the fight, as in the game.
+            $totals['lost']++;
+            $totals['suppliesLost'] += $player->carried;
+            $player->carried = 0;
+            if ($last !== null) {
+                $this->countJobs($player, $last, $totals);
+            }
+
+            return false;
+        }
+
+        // The win pays as a patrol win at Patrol does, the way BossRuns pays it.
+        $reward = $this->patrolRules->reward($runs->bosses()->boss($run), Risk::Patrol, $this->players->bonuses()->suppliesPercent($player->stats->background));
+        $player->xp += $reward->xp;
+        $player->carried += $reward->supplies;
+        $totals['xp'] += $reward->xp;
+        $totals['earned'] += $reward->supplies;
+        if ($last !== null) {
+            $this->countJobs($player, $last, $totals);
+        }
+        $player->runWon[$run->id] = $player->clock;
+        $first = $this->story?->isFirstRun($run) ?? false;
+        $player->story = $first ? $story->with(bakalarBeaten: true) : $story->with(cityHallBeaten: true);
+        $player->freed = $this->story?->freed($player->story) ?? false;
+        $gear = $this->armory->find($run->gear);
+        if ($gear !== null && $gear->wearableAt($player->stats->level) && $this->beats($player->stats->loadout, $gear)) {
+            $this->wear($player, $gear);
+        }
+        $this->levelUp($player);
+
+        return true;
     }
 
     /**
@@ -610,13 +759,14 @@ final class DaySimulator
     }
 
     /**
-     * Wear an item in place of what the player wears in its slot, and sell what comes off.
+     * Wear an item in place of what the player wears in its slot, and sell what comes off. Dutch
+     * doesn't buy boss gear (decision 64): it stays in the pack.
      */
     private function wear(SimulatedPlayer $player, GearItem $item): void
     {
         $off = $player->stats->loadout->in($item->slot);
         $player->stats = $this->players->stats($player->stats->level, $player->stats->background, $player->stats->loadout->with($item));
-        if ($off !== null) {
+        if ($off !== null && !$off->isBoss()) {
             $this->sell($player, $off);
         }
         $this->noteGear($player);
@@ -799,11 +949,28 @@ final class DaySimulator
     }
 
     /**
-     * The career's board, from its totals.
+     * Two days' totals, or more, added up, key by key.
      *
      * @param array<string, int> $totals
+     * @param array<string, int> $more
+     * @return array<string, int>
      */
-    private function boardPace(array $totals): BoardPace
+    private static function sum(array $totals, array $more): array
+    {
+        foreach ($more as $key => $value) {
+            $totals[$key] = ($totals[$key] ?? 0) + $value;
+        }
+
+        return $totals;
+    }
+
+    /**
+     * The career's board, from the totals of the days it counts: those with no boss run.
+     *
+     * @param array<string, int> $totals
+     * @param int $runDays The days left out, each with a boss run.
+     */
+    private function boardPace(array $totals, int $runDays): BoardPace
     {
         $onBoard = [];
         $done = [];
@@ -820,21 +987,23 @@ final class DaySimulator
             $totals['bountyPay'],
             $totals['earned'] - $totals['bountyPay'],
             $totals['lost'],
+            $runDays,
         );
     }
 
     /**
      * One fight, played the careful way. $aim and $cover: an open job asks for an aimed or a steady
      * shot, so they set it up once, at or above the low-health line, and take the shot. $noBandage:
-     * an open job asks for a win with no Bandage, so they never bandage.
+     * an open job asks for a win with no Bandage, so they never bandage. With $holdouts, the enemy
+     * is a holdout.
      *
      * @param array<string, int> $totals Added to.
      */
-    private function fight(Enemy $enemy, Fighter $player, array &$totals, bool $aim = false, bool $cover = false, bool $noBandage = false): MoveResult
+    private function fight(Enemy $enemy, Fighter $player, array &$totals, bool $aim = false, bool $cover = false, bool $noBandage = false, ?Holdouts $holdouts = null): MoveResult
     {
         $rules = $this->combat->rules();
         $low = $rules->lowHealth($player->maxHealth);
-        $result = new MoveResult($this->combat->start($enemy, $player, 0), $player);
+        $result = new MoveResult($this->combat->start($enemy, $player, 0, $holdouts), $player);
         $totals['firstMoves'] += $result->fight->firstMove ? 1 : 0;
         $plan = $this->plan($player, $result->fight->enemy);
         $bandaged = false;
