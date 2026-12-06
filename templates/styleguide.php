@@ -28,6 +28,7 @@ declare(strict_types=1);
  * @var \FreeCountry\View\GearText $gearText
  * @var \FreeCountry\Game\Gear\GearItem $gearSample A drop the sample player could wear.
  * @var \FreeCountry\Game\Gear\Inventory $fullPack A small full pack, for the drop panel's full-pack sample.
+ * @var \FreeCountry\Game\Gear\GearItem|null $bossGearSample The first piece of boss gear, or null.
  * @var array{
  *     board: array{name: string, line: string, jobs: list<array{line: string, progress: int, count: int, pay: int, done: bool}>, reset: string},
  *     news: array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null,
@@ -228,10 +229,11 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
 
 <section class="sg-section" id="log" aria-labelledby="log-title">
   <h2 id="log-title">Combat log</h2>
-  <p>Monospace, newest last. Every value has a sign and a unit as well as a color.</p>
+  <p>Monospace, newest last. Every value has a sign and a unit as well as a color. A boss's warning is a whole line in the threat color, and it starts with the word "Warning:", so the color is never the only signal.</p>
   <ol class="log" aria-label="Sample combat log">
     <li class="log__line"><span class="log__time"><?= e($feedTime) ?></span>A sample enemy spots you.</li>
     <li class="log__line"><span class="log__time"><?= e($feedTime) ?></span>You hit the sample enemy. <span class="log__value is-damage">-4 HP</span></li>
+    <li class="log__line is-warning"><span class="log__time"><?= e($feedTime) ?></span><span class="log__value is-warning">Warning:</span> A sample boss gets ready to strike.</li>
     <li class="log__line"><span class="log__time"><?= e($feedTime) ?></span>The sample enemy hits you. <span class="log__value is-damage">-3 HP</span></li>
     <li class="log__line"><span class="log__time"><?= e($feedTime) ?></span>You patch yourself up. <span class="log__value is-heal">+2 HP</span></li>
     <li class="log__line"><span class="log__time"><?= e($feedTime) ?></span>You find a sample item. <span class="log__value is-loot">+1 item</span></li>
@@ -298,6 +300,26 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
       ]) ?>
     </div>
   </div>
+<?php if ($bossGearSample !== null): ?>
+  <p>Boss gear: its own art above its name, 16:9 like a scene, and a gold "Boss gear" badge. It can't be left behind or sold (decision 64), so its Leave is off.</p>
+  <div class="panel">
+    <div class="panel__head"><p class="label">Pack</p></div>
+    <div class="panel__body gear-list">
+      <?= $view->render('partials/gear-item', [
+          'item' => $bossGearSample,
+          'text' => $gearText,
+          'headingLevel' => 3,
+          'price' => '',
+          'note' => '',
+          'changes' => [],
+          'buttons' => [
+              ['label' => 'Wear', 'href' => '#gear'],
+              ['label' => 'Leave', 'disabled' => true, 'note' => 'Boss gear stays'],
+          ],
+      ]) ?>
+    </div>
+  </div>
+<?php endif ?>
   <p>A win's drop on the result screen, with a full pack: the panel says so and lists the pack, so the player can leave an item to make room. Wear it, Pack it and Leave it are the scene's actions.</p>
   <?= $view->render('partials/drop', [
       'item' => $gearSample,

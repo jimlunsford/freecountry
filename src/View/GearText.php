@@ -65,7 +65,7 @@ final class GearText
 
     /**
      * The badges under an item's name: its slot, or its kit's kind and grade, the level it needs,
-     * and a drop's side.
+     * and a drop's side or "Boss gear".
      *
      * @return list<string>
      */
@@ -75,6 +75,9 @@ final class GearText
         $badges[] = sprintf('Level %d', $item->level);
         if ($item->faction !== null) {
             $badges[] = $item->faction->label();
+        }
+        if ($item->isBoss()) {
+            $badges[] = 'Boss gear';
         }
 
         return $badges;

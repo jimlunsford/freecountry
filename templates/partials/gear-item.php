@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /**
- * One gear item: its name, badges (its slot or kit, the level it needs, a drop's side), its card
- * line from the content, and what it adds. Optionally its price, what wearing it would change, as
- * numbers with an arrow, up for better and down for worse, and buttons. The gear screen, the swap
- * screen, the leave confirm, a win's drop and Dutch's shop use it.
+ * One gear item: its name, badges (its slot or kit, the level it needs, a drop's side or "Boss
+ * gear"), its card line from the content, and what it adds. Boss gear shows its art above.
+ * Optionally its price, what wearing it would change, as numbers with an arrow, up for better and
+ * down for worse, and buttons. The gear screen, the swap screen, the leave confirm, a win's drop
+ * and Dutch's shop use it.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Gear\GearItem $item
@@ -21,9 +22,12 @@ declare(strict_types=1);
 $headingTag = 'h' . max(2, min(6, $headingLevel));
 ?>
 <article class="gear-item">
+<?php if ($item->isBoss()): ?>
+  <?= $view->art('item-' . $item->id, '', 'gear-item__art') ?>
+<?php endif ?>
   <<?= e($headingTag) ?> class="gear-item__name"><?= e($text->name($item)) ?></<?= e($headingTag) ?>>
   <p class="gear-item__badges">
-<?php /* The third badge, when there is one, is a drop's side. */ foreach ($text->badges($item) as $index => $badge): ?>
+<?php /* The third badge, when there is one, is a drop's side or "Boss gear". */ foreach ($text->badges($item) as $index => $badge): ?>
     <span class="<?= e($index === 2 ? 'badge badge--loot' : 'badge') ?>"><?= e($badge) ?></span>
 <?php endforeach ?>
   </p>

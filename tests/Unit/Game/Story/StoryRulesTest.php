@@ -8,6 +8,7 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\PatrolEvent;
 use FreeCountry\Game\Story\PlayerStory;
+use FreeCountry\Game\Story\RunWait;
 use FreeCountry\Game\Story\StoryBook;
 use FreeCountry\Game\Story\StoryRules;
 use FreeCountry\Support\SettingsException;
@@ -117,6 +118,55 @@ final class StoryRulesTest extends TestCase
         self::assertTrue($rules->bakalarOpen(self::story(4)));
     }
 
+    public function testBakalarOpensWithTheLastBriefingAndCityHallWaitsForItsLevelBakalarAndTheLastSet(): void
+    {
+        $rules = self::rules();
+        $runs = Catalog::load(self::CONFIG)->story()->runs;
+        $bakalar = $runs['bakalar'];
+        $cityHall = $runs['city-hall'];
+        self::assertSame([8, 10], [$rules->runLevel($bakalar), $rules->runLevel($cityHall)], 'The last briefing\'s level, then story.city_hall_level.');
+        self::assertSame([true, false], [$rules->isFirstRun($bakalar), $rules->isFirstRun($cityHall)]);
+
+        // Before the last briefing: no boss button, and Bakalar waits for it.
+        $three = self::story(3, self::sets(3));
+        self::assertNull($rules->townRun($three));
+        self::assertSame([RunWait::Briefing], $rules->runWaits($three, 8, $bakalar));
+        self::assertNull($rules->townRun(self::story(4, self::sets(4), night: false)), 'Invasion night comes first.');
+
+        // The last briefing opens Bakalar. City Hall says all it waits on, in order.
+        $four = self::story(4, self::sets(4));
+        self::assertSame('bakalar', $rules->townRun($four)?->id);
+        self::assertSame([], $rules->runWaits($four, 8, $bakalar));
+        self::assertSame([RunWait::Level, RunWait::Bakalar, RunWait::Set], $rules->runWaits($four, 9, $cityHall));
+        self::assertFalse($rules->beaten($four, $bakalar));
+
+        // Bakalar beaten: one button at a time, now City Hall's.
+        $beaten = self::story(4, self::sets(4), bakalar: true);
+        self::assertTrue($rules->beaten($beaten, $bakalar));
+        self::assertSame('city-hall', $rules->townRun($beaten)?->id);
+        self::assertSame([RunWait::Level, RunWait::Set], $rules->runWaits($beaten, 9, $cityHall));
+        self::assertSame([RunWait::Set], $rules->runWaits($beaten, 10, $cityHall));
+        self::assertSame([RunWait::Level], $rules->runWaits(self::story(4, self::sets(5), bakalar: true), 9, $cityHall));
+        self::assertSame([], $rules->runWaits(self::story(4, self::sets(5), bakalar: true), 10, $cityHall));
+        self::assertFalse($rules->freed($beaten));
+
+        // City Hall beaten: Columbus is freed, with no boss button.
+        $freed = new PlayerStory(1, 0, 0, null, true, 4, true, false, self::sets(5), true);
+        self::assertTrue($rules->freed($freed));
+        self::assertTrue($rules->beaten($freed, $cityHall));
+        self::assertNull($rules->townRun($freed));
+    }
+
+    public function testBakalarsWinGivesTheCurrentOrderAndFreedColumbusHasNone(): void
+    {
+        $rules = self::rules();
+
+        self::assertNull($rules->currentOrderFile(self::story()));
+        self::assertSame('briefing-4', $rules->currentOrderFile(self::story(4, self::sets(4))));
+        self::assertSame('bakalar-won', $rules->currentOrderFile(self::story(4, self::sets(4), bakalar: true)));
+        self::assertNull($rules->currentOrderFile(new PlayerStory(1, 0, 0, null, true, 4, true, false, self::sets(5), true)));
+    }
+
     public function testEveryPatrolIsAStoryEventWhileAStepWaitsForItsSet(): void
     {
         $rules = self::rules();
@@ -143,7 +193,7 @@ final class StoryRulesTest extends TestCase
     public function testTheShareComesFromTheBalanceFile(): void
     {
         $book = Catalog::load(self::CONFIG)->story();
-        $rules = new StoryRules($book, self::briefings($book), 10, 40, 40, 20, 5, 2);
+        $rules = new StoryRules($book, self::briefings($book), 10, 40, 40, 20, 5);
 
         self::assertSame(40, $rules->share(self::story()));
         self::assertSame(40, $rules->chance(self::story(), 2)->share);
@@ -183,7 +233,7 @@ final class StoryRulesTest extends TestCase
         ];
         foreach ($cases as $expected => [$briefings, $cityHall, $share]) {
             try {
-                new StoryRules($book, $briefings, $cityHall, $share, 40, 20, 5, 2);
+                new StoryRules($book, $briefings, $cityHall, $share, 40, 20, 5);
                 self::fail('Expected a refusal: ' . $expected);
             } catch (SettingsException $exception) {
                 self::assertStringContainsString($expected, $exception->getMessage());

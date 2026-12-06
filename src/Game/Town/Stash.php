@@ -41,11 +41,12 @@ final class Stash
     /**
      * Why nothing can move now, or null when it can.
      */
-    public function blocked(?Patrol $latest): ?TownRefusal
+    public function blocked(PlayerState $state, ?Patrol $latest): ?TownRefusal
     {
-        return match ($latest?->status) {
-            PatrolStatus::Fight => TownRefusal::FightOpen,
-            PatrolStatus::Event => TownRefusal::EventOpen,
+        return match (true) {
+            $latest?->status === PatrolStatus::Fight => TownRefusal::FightOpen,
+            $latest?->status === PatrolStatus::Event => TownRefusal::EventOpen,
+            $state->runOpen => TownRefusal::RunOpen,
             default => null,
         };
     }
@@ -114,7 +115,7 @@ final class Stash
     {
         return $this->db->transaction(function () use ($playerId, $carried, $stashed, $kind, $amount, $now): StashMove {
             $state = $this->states->lock($playerId, $now);
-            $refusal = $this->blocked($this->patrols->lockLatest($playerId));
+            $refusal = $this->blocked($state, $this->patrols->lockLatest($playerId));
             if ($refusal !== null) {
                 throw new TownRefused($refusal);
             }

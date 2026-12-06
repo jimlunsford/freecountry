@@ -22,10 +22,11 @@ final class PlayerStory
      * @param Fight|null $nightFight The guided fight, once it has started.
      * @param bool $nightDone True once the player has reported in.
      * @param int $briefingsHad Harlan's briefings the player has opened, in order.
-     * @param bool $bakalarBeaten The flag that opens the last set. The dev tools set it until
-     *     Phase 4, prompt 3 builds the run.
+     * @param bool $bakalarBeaten The first boss run is won: it opens the last set, and the
+     *     town's loudspeaker plays the after-bakalar set.
      * @param bool $next The dev tools' "the next patrol is a story event".
      * @param list<string> $found The story events the player has found, in the order they found them.
+     * @param bool $cityHallBeaten The City Hall run is won: Columbus is freed for this player.
      */
     public function __construct(
         public readonly int $playerId,
@@ -37,6 +38,7 @@ final class PlayerStory
         public readonly bool $bakalarBeaten,
         public readonly bool $next,
         public readonly array $found,
+        public readonly bool $cityHallBeaten = false,
     ) {
     }
 
@@ -67,6 +69,7 @@ final class PlayerStory
         ?bool $bakalarBeaten = null,
         ?bool $next = null,
         ?array $found = null,
+        ?bool $cityHallBeaten = null,
     ): self {
         return new self(
             $this->playerId,
@@ -78,6 +81,7 @@ final class PlayerStory
             $bakalarBeaten ?? $this->bakalarBeaten,
             $next ?? $this->next,
             $found ?? $this->found,
+            $cityHallBeaten ?? $this->cityHallBeaten,
         );
     }
 }

@@ -13,7 +13,8 @@ use FreeCountry\Game\Shop\ShopRules;
 
 /**
  * The targets in docs/decisions.md, and the margins the tests hold them to: Phase 2's at level 1,
- * and Phase 3's at every level, for the career pace, Dutch's prices and the backgrounds.
+ * and Phase 3's at every level, for the career pace, Dutch's prices and the backgrounds. Then
+ * Phase 4's: the story pace, the board, the boss runs and freed Columbus.
  *
  * These are design goals, not game numbers: the game never reads them. bin/simulate checks each
  * run against them, and the tests check fixed-seed runs. The days-lost targets use one sitting with
@@ -162,6 +163,39 @@ final class Targets
         'patrol' => [],
         'hunter' => ['riflemen', 'scouts', 'events'],
     ];
+
+    /**
+     * Each boss run is won this share of the time by a careful player at the boss's level, with no
+     * background and with each (decision 48).
+     */
+    public const RUN_WIN_RATE = [0.40, 0.60];
+
+    /**
+     * Each boss takes about 2 days of trying, on average over the careers, on every risk: the
+     * careful player tries once a day from the day the run opens until the win (Phase 4, prompt 3).
+     */
+    public const RUN_TRIES = [1.5, 2.5];
+
+    /** Playing Patrol, Columbus is freed in about a month: the day of the City Hall win. */
+    public const PATROL_FREED_DAY = [24.0, 36.0];
+
+    /** Playing Quiet, in about two months. */
+    public const QUIET_FREED_DAY = [45.0, 75.0];
+
+    /** The hunter frees it in about half Patrol's time. */
+    public const HUNTER_FREED_SHARE = [0.4, 0.6];
+
+    /**
+     * Against holdouts, a careful player loses clearly fewer days than at level 10 before City Hall
+     * (decision 63): at most this share of them, on every risk.
+     */
+    public const HOLDOUT_DAYS_LOST_SHARE = 0.5;
+
+    /**
+     * And a freed day's XP and earned supplies land within this share of a day at level 10 before
+     * City Hall, on every risk (decision 63).
+     */
+    public const HOLDOUT_PAY_SPREAD = 0.10;
 
     /**
      * The jobs out of reach for a play style, from BOARD_OUT_OF_REACH.
@@ -564,6 +598,121 @@ final class Targets
     }
 
     /**
+     * The boss runs (decision 48): each won 40% to 60% of the time by a careful player at the boss's
+     * level, with no background and with each one.
+     *
+     * @param array<string, non-empty-list<RunResults>> $byRun The careful player's runs, keyed by
+     *     run id: with no background first, then with each background.
+     * @return list<TargetCheck>
+     */
+    public static function runs(array $byRun): array
+    {
+        $checks = [];
+        foreach ($byRun as $run => $results) {
+            $rates = array_map(static fn (RunResults $result): float => $result->winRate(), $results);
+            $checks[] = new TargetCheck(
+                'Boss run won, ' . $run,
+                sprintf('%s to %s, with no background and with each', self::percent(self::RUN_WIN_RATE[0]), self::percent(self::RUN_WIN_RATE[1])),
+                sprintf('%s, %s to %s by background', self::percent($results[0]->winRate()), self::percent(min($rates)), self::percent(max($rates))),
+                min($rates) >= self::RUN_WIN_RATE[0] && max($rates) <= self::RUN_WIN_RATE[1],
+            );
+        }
+
+        return $checks;
+    }
+
+    /**
+     * The boss runs in the careers: each boss takes about 2 days of trying on average, on every risk,
+     * and Columbus is freed in about a month on Patrol, about two months on Quiet, and in about half
+     * Patrol's time on Hunt.
+     *
+     * @param array<string, CareerResults> $careers Keyed by play style, played with the runs.
+     * @return list<TargetCheck>
+     */
+    public static function runPace(array $careers): array
+    {
+        $checks = [];
+        $freed = [];
+        foreach (PlayStyle::cases() as $style) {
+            $results = $careers[$style->value] ?? throw new \InvalidArgumentException('The run targets need a career for every play style.');
+            $story = $results->story ?? throw new \InvalidArgumentException('The run targets need careers that played the story.');
+            if ($story->runs === []) {
+                throw new \InvalidArgumentException('The run targets need careers that played the runs.');
+            }
+            foreach ($story->runs as $run => $pace) {
+                $checks[] = new TargetCheck(
+                    sprintf('Days trying, %s, %s', $run, $style->label()),
+                    sprintf('About 2 on average (%s to %s)', self::number(self::RUN_TRIES[0], 1), self::number(self::RUN_TRIES[1], 1)),
+                    $pace->allWon() ? self::number($pace->tries, 2) : 'not won by all',
+                    $pace->allWon() && self::within($pace->tries, self::RUN_TRIES),
+                );
+            }
+            $last = $story->freed();
+            $freed[$style->value] = $last !== null && $last->allWon() ? $last->day : INF;
+        }
+
+        $days = static fn (float $value): string => is_finite($value) ? 'day ' . self::number($value, 1) : 'not freed by all';
+        $share = is_finite($freed['patrol']) && $freed['patrol'] > 0 ? $freed['hunter'] / $freed['patrol'] : INF;
+
+        return [
+            ...$checks,
+            new TargetCheck(
+                'Columbus freed, Patrol player',
+                sprintf('About a month (day %s to %s)', self::number(self::PATROL_FREED_DAY[0], 0), self::number(self::PATROL_FREED_DAY[1], 0)),
+                $days($freed['patrol']),
+                self::within($freed['patrol'], self::PATROL_FREED_DAY),
+            ),
+            new TargetCheck(
+                'Columbus freed, Quiet player',
+                sprintf('About 2 months (day %s to %s)', self::number(self::QUIET_FREED_DAY[0], 0), self::number(self::QUIET_FREED_DAY[1], 0)),
+                $days($freed['quiet']),
+                self::within($freed['quiet'], self::QUIET_FREED_DAY),
+            ),
+            new TargetCheck(
+                'Columbus freed, Hunter, against Patrol',
+                sprintf('About half the time (%s to %s)', self::percent(self::HUNTER_FREED_SHARE[0]), self::percent(self::HUNTER_FREED_SHARE[1])),
+                is_finite($share) ? self::percent($share) : 'not freed by all',
+                self::within($share, self::HUNTER_FREED_SHARE),
+            ),
+        ];
+    }
+
+    /**
+     * Freed Columbus (decision 63): against holdouts, a careful player at level 10 loses clearly
+     * fewer days than before City Hall, and a day's XP and earned supplies land within 10% of a day
+     * before, on every risk.
+     *
+     * @param array<string, DayResults> $before Level 10 before City Hall, keyed by play style.
+     * @param array<string, DayResults> $after Level 10 against holdouts, keyed by play style.
+     * @return list<TargetCheck>
+     */
+    public static function holdouts(array $before, array $after): array
+    {
+        $checks = [];
+        foreach (PlayStyle::cases() as $style) {
+            $was = $before[$style->value] ?? throw new \InvalidArgumentException('The holdout targets need days for every play style, before and after.');
+            $now = $after[$style->value] ?? throw new \InvalidArgumentException('The holdout targets need days for every play style, before and after.');
+            $lost = $was->lossRate() > 0 ? $now->lossRate() / $was->lossRate() : INF;
+            $xp = self::ratio($now->perDay($now->xp), $was->perDay($was->xp));
+            $earned = self::ratio($now->perDay($now->suppliesEarned), $was->perDay($was->suppliesEarned));
+            $checks[] = new TargetCheck(
+                'Holdouts, days lost, ' . $style->label(),
+                sprintf('Clearly fewer than before City Hall (at most %s as many)', self::percent(self::HOLDOUT_DAYS_LOST_SHARE)),
+                sprintf('%s, against %s', self::percent($now->lossRate()), self::percent($was->lossRate())),
+                $lost <= self::HOLDOUT_DAYS_LOST_SHARE,
+            );
+            $checks[] = new TargetCheck(
+                'Holdouts, XP and supplies a day, ' . $style->label(),
+                sprintf('Within %s of a day before City Hall', self::percent(self::HOLDOUT_PAY_SPREAD)),
+                sprintf('XP %s, supplies %s', is_finite($xp) ? self::percent($xp) : 'none', is_finite($earned) ? self::percent($earned) : 'none'),
+                abs($xp - 1) <= self::HOLDOUT_PAY_SPREAD && abs($earned - 1) <= self::HOLDOUT_PAY_SPREAD,
+            );
+        }
+
+        return $checks;
+    }
+
+    /**
      * No background is the obvious pick: for one play style, the spread of days lost, XP a day and
      * supplies kept a day across the backgrounds.
      *
@@ -639,6 +788,14 @@ final class Targets
             is_finite($most) ? sprintf('%s days at most (%s)', self::number($most, 1), $what) : 'never, ' . $what,
             $most <= $limit,
         );
+    }
+
+    /**
+     * One number as a share of another, INF when the other is 0.
+     */
+    private static function ratio(float $value, float $of): float
+    {
+        return $of > 0 ? $value / $of : INF;
     }
 
     /**

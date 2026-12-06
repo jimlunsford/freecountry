@@ -40,6 +40,8 @@ use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Shop\Shop;
 use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Story\BossRules;
+use FreeCountry\Game\Story\BossRuns;
 use FreeCountry\Game\Story\Briefings;
 use FreeCountry\Game\Story\GuidedFight;
 use FreeCountry\Game\Story\InvasionNight;
@@ -124,6 +126,8 @@ final class App
     private ?Briefings $briefings = null;
     private ?Boards $boards = null;
     private ?SecondWinds $secondWinds = null;
+    private ?BossRules $bossRules = null;
+    private ?BossRuns $bossRuns = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
@@ -413,12 +417,13 @@ final class App
             $this->logger,
             $this->stories(),
             $this->boards(),
+            $this->bossRules()->holdouts,
         );
     }
 
     /**
      * Each player's story: invasion night, the briefings had, the story events found and the
-     * "Bakalar beaten" flag, with the story's rules.
+     * bosses' flags, with the story's rules.
      */
     public function stories(): Stories
     {
@@ -444,6 +449,32 @@ final class App
         }
 
         return $this->invasionNight;
+    }
+
+    /**
+     * The bosses' numbers and signature moves, and the holdouts', from config/balance.php.
+     */
+    public function bossRules(): BossRules
+    {
+        return $this->bossRules ??= BossRules::fromBalance($this->balance(), $this->catalog()->story());
+    }
+
+    /**
+     * The boss runs: Bakalar, then City Hall.
+     */
+    public function bossRuns(): BossRuns
+    {
+        return $this->bossRuns ??= new BossRuns(
+            $this->db(),
+            $this->playerStates(),
+            $this->patrols(),
+            $this->stories(),
+            $this->boards(),
+            $this->bossRules(),
+            $this->catalog(),
+            $this->patrols()->combat(),
+            $this->logger,
+        );
     }
 
     /**

@@ -24,6 +24,11 @@ use FreeCountry\Support\SettingsException;
  *   share_percent of the time. Once the player has the level the next step waits on (the set's
  *   briefing, or City Hall for the last set), every patrol is a story event until the set is found,
  *   with no roll for the event chance or the share (decision 59).
+ * - The last briefing opens the first boss run, Bakalar, at its level. The run after it, City Hall,
+ *   opens at city_hall_level once Bakalar is beaten and the last set is found: it waits for the set
+ *   the way a briefing does. The town shows one boss button at a time, and a beaten boss is never
+ *   fought again. Its win's order is the current order after Bakalar, and after City Hall, with
+ *   Columbus freed, there is none.
  */
 final class StoryRules
 {
@@ -38,7 +43,6 @@ final class StoryRules
         public readonly int $nightAttackPercent,
         public readonly int $nightHitPercent,
         public readonly int $nightCoverHitPercent,
-        public readonly int $simulatedBakalarDays,
     ) {
         $problems = [];
         if (array_column($briefings, 'id') !== $book->briefings) {
@@ -59,7 +63,6 @@ final class StoryRules
         self::check($problems, 'story.night.attack_percent', $nightAttackPercent, 1, 99);
         self::check($problems, 'story.night.hit_percent', $nightHitPercent, 1, 90);
         self::check($problems, 'story.night.cover_hit_percent', $nightCoverHitPercent, 0, 90 - $nightHitPercent);
-        self::check($problems, 'story.simulated_bakalar_days', $simulatedBakalarDays, 0, 365);
 
         if ($problems !== []) {
             throw new SettingsException("The story numbers in the balance file don't work:\n" . implode("\n", $problems));
@@ -86,7 +89,6 @@ final class StoryRules
             $balance->int('story.night.attack_percent'),
             $balance->int('story.night.hit_percent'),
             $balance->int('story.night.cover_hit_percent'),
-            $balance->int('story.simulated_bakalar_days'),
         );
     }
 
@@ -254,10 +256,27 @@ final class StoryRules
 
     /**
      * The briefing whose order is the current order, counting from 1, or null before the first.
+     * Once Bakalar is beaten, its win's order is the current order instead: see currentOrderFile().
      */
     public function currentOrder(PlayerStory $story): ?int
     {
         return $story->briefingsHad > 0 ? min($story->briefingsHad, count($this->briefings)) : null;
+    }
+
+    /**
+     * The story file whose order is the current order: the last briefing had, then the first run's
+     * win once Bakalar is beaten. Null before the first briefing, and once Columbus is freed: the
+     * current order goes away.
+     */
+    public function currentOrderFile(PlayerStory $story): ?string
+    {
+        $first = $this->book->firstRun();
+
+        return match (true) {
+            $story->cityHallBeaten => null,
+            $story->bakalarBeaten && $first !== null => $first->wonCards(),
+            default => ($number = $this->currentOrder($story)) === null ? null : $this->briefingId($number),
+        };
     }
 
     /**
@@ -266,6 +285,88 @@ final class StoryRules
     public function bakalarOpen(PlayerStory $story): bool
     {
         return $story->briefingsHad >= count($this->briefings);
+    }
+
+    /**
+     * The level a run opens at: the last briefing's for the first run, Bakalar, and
+     * city_hall_level for the runs after it. Its boss's numbers are set for a player at this level.
+     */
+    public function runLevel(BossRun $run): int
+    {
+        return $this->isFirstRun($run) && $this->briefings !== []
+            ? $this->briefingLevel(count($this->briefings))
+            : $this->cityHallLevel;
+    }
+
+    /**
+     * True for the first run in config/story.php: Bakalar.
+     */
+    public function isFirstRun(BossRun $run): bool
+    {
+        return $this->book->firstRun()?->id === $run->id;
+    }
+
+    /**
+     * True once the run's boss is beaten: Bakalar's flag for the first run, City Hall's for the
+     * runs after it.
+     */
+    public function beaten(PlayerStory $story, BossRun $run): bool
+    {
+        return $this->isFirstRun($run) ? $story->bakalarBeaten : $story->cityHallBeaten;
+    }
+
+    /**
+     * True once City Hall is beaten: Columbus is freed for this player (decision 56).
+     */
+    public function freed(PlayerStory $story): bool
+    {
+        return $story->cityHallBeaten;
+    }
+
+    /**
+     * The run the town shows a button for: Bakalar once the last briefing is had, until it is
+     * beaten, then City Hall until it is beaten. Null before the last briefing and once Columbus is
+     * freed. One boss button at a time.
+     */
+    public function townRun(PlayerStory $story): ?BossRun
+    {
+        if (!$story->nightDone || !$this->bakalarOpen($story)) {
+            return null;
+        }
+        foreach ($this->book->runs as $run) {
+            if (!$this->beaten($story, $run)) {
+                return $run;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What a run still waits on before it can start, in the order the town says it: nothing for
+     * Bakalar once it is open; for City Hall, its level, the Bakalar win and the last set. Empty when
+     * it can start. A beaten boss is never fought again: see beaten().
+     *
+     * @return list<RunWait>
+     */
+    public function runWaits(PlayerStory $story, int $level, BossRun $run): array
+    {
+        if ($this->isFirstRun($run)) {
+            return $this->bakalarOpen($story) ? [] : [RunWait::Briefing];
+        }
+
+        $waits = [];
+        if ($level < $this->runLevel($run)) {
+            $waits[] = RunWait::Level;
+        }
+        if (!$story->bakalarBeaten) {
+            $waits[] = RunWait::Bakalar;
+        }
+        if (!$this->isSetFound($story, count($this->book->sets))) {
+            $waits[] = RunWait::Set;
+        }
+
+        return $waits;
     }
 
     /**

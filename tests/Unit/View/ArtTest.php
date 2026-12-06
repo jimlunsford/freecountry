@@ -104,6 +104,24 @@ final class ArtTest extends TestCase
         }
     }
 
+    public function testEveryBossHasItsPortraitEveryBossGearItsArtAndTheTownItsThreeLooks(): void
+    {
+        $art = $this->art();
+        $story = Catalog::load(self::CONFIG)->story();
+
+        self::assertCount(2, $story->runs, 'Two boss runs.');
+        foreach ($story->runs as $run) {
+            self::assertNotNull($art->file('enemy-' . $run->boss), sprintf('public/assets/art/ needs enemy-%s.', $run->boss));
+        }
+        self::assertCount(2, $story->bossGear, 'A piece for each boss.');
+        foreach (array_keys($story->bossGear) as $id) {
+            self::assertNotNull($art->file('item-' . $id), sprintf('public/assets/art/ needs item-%s.', $id));
+        }
+        foreach (['scene-town', 'scene-town-after-bakalar', 'scene-town-freed'] as $name) {
+            self::assertNotNull($art->file($name), sprintf('public/assets/art/ needs %s.', $name));
+        }
+    }
+
     public function testEveryFileInTheArtFolderCanBeLoadedByName(): void
     {
         $files = Files::glob(self::PUBLIC . '/assets/art/*');

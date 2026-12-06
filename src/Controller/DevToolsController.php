@@ -15,7 +15,11 @@ use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Story\BossRun;
+use FreeCountry\Game\Story\BossRuns;
 use FreeCountry\Game\Story\PlayerStory;
+use FreeCountry\Game\Story\RunRefused;
+use FreeCountry\Game\Story\RunStatus;
 use FreeCountry\Game\Story\Stories;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
@@ -23,6 +27,7 @@ use FreeCountry\Support\Flash;
 use FreeCountry\Support\Logger;
 use FreeCountry\View\BoardText;
 use FreeCountry\View\GearText;
+use FreeCountry\View\RunText;
 use FreeCountry\View\View;
 
 /**
@@ -30,8 +35,9 @@ use FreeCountry\View\View;
  * patrols left, level, XP and the stash, give supplies, let time pass for natural healing, and set
  * or clear the out-until-0400 lock. For gear: give yourself any item by id, make your next win drop
  * gear, and empty your pack. For the story: replay invasion night, set the story step, make the
- * next patrol a story event, set or clear the "Bakalar beaten" flag, and reset the story. For the
- * safehouse board: set today's board or go back to the day's own, finish a job, set the full-board
+ * next patrol a story event, and reset the story. For the boss runs: start one at any step, make
+ * the boss's next turn its signature move, set a boss beaten or not, free Columbus or take it back,
+ * and reset the bosses. For the safehouse board: set today's board or go back to the day's own, finish a job, set the full-board
  * day count, give a second wind as from the board or from a boss, and clear "used today". The page
  * also shows Attack, Defense, what you wear, the patrol in progress, if there is one, and where the
  * story and the board stand.
@@ -52,7 +58,13 @@ final class DevToolsController
     private const GIVE = 'give';
 
     /** The story tools without a number. */
-    private const STORY_TOOLS = ['night-replay', 'story-next-on', 'story-next-off', 'bakalar-on', 'bakalar-off', 'story-reset'];
+    private const STORY_TOOLS = ['night-replay', 'story-next-on', 'story-next-off', 'story-reset'];
+
+    /**
+     * The boss run tools. run-start takes a run and a step, as "<run id>:<step>", boss-on and
+     * boss-off a run id. The rest take nothing.
+     */
+    private const RUN_TOOLS = ['run-start', 'run-signature', 'boss-on', 'boss-off', 'free-on', 'free-off', 'boss-reset'];
 
     /** The tool that sets the story step. It takes two numbers: briefings had and sets found. */
     private const STORY_STEP = 'story-step';
@@ -75,6 +87,7 @@ final class DevToolsController
         private readonly PlayerGear $gear,
         private readonly Stories $stories,
         private readonly Boards $boards,
+        private readonly BossRuns $runs,
         private readonly GearText $gearText,
         private readonly BoardText $boardText,
         private readonly Flash $flash,
@@ -107,6 +120,7 @@ final class DevToolsController
             'resetTime' => $this->clock->dailyReset(),
             'items' => $this->itemChoices(),
             'story' => $this->storyNow($this->stories->current($admin->id), $state),
+            'runs' => $this->runsNow($this->stories->current($admin->id), $state),
             'board' => $this->boardNow($admin->id, $state),
             'jobs' => $this->jobChoices($state->gameDay),
             'boardNews' => SafehouseController::news($this->flash, $this->boardText, $state->gameDay),
@@ -134,6 +148,9 @@ final class DevToolsController
         }
         if (in_array($tool, self::STORY_TOOLS, true)) {
             return $this->storyTool($admin, $tool, $now);
+        }
+        if (in_array($tool, self::RUN_TOOLS, true)) {
+            return $this->runTool($admin, $tool, $raw, $now);
         }
         if (in_array($tool, self::BOARD_TOOLS, true)) {
             return $this->boardTool($admin, $tool, $request, $now);
@@ -210,7 +227,7 @@ final class DevToolsController
     /**
      * Where the admin's story stands, for the page.
      *
-     * @return array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool, bakalarOpen: bool, bakalarBeaten: bool}
+     * @return array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool}
      */
     private function storyNow(PlayerStory $story, PlayerState $state): array
     {
@@ -230,9 +247,165 @@ final class DevToolsController
             'share' => $rules->share($story),
             'waiting' => $rules->waiting($story, $state->level),
             'next' => $story->next,
-            'bakalarOpen' => $rules->bakalarOpen($story),
-            'bakalarBeaten' => $story->bakalarBeaten,
         ];
+    }
+
+    /**
+     * Where the admin's boss runs stand, for the page: the run they are on or played last, each
+     * boss beaten or not, whether Columbus is free, what the town's boss button shows, and every
+     * step of every run for the start tool.
+     *
+     * @return array{current: string, bosses: list<array{id: string, name: string, beaten: bool}>, freed: bool, town: string, steps: list<array{value: string, label: string}>, open: bool}
+     */
+    private function runsNow(PlayerStory $story, PlayerState $state): array
+    {
+        $rules = $this->runs->rules();
+        $current = $this->runs->current($state->playerId);
+        $on = $current === null ? null : $this->runs->run($current->runId);
+
+        $bosses = [];
+        $steps = [];
+        foreach ($rules->book()->runs as $run) {
+            $bosses[] = ['id' => $run->id, 'name' => RunText::name($run), 'beaten' => $rules->beaten($story, $run)];
+            for ($step = 0; $step < $run->steps(); $step++) {
+                $steps[] = ['value' => $run->id . ':' . $step, 'label' => sprintf('%s, step %d: %s', RunText::name($run), $step + 1, self::stepName($run, $step))];
+            }
+        }
+
+        $town = $rules->townRun($story);
+        $waits = $town === null ? [] : $rules->runWaits($story, $state->level, $town);
+
+        return [
+            'current' => match (true) {
+                $current === null || $on === null => 'None yet',
+                $current->isOpen() => sprintf(
+                    '%s, open at step %d of %d: %s%s',
+                    RunText::name($on),
+                    $current->step + 1,
+                    $on->steps(),
+                    self::stepName($on, $current->step),
+                    $current->fight === null ? '' : sprintf(', round %d', $current->fight->round + 1),
+                ),
+                default => sprintf(
+                    '%s, %s%s',
+                    RunText::name($on),
+                    $current->status === RunStatus::Won ? 'won' : 'lost',
+                    $current->gearWaiting() ? ', boss gear waiting' : '',
+                ),
+            },
+            'bosses' => $bosses,
+            'freed' => $rules->freed($story),
+            'town' => match (true) {
+                $town === null => 'No boss button',
+                $waits === [] => sprintf('%s, open', RunText::name($town)),
+                default => sprintf('%s, waits: %s', RunText::name($town), implode(', ', array_map(static fn ($wait): string => $wait->value, $waits))),
+            },
+            'steps' => $steps,
+            'open' => $current !== null && $current->isOpen(),
+        ];
+    }
+
+    /**
+     * A run's step in a few words: "card 2", "fight 1, guard <enemy id>" or "the boss".
+     */
+    private static function stepName(BossRun $run, int $step): string
+    {
+        $fight = $run->fightAt($step);
+
+        return match (true) {
+            $fight === null => sprintf('card %d', $run->cardAt($step) ?? 0),
+            $run->isBoss($fight) => sprintf('the boss, %s', $run->boss),
+            default => sprintf('fight %d, guard %s', $fight + 1, $run->enemyOf($fight)),
+        };
+    }
+
+    /**
+     * The boss run tools.
+     */
+    private function runTool(Player $admin, string $tool, string $raw, \DateTimeImmutable $now): Response
+    {
+        try {
+            $message = match ($tool) {
+                'run-start' => $this->startRun($admin, $raw, $now),
+                'run-signature' => $this->forceSignature($admin, $now),
+                'boss-on', 'boss-off' => $this->setBeaten($admin, $raw, $tool === 'boss-on', $now),
+                'free-on' => $this->freeColumbus($admin, true, $now),
+                'free-off' => $this->freeColumbus($admin, false, $now),
+                default => $this->resetBosses($admin, $now),
+            };
+        } catch (RunRefused $refused) {
+            return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::ALERT, $refused->refusal->message(ClockData::reset($this->clock, $now)));
+        } catch (\InvalidArgumentException $exception) {
+            return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::ALERT, $exception->getMessage());
+        }
+
+        return $this->done($admin, $tool, $raw === '' ? null : $raw, Flash::DONE, $message);
+    }
+
+    /**
+     * Start a run at the step the form names, as "<run id>:<step>".
+     *
+     * @throws RunRefused
+     */
+    private function startRun(Player $admin, string $raw, \DateTimeImmutable $now): string
+    {
+        [$runId, $stepRaw] = array_pad(explode(':', $raw, 2), 2, '');
+        $step = Form::number($stepRaw);
+        $run = $this->runs->run($runId);
+        if ($run === null || $step === null) {
+            throw new \InvalidArgumentException('Pick a run and a step.');
+        }
+        $started = $this->runs->startAt($admin->id, $run->id, $step, $now);
+
+        return sprintf(
+            '%s started at step %d of %d: %s. No patrol was used, and your health is as it was. Go to the run from the town, or at /run.',
+            RunText::name($run),
+            $started->step + 1,
+            $run->steps(),
+            self::stepName($run, $started->step),
+        );
+    }
+
+    /**
+     * @throws RunRefused
+     */
+    private function forceSignature(Player $admin, \DateTimeImmutable $now): string
+    {
+        $run = $this->runs->forceSignature($admin->id, $now);
+
+        return $run->fight?->boss !== null && $run->fight->isOpen()
+            ? 'The boss\'s next turn is its signature move.'
+            : 'The run\'s boss fight opens with the boss\'s signature move.';
+    }
+
+    private function setBeaten(Player $admin, string $runId, bool $beaten, \DateTimeImmutable $now): string
+    {
+        $run = $this->runs->run($runId) ?? throw new \InvalidArgumentException('Pick a run.');
+        $this->runs->setBeaten($admin->id, $run->id, $beaten, $now);
+        $first = $this->runs->rules()->isFirstRun($run);
+
+        return match (true) {
+            $beaten && $first => sprintf('%s is beaten, with nothing paid. The last set opens once every briefing is had. An open run was dropped.', RunText::name($run)),
+            $beaten => sprintf('%s is beaten, with nothing paid, and the bosses before it too. Columbus is free. An open run was dropped.', RunText::name($run)),
+            $first => sprintf('%s is not beaten, and no boss after it is either. An open run was dropped.', RunText::name($run)),
+            default => sprintf('%s is not beaten. Columbus is occupied again. An open run was dropped.', RunText::name($run)),
+        };
+    }
+
+    private function freeColumbus(Player $admin, bool $free, \DateTimeImmutable $now): string
+    {
+        $this->runs->free($admin->id, $free, $now);
+
+        return $free
+            ? 'Columbus is free: invasion night done, every briefing had, every set found and both bosses beaten, with nothing paid. An open run was dropped.'
+            : 'Columbus is taken back: City Hall is not beaten. Bakalar stays beaten. An open run was dropped.';
+    }
+
+    private function resetBosses(Player $admin, \DateTimeImmutable $now): string
+    {
+        $this->runs->reset($admin->id, $now);
+
+        return 'The bosses are reset: neither is beaten, and no run is open or played.';
     }
 
     /**
@@ -278,9 +451,7 @@ final class DevToolsController
             'night-replay' => $this->stories->replayNight($admin->id, $now),
             'story-next-on' => $this->stories->setNext($admin->id, true, $now),
             'story-next-off' => $this->stories->setNext($admin->id, false, $now),
-            'bakalar-on' => $this->stories->setBakalarBeaten($admin->id, true, $now),
-            'bakalar-off' => $this->stories->setBakalarBeaten($admin->id, false, $now),
-            default => $this->stories->reset($admin->id),
+            default => $this->resetStory($admin, $now),
         };
         $open = $this->stories->rules()->openSet($story);
 
@@ -290,12 +461,20 @@ final class DevToolsController
                 ? 'On. No set is open now, so it waits: the first patrol once a set opens runs into a story event.'
                 : sprintf('On. Your next patrol runs into a story event from set %d.', $open),
             'story-next-off' => 'Off. Story events turn up at the share, or on every patrol while a step waits for its set.',
-            'bakalar-on' => sprintf('Bakalar is beaten. Set %d opens once all %d briefings are had.', count($this->stories->rules()->book()->sets), $this->stories->rules()->briefingCount()),
-            'bakalar-off' => sprintf('Bakalar is not beaten. Set %d stays shut.', count($this->stories->rules()->book()->sets)),
-            default => 'Your story is reset: invasion night comes first, with no briefings had and no story events found.',
+            default => 'Your story is reset: invasion night comes first, with no briefings had, no story events found and no boss beaten or run.',
         };
 
         return $this->done($admin, $tool, null, Flash::DONE, $message);
+    }
+
+    /**
+     * Reset the story, and the bosses with it: no boss beaten, and no run.
+     */
+    private function resetStory(Player $admin, \DateTimeImmutable $now): PlayerStory
+    {
+        $this->runs->reset($admin->id, $now);
+
+        return $this->stories->reset($admin->id);
     }
 
     /**

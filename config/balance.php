@@ -182,6 +182,15 @@ return [
                 3 => ['level' => 9, 'event_percent' => 15],
             ],
         ],
+        // The boss gear (decisions 51 and 64), by the ids config/story.php gives it: the level a
+        // player needs to wear it and what it adds. A boss win puts it in the pack. Dutch doesn't
+        // sell it or buy it, and it can't be left behind. Bakalar's weapon has a tier 5 drop's
+        // numbers (tier 5's Attack and the drop bonus) and comes at level 8, a step ahead. City
+        // Hall's armor is the best in Columbus, above any tier 5 drop.
+        'boss' => [
+            'bakalar-weapon' => ['level' => 8, 'attack' => 12],
+            'city-hall-armor' => ['level' => 10, 'defense' => 9],
+        ],
     ],
 
     'backgrounds' => [
@@ -362,7 +371,7 @@ return [
             'briefing-4' => ['level' => 8, 'drop' => 100],
         ],
         // City Hall opens at this level, once Bakalar is beaten (decision 47). It waits for the last set
-        // the way a briefing waits for its set. Phase 4, prompt 3 builds it.
+        // the way a briefing waits for its set. Bakalar opens with the last briefing, at its level.
         'city_hall_level' => 10,
         // The chance, in percent, that a patrol's event is a story event, while the open set has events
         // the player hasn't found. A story event takes the place of a normal event: it never adds one.
@@ -378,9 +387,50 @@ return [
             'hit_percent' => 20,
             'cover_hit_percent' => 5,
         ],
-        // The career simulator's stand-in for the Bakalar run until Phase 4, prompt 3 builds it: the
-        // win comes this many days after the level 8 briefing (decision 48: a boss takes about 2 days).
-        'simulated_bakalar_days' => 2,
+    ],
+
+    'bosses' => [
+        // Each boss's own numbers, by the ids config/story.php gives them (decision 48). A boss doesn't
+        // grow with the player's level: its run opens at its level, the last briefing's for the first
+        // run and story.city_hall_level for the second, and the targets put a careful player at that
+        // level against it. The guards before it are their roles' numbers grown to the player's level,
+        // as on patrol. Only a win pays (decision 62): win_xp and win_supplies, each about what a
+        // careful player earns in a day on Patrol at the boss's level (bin/simulate levels), with the
+        // boss gear and a second wind. The hunter's bonus adds to the supplies, as on any win. The
+        // guards pay nothing, and a loss anywhere in the run pays nothing. Health and attack are tuned
+        // with bin/simulate fights, so a careful player at the boss's level wins about 1 run in 2.
+        'bakalar-boss' => ['health' => 90, 'attack' => 30, 'defense' => 6, 'win_xp' => 200, 'win_supplies' => 560],
+        'city-hall-boss' => ['health' => 90, 'attack' => 30, 'defense' => 6, 'win_xp' => 200, 'win_supplies' => 555],
+    ],
+
+    'signatures' => [
+        // The bosses' signature moves, by the ids config/story.php gives them. Tuned with the bosses'
+        // numbers in bin/simulate fights, so the careful player who answers them wins about 1 run in 2
+        // and one who ignores the warnings clearly fewer.
+        // warned-strike: on each of the boss's turns, warn_percent is the chance it warns in place of
+        // its attack. On its next turn it strikes: a hit that can't miss, with strike_percent of a
+        // hit's damage. Take cover on that round blocks cover_block_percent of it, in place of
+        // cover's Defense.
+        'warned-strike' => ['warn_percent' => 25, 'strike_percent' => 300, 'cover_block_percent' => 80],
+        // extra-guard: the first time the boss is under below_percent of its full health on its turn,
+        // it calls a guard in place of its attack, once a fight. Each round after, the guard fires
+        // too, after the boss, for guard_rounds rounds: guard_damage each, a hit that can't miss and
+        // that cover doesn't stop, less the firefighter's share. Then the guard leaves. It can't be
+        // targeted.
+        'extra-guard' => ['below_percent' => 50, 'guard_damage' => 20, 'guard_rounds' => 3],
+    ],
+
+    'holdouts' => [
+        // After City Hall (decisions 56 and 63), a freed player's patrol fights are holdouts: the same
+        // enemies, grown to the player's level as always, at fight_percent of their health and
+        // Attack, and a win pays pay_percent of the enemy's XP and supplies before the risk's pay.
+        // Defense stays. They fight at two-thirds, so a careful player loses clearly fewer days. A
+        // win pays 88%, not two-thirds: the days a careful player no longer loses add only a few
+        // more wins, so at two-thirds a freed day would earn about 70% to 85% of a day before. At 88% a
+        // day's XP and supplies land within 10% of what they were at level 10 before City Hall, on
+        // every risk. Tuned with bin/simulate runs (docs/decisions.md, Phase 4, prompt 3).
+        'fight_percent' => 67,
+        'pay_percent' => 88,
     ],
 
     // The safehouse board (decision 52). This many jobs go up at 0400 each game day, the same for
@@ -416,7 +466,7 @@ return [
     // The second wind (decision 53). Used while out until 0400 after a loss, it puts the player back on
     // their feet at this percent of full health and lifts the lock. Carried supplies stay lost. One a
     // game day. Every full_boards-th day the player finishes every job on the board gives one, every
-    // tenth since decision 61, and Phase 4, prompt 3 gives one for each boss win. A player holds at
+    // tenth since decision 61, and each boss win gives one (decision 62). A player holds at
     // most most_held. The balance targets are measured without it.
     'second_wind' => [
         'health_percent' => 50,

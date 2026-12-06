@@ -15,6 +15,7 @@ declare(strict_types=1);
  * @var string $reset The next daily reset, like "0400 EST".
  * @var int $briefingsHad How many of Harlan's briefings the player has had.
  * @var int $firstBriefingLevel The level of Harlan's first briefing.
+ * @var list<array{label: string, href: string, note: string}> $replays The win scenes and the closing card, to replay.
  * @var list<string> $intel Every intel line the player has found, in the order they found them.
  * @var array{name: string, line: string, jobs: list<array{line: string, progress: int, count: int, pay: int, done: bool}>, reset: string} $board
  *     The day's board. See partials/board.php.
@@ -76,6 +77,7 @@ $bodyHtml .= $view->render('partials/second-winds-held', $winds);
 $bodyHtml .= $view->render('partials/harlans-corner', [
     'briefingsHad' => $briefingsHad,
     'firstBriefingLevel' => $firstBriefingLevel,
+    'replays' => $replays,
     'intel' => $intel,
 ]);
 

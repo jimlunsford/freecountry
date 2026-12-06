@@ -872,7 +872,13 @@ a.tabbar__item:active {
   white-space: nowrap;
 }
 
-.log__value.is-damage {
+.log__value.is-damage,
+.log__value.is-warning {
+  color: var(--color-threat);
+}
+
+/* A boss's warning: the word "Warning" in the threat color, and its line in it too. */
+.log__line.is-warning {
   color: var(--color-threat);
 }
 
@@ -1789,6 +1795,16 @@ select.input {
 
 .gear-item__note {
   color: var(--color-text-muted);
+}
+
+/* Boss gear has its own art, 16:9 like a scene. */
+.gear-item__art {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: var(--edge-strong);
 }
 
 .changes {

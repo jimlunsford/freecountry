@@ -6,7 +6,8 @@ declare(strict_types=1);
  * The town: the player's day at a glance with Stash all under it, the way to the safehouse board
  * with how many of the day's jobs are done, Harlan's orders and Starikov's loudspeaker line for the
  * game day, and the ways out: patrol, the aid station and Dutch's shop, the scavenger. While the
- * player is out until 0400, the second wind's button, if they hold one.
+ * player is out until 0400, the second wind's button, if they hold one. The art and the voices
+ * follow the player's story: after Bakalar, and once Columbus is free.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
@@ -16,9 +17,12 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\Town\TownRefusal|null $aidBlocked Why no heal can happen now, if so.
  * @var \FreeCountry\Game\Town\TownRefusal|null $stashBlocked Why nothing can be stashed now, if so.
  * @var array{kind: string, text: string}|null $flash
- * @var array{speaker: string, standing: string, current: string|null, due: array{story: int, briefing: int, note: string|null}|null, bakalar: bool} $orders
+ * @var array{speaker: string, standing: string, current: string|null, due: array{story: int, briefing: int, note: string|null}|null, run: array{label: string, href?: string, post?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}|null, closing: string|null} $orders
  *     Harlan's panel. See partials/orders.php.
- * @var array{speaker: string, line: string} $broadcast Starikov's loudspeaker line for the game day.
+ * @var array{title: string, speaker: string, line: string, art: string} $broadcast The loudspeaker line for the
+ *     game day, or the freed town's line.
+ * @var string $art The town's art: it changes after each boss.
+ * @var string $artAlt
  * @var array{name: string, done: int, jobs: int} $board The safehouse board's name and how many of the
  *     day's jobs are done. See partials/board-link.php.
  * @var array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null $boardNews
@@ -60,10 +64,10 @@ $bodyHtml .= $view->render('partials/orders', $orders);
 $bodyHtml .= $view->render('partials/voice', [
     'id' => 'loudspeaker-title',
     'headingLevel' => 2,
-    'title' => 'Loudspeaker',
+    'title' => $broadcast['title'],
     'speaker' => $broadcast['speaker'],
     'line' => $broadcast['line'],
-    'art' => 'portrait-starikov',
+    'art' => $broadcast['art'],
 ]);
 
 if ($devTools) {
@@ -76,8 +80,8 @@ if ($devTools) {
 <?= $view->scene([
     'kicker' => $player->name . ', ' . $player->background->label(),
     'heading' => 'Town',
-    'art' => 'scene-town',
-    'artAlt' => 'A small town at dusk. Smoke rises behind the rooftops.',
+    'art' => $art,
+    'artAlt' => $artAlt,
     'hud' => ['Live', 'Feed 01', 'Columbus IN', $feedTime . ' ' . $feedZone],
     'live' => true,
     'bodyHtml' => $bodyHtml,

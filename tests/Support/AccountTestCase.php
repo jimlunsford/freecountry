@@ -99,7 +99,7 @@ abstract class AccountTestCase extends DatabaseTestCase
             $stories->setStep($id, 0, 0, $this->now);
         } elseif ($story === StoryStart::Done) {
             $stories->setStep($id, $stories->rules()->briefingCount(), count($stories->rules()->book()->sets), $this->now);
-            $stories->setBakalarBeaten($id, true, $this->now);
+            $stories->setBeaten($id, true, false, $this->now);
         }
 
         $player = $players->find($id);

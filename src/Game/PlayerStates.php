@@ -29,24 +29,24 @@ use FreeCountry\Support\Time;
  * The daily reset needs no scheduled job. The first time the game sees a player in a new game
  * day, current() rolls their day over: patrols refill, health goes to full and the
  * out-until-0400 lock lifts. Supplies stay, carried and stashed. A player who skips days rolls
- * over once, straight to today. A fight left open keeps the player's health as it was: waiting
- * for the reset never dodges a loss.
+ * over once, straight to today. A fight or a boss run left open keeps the player's health as it
+ * was: waiting for the reset never dodges a loss.
  *
  * Natural healing needs no scheduled job either. health_at, the healing clock, holds when health
  * last changed, and every read adds the health that has come back since, at the rate in
  * config/balance.php. Nothing is stored until the player's state is next saved, which keeps the
- * part of a point still on its way. Health doesn't come back while a fight is open or while the
- * player is out until 0400: the clock starts again from the next save.
+ * part of a point still on its way. Health doesn't come back while a fight or a boss run is open,
+ * or while the player is out until 0400: the clock starts again from the next save.
  *
  * A player's numbers come from their level, their background and the gear they wear, which every
  * read takes from player_gear (Inventories). The first read gives a player without gear on their
  * starting gear: Dutch's weapon and armor for their level's tier.
  *
- * Patrols, the aid station, the stash and gear change the day inside a transaction: lock() reads
- * the row and holds it, save() writes it back. lock() locks the player's game day, then their
- * patrol, then their gear, the order every action locks them in. The methods below save() are the
- * dev tools. Each one starts by rolling the day over, if one is due, so a tool never works on
- * yesterday's state.
+ * Patrols, boss runs, the aid station, the stash and gear change the day inside a transaction:
+ * lock() reads the row and holds it, save() writes it back. lock() locks the player's game day,
+ * then their patrol, then their boss run, then their gear, the order every action locks them in.
+ * The methods below save() are the dev tools. Each one starts by rolling the day over, if one is
+ * due, so a tool never works on yesterday's state.
  */
 final class PlayerStates
 {
@@ -54,11 +54,12 @@ final class PlayerStates
         . ' out_until_reset, drop_next_win, captured_on';
 
     /**
-     * Health at the reset: full, unless a fight is open. The reset UPDATEs pass full health
-     * where the "?" is.
+     * Health at the reset: full, unless a fight or a boss run is open. The reset UPDATEs pass full
+     * health where the "?" is.
      */
     private const RESET_HEALTH = 'IF(EXISTS (SELECT 1 FROM patrols WHERE patrols.player_id = player_state.player_id'
-        . " AND patrols.status = 'fight'), health, ?)";
+        . " AND patrols.status = 'fight') OR EXISTS (SELECT 1 FROM player_runs WHERE player_runs.player_id = player_state.player_id"
+        . " AND player_runs.status = 'open'), health, ?)";
 
     /**
      * What the reset sets, after the game day. The placeholders take full health, the time, the new
@@ -105,13 +106,14 @@ final class PlayerStates
     {
         $row = $this->freshRow($playerId, $now, false);
 
-        return $this->state($row, $this->fightOpen($playerId, false), $now);
+        return $this->state($row, $this->fightOpen($playerId, false), $this->run($playerId, false), $now);
     }
 
     /**
      * Like current(), but the row stays locked until the transaction ends, so nothing else can
-     * change the player's day in between. The player's patrol row and gear are locked too, after
-     * it, the order every action locks them in. Call it inside Database::transaction(), then save().
+     * change the player's day in between. The player's patrol row, boss run and gear are locked too,
+     * after it, the order every action locks them in. Call it inside Database::transaction(), then
+     * save().
      */
     public function lock(int $playerId, \DateTimeInterface $now): PlayerState
     {
@@ -119,8 +121,9 @@ final class PlayerStates
         $row = $this->freshRow($playerId, $now, false);
         $this->inventories()->of($playerId, $this->level($row), $now);
         $row = $this->freshRow($playerId, $now, true);
+        $fightOpen = $this->fightOpen($playerId, true);
 
-        return $this->state($row, $this->fightOpen($playerId, true), $now, true);
+        return $this->state($row, $fightOpen, $this->run($playerId, true), $now, true);
     }
 
     /**
@@ -487,6 +490,26 @@ final class PlayerStates
     }
 
     /**
+     * Where the player's boss run stands: open, and whether a win's boss gear waits for room in the
+     * pack. Reads and locks the run row when asked, after the patrol row, the order every action
+     * locks them in.
+     *
+     * @return array{open: bool, gearWaiting: bool}
+     */
+    private function run(int $playerId, bool $forUpdate): array
+    {
+        $row = $this->db->fetchOne(
+            'SELECT status, gear_status FROM player_runs WHERE player_id = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
+            [$playerId],
+        );
+
+        return [
+            'open' => $row !== null && Row::string($row, 'status') === 'open',
+            'gearWaiting' => $row !== null && Row::nullableString($row, 'gear_status') === 'waiting',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function row(int $playerId, bool $forUpdate = false): ?array
@@ -511,10 +534,12 @@ final class PlayerStates
      * limits, so lowering a limit never shows a player more than full before their next new day.
      *
      * @param array<string, mixed> $row
+     * @param array{open: bool, gearWaiting: bool} $run Where the player's boss run stands.
      * @param bool $forUpdate Lock the player's gear too.
      */
-    private function state(array $row, bool $fightOpen, \DateTimeInterface $now, bool $forUpdate = false): PlayerState
+    private function state(array $row, bool $fightOpen, array $run, \DateTimeInterface $now, bool $forUpdate = false): PlayerState
     {
+        $runOpen = $run['open'];
         $playerId = Row::int($row, 'player_id');
         $inventory = $this->inventories()->of($playerId, $this->level($row), $now, $forUpdate);
         $stats = $this->stats($playerId, $this->level($row), $inventory->loadout());
@@ -523,7 +548,7 @@ final class PlayerStates
         $outUntilReset = Row::int($row, 'out_until_reset') === 1;
 
         $healingSince = null;
-        if (!$fightOpen && !$outUntilReset && $health < $maxHealth) {
+        if (!$fightOpen && !$runOpen && !$outUntilReset && $health < $maxHealth) {
             $clock = Row::time($row, 'health_at');
             $healing = $this->healing();
             $gained = min($maxHealth - $health, $healing->naturalHealing($now->getTimestamp() - $clock->getTimestamp(), $maxHealth));
@@ -550,6 +575,8 @@ final class PlayerStates
             Row::int($row, 'fights_won'),
             Row::int($row, 'drop_next_win') === 1,
             Row::nullableString($row, 'captured_on'),
+            $runOpen,
+            $run['gearWaiting'],
         );
     }
 }

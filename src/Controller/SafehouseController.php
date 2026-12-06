@@ -13,6 +13,7 @@ use FreeCountry\Game\DailyLine;
 use FreeCountry\Game\Patrol\Patrols;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Game\Story\PlayerStory;
 use FreeCountry\Game\Town\Stash;
 use FreeCountry\Game\Town\StashMove;
 use FreeCountry\Game\Town\TownRefusal;
@@ -21,13 +22,15 @@ use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
 use FreeCountry\View\BoardText;
+use FreeCountry\View\RunText;
 use FreeCountry\View\StoryText;
 use FreeCountry\View\View;
 
 /**
  * The Safehouse tab: the stash, the board with the day's jobs, the second winds the player holds,
- * then Harlan's corner, with every briefing the player has had to replay and every intel line they
- * have found, in order. The radio net and the rest come in Phase 5.
+ * then Harlan's corner, with every briefing the player has had to replay, the win scene of every boss
+ * they have beaten and the closing card once Columbus is free, and every intel line they have
+ * found, in order. The radio net and the rest come in Phase 5.
  *
  *   GET  /safehouse            The stash, what is carried and what is stashed, the board, the second
  *                              winds and Harlan's corner.
@@ -99,13 +102,36 @@ final class SafehouseController
                 'fullBoards' => $board->fullBoards,
                 'every' => $rules->windEvery,
             ],
-            'blocked' => $this->stash->blocked($this->patrols->latest($player->id)),
+            'blocked' => $this->stash->blocked($state, $this->patrols->latest($player->id)),
             'briefingsHad' => $story->briefingsHad,
             'firstBriefingLevel' => $this->patrols->stories()->rules()->briefingLevel(1),
+            'replays' => $this->replays($story),
             'intel' => array_map($this->storyText->intel(...), $story->found),
             'reset' => $reset,
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));
+    }
+
+    /**
+     * The win scenes of the bosses the player has beaten, and the closing card once Columbus is free,
+     * for Harlan's corner. A replay pays nothing.
+     *
+     * @return list<array{label: string, href: string, note: string}>
+     */
+    private function replays(PlayerStory $story): array
+    {
+        $rules = $this->patrols->stories()->rules();
+        $replays = [];
+        foreach ($rules->book()->runs as $run) {
+            if ($rules->beaten($story, $run)) {
+                $replays[] = ['label' => RunText::name($run), 'href' => RunController::wonUrl($run, 1), 'note' => 'Replay the win.'];
+            }
+        }
+        if ($rules->freed($story) && $rules->book()->closing !== null) {
+            $replays[] = ['label' => 'Columbus', 'href' => '/run/closing', 'note' => 'Replay the closing card.'];
+        }
+
+        return $replays;
     }
 
     /**

@@ -124,7 +124,9 @@ foreach ($pack as $owned) {
             $wearable
                 ? ['label' => 'Wear', 'href' => '/gear/swap?slot=' . $item->slot->value]
                 : ['label' => 'Wear', 'disabled' => true, 'note' => sprintf('Level %d needed', $item->level)],
-            ['label' => 'Leave', 'href' => '/gear/leave?item=' . $owned->id],
+            $item->isBoss()
+                ? ['label' => 'Leave', 'disabled' => true, 'note' => GearRefusal::BossGear->note()]
+                : ['label' => 'Leave', 'href' => '/gear/leave?item=' . $owned->id],
         ],
     };
     $bodyHtml .= $view->render('partials/gear-item', [

@@ -15,11 +15,15 @@ declare(strict_types=1);
  * @var bool $packFull
  * @var \FreeCountry\Game\Gear\Inventory $inventory
  * @var \FreeCountry\View\GearText $text
+ * @var string|null $back Where a Leave comes back to: "result", the default, or "run" for boss gear.
+ * @var string|null $title The panel's title: "Drop", the default, or "Boss gear".
  */
 
 use FreeCountry\Game\Gear\GearRefusal;
 use FreeCountry\Game\Patrol\DropStatus;
 
+$back ??= 'result';
+$title ??= 'Drop';
 [$tag, $done] = match ($status) {
     DropStatus::Waiting => ['New', ''],
     DropStatus::Worn => ['Worn', 'You wear it now.'],
@@ -29,7 +33,7 @@ use FreeCountry\Game\Patrol\DropStatus;
 ?>
 <section class="panel drop" aria-labelledby="drop-title">
   <div class="panel__head">
-    <h2 class="label" id="drop-title">Drop</h2>
+    <h2 class="label" id="drop-title"><?= e($title) ?></h2>
     <span class="badge badge--loot"><?= e($tag) ?></span>
   </div>
   <div class="panel__body gear-list">
@@ -50,7 +54,9 @@ use FreeCountry\Game\Patrol\DropStatus;
         <span class="make-room__name"><?= e($text->name($owned->item)) ?></span>
         <span class="make-room__adds readout"><?= e($text->adds($owned->item)) ?></span>
         <?= $view->render('partials/gear-buttons', ['buttons' => [
-            ['label' => 'Leave', 'href' => '/gear/leave?item=' . $owned->id . '&back=result'],
+            $owned->item->isBoss()
+                ? ['label' => 'Leave', 'disabled' => true, 'note' => GearRefusal::BossGear->note()]
+                : ['label' => 'Leave', 'href' => '/gear/leave?item=' . $owned->id . '&back=' . $back],
         ]]) ?>
       </li>
 <?php endforeach ?>

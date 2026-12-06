@@ -100,8 +100,8 @@ final class ArmoryTest extends TestCase
     {
         $armory = self::armory();
 
-        self::assertCount(2 * 5 + 2 * 5 * 6 + 11, $armory->items(), "Dutch's 10, the sides' 60 and 11 kit grades.");
-        self::assertSame(array_keys(Catalog::load(self::ROOT . '/config')->gearItems()), array_keys($armory->items()));
+        self::assertCount(2 * 5 + 2 * 5 * 6 + 11 + 2, $armory->items(), "Dutch's 10, the sides' 60, 11 kit grades and the 2 pieces of boss gear.");
+        self::assertSame([...array_keys(Catalog::load(self::ROOT . '/config')->gearItems()), 'bakalar-weapon', 'city-hall-armor'], array_keys($armory->items()));
         self::assertSame('farm-shotgun', $armory->dutch(Slot::Weapon, 1)->id);
         self::assertSame('canvas-work-coat', $armory->dutch(Slot::Armor, 1)->id);
         self::assertSame('m4-carbine', $armory->dutch(Slot::Weapon, 5)->id);
@@ -109,6 +109,30 @@ final class ArmoryTest extends TestCase
         self::assertSame('breachers-armor', $armory->drop(Faction::LaLlave, Slot::Armor, 5)->id);
         self::assertSame($armory->dutch(Slot::Armor, 3), $armory->find('soft-vest'));
         self::assertNull($armory->find('no-such-item'));
+    }
+
+    public function testTheBossGearHasItsOwnNumbers(): void
+    {
+        $armory = self::armory();
+        $weapon = $armory->find('bakalar-weapon');
+        $armor = $armory->find('city-hall-armor');
+        self::assertNotNull($weapon);
+        self::assertNotNull($armor);
+
+        // Bakalar's weapon: a tier 5 drop's numbers, wearable at level 8 (decision 51).
+        $drop = $armory->drop(Faction::Russia, Slot::Weapon, 5);
+        self::assertSame([Slot::Weapon, 8, $drop->attack, 0, null, null], [$weapon->slot, $weapon->level, $weapon->attack, $weapon->defense, $weapon->tier, $weapon->faction]);
+        self::assertTrue($weapon->isBoss());
+        self::assertFalse($weapon->isDrop());
+        self::assertSame('boss-gear', $weapon->file);
+
+        // City Hall's armor: the best armor in Columbus, above any tier 5 drop, at level 10.
+        $best = max(array_map(static fn (Faction $faction): int => $armory->drop($faction, Slot::Armor, 5)->defense, Faction::cases()));
+        self::assertSame([Slot::Armor, 10, 0], [$armor->slot, $armor->level, $armor->attack]);
+        self::assertGreaterThan($best, $armor->defense);
+        self::assertTrue($armor->isBoss());
+        self::assertFalse($armory->dutch(Slot::Armor, 5)->isBoss());
+        self::assertFalse($drop->isBoss());
     }
 
     public function testEveryKitGradeIsAnItemWithItsLevelAndNumber(): void

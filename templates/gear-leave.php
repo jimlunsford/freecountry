@@ -10,7 +10,8 @@ declare(strict_types=1);
  * @var \FreeCountry\Account\Player $player
  * @var \FreeCountry\Game\PlayerState $state
  * @var \FreeCountry\Game\Gear\OwnedItem $item
- * @var string $back "gear", or "result" to go back to the result screen, to make room for a drop.
+ * @var string $back "gear", "result" to go back to the result screen, to make room for a drop, or
+ *     "run" to go back to the boss run's, to make room for the boss gear.
  * @var \FreeCountry\View\GearText $text
  * @var \FreeCountry\Game\Gear\GearRefusal|null $blocked Why gear can't change now: a fight or an event is open.
  * @var array{kind: string, text: string}|null $flash
@@ -21,7 +22,11 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
-$backUrl = $back === 'result' ? '/patrol/result' : '/gear';
+$backUrl = match ($back) {
+    'result' => '/patrol/result',
+    'run' => '/run',
+    default => '/gear',
+};
 
 $bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
 if ($blocked !== null) {

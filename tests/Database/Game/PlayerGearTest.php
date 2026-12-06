@@ -365,10 +365,10 @@ final class PlayerGearTest extends AccountTestCase
 
         $this->assertRefused(GearRefusal::FightOpen, fn () => $this->gear()->wear($this->playerId, $pistol, 'makarov-pm', $shotgun->id, $this->now));
         $this->assertRefused(GearRefusal::FightOpen, fn () => $this->gear()->leave($this->playerId, $pistol, 'makarov-pm', $this->now));
-        self::assertSame(GearRefusal::FightOpen, $this->gear()->blocked($this->patrols()->latest($this->playerId)));
+        self::assertSame(GearRefusal::FightOpen, $this->gear()->blocked($this->state(), $this->patrols()->latest($this->playerId)));
 
         $this->win($fight, self::NO_DROP);
-        self::assertNull($this->gear()->blocked($this->patrols()->latest($this->playerId)));
+        self::assertNull($this->gear()->blocked($this->state(), $this->patrols()->latest($this->playerId)));
 
         $this->dice->then(1, 1);
         $this->patrols()->start($this->playerId, 1, Risk::Patrol, $this->now);

@@ -6,14 +6,20 @@ namespace FreeCountry\Game\Combat;
 
 /**
  * One fight as it stands: the enemy, its numbers and health, the round, what the player has set up
- * for their next Attack, whether the player moves first, and the log so far.
+ * for their next Attack, whether the player moves first, and the log so far. A fight of a boss run
+ * also says that Fall back is off, and a boss fight carries its signature move (BossTurns). A
+ * patrol fight after City Hall says it is a holdout.
  *
  * The enemy's numbers are copied in when the fight starts, so a balance change never changes a
  * fight that is already open. The player's health and supplies live in their game day, not here.
- * The fight is stored as JSON with its patrol, so a reload shows the same fight.
+ * The fight is stored as JSON with its patrol, or with the player's run, so a reload shows the same
+ * fight.
  *
  * The setup is stored as two flags, aimed and steady, so a release from before the steady shot can
  * still read a fight: it reads aimed and skips steady, and a steady shot it plays is a plain one.
+ * The keys added since (no_fall_back, holdout and boss) are left out when they say nothing new, and
+ * a release that doesn't know them skips them: a holdout it reads is a fight like any other, with
+ * the holdout's numbers.
  */
 final class Fight
 {
@@ -25,6 +31,11 @@ final class Fight
      * @param bool $firstMove True when the player moves first: the enemy doesn't act in round one.
      *     The cop's bonus, rolled when the fight starts and kept with it, so a reload never
      *     rolls again.
+     * @param bool $noFallBack True in a boss run's fights: Fall back is off (decision 49).
+     * @param bool $holdout True for a holdout after City Hall (decision 63): the enemy came at the
+     *     holdouts' share of its numbers, and a win pays their share.
+     * @param BossTurns|null $boss A boss's signature move and where it stands. Null for every
+     *     other fight.
      */
     public function __construct(
         public readonly string $enemyId,
@@ -36,7 +47,48 @@ final class Fight
         public readonly int $seed,
         public readonly array $log,
         public readonly bool $firstMove = false,
+        public readonly bool $noFallBack = false,
+        public readonly bool $holdout = false,
+        public readonly ?BossTurns $boss = null,
     ) {
+    }
+
+    /**
+     * The same fight with its boss's turns changed: the dev tools' "next boss turn is the
+     * signature move".
+     */
+    public function withBoss(?BossTurns $boss): self
+    {
+        return new self(
+            $this->enemyId,
+            $this->enemy,
+            $this->enemyHealth,
+            $this->round,
+            $this->setup,
+            $this->status,
+            $this->seed,
+            $this->log,
+            $this->firstMove,
+            $this->noFallBack,
+            $this->holdout,
+            $boss,
+        );
+    }
+
+    /**
+     * True when the boss warned on its last turn: its strike comes on its next.
+     */
+    public function warned(): bool
+    {
+        return $this->isOpen() && ($this->boss->warned ?? false);
+    }
+
+    /**
+     * The rounds the boss's guard still fires, 0 when it isn't in the fight.
+     */
+    public function guardLeft(): int
+    {
+        return $this->isOpen() ? ($this->boss->guardLeft ?? 0) : 0;
     }
 
     /**
@@ -94,6 +146,9 @@ final class Fight
             'seed' => $this->seed,
             'log' => array_map(static fn (LogEntry $entry): array => $entry->toArray(), $this->log),
             'first_move' => $this->firstMove,
+            ...($this->noFallBack ? ['no_fall_back' => true] : []),
+            ...($this->holdout ? ['holdout' => true] : []),
+            ...($this->boss === null ? [] : ['boss' => $this->boss->toArray()]),
         ];
     }
 
@@ -118,7 +173,12 @@ final class Fight
         $log = $data['log'] ?? null;
         // A fight stored before the cop's first move existed has no first_move: nobody moved first.
         $firstMove = $data['first_move'] ?? false;
-        if (!is_string($enemy) || $status === null || !is_bool($aimed) || !is_bool($steady) || !is_array($log) || !is_bool($firstMove)) {
+        // Left out when false, and in every fight stored before the boss runs.
+        $noFallBack = $data['no_fall_back'] ?? false;
+        $holdout = $data['holdout'] ?? false;
+        $boss = $data['boss'] ?? null;
+        if (!is_string($enemy) || $status === null || !is_bool($aimed) || !is_bool($steady) || !is_array($log) || !is_bool($firstMove)
+            || !is_bool($noFallBack) || !is_bool($holdout) || ($boss !== null && !is_array($boss))) {
             throw new \UnexpectedValueException('A stored fight is missing a field.');
         }
         if ($aimed && $steady) {
@@ -153,6 +213,9 @@ final class Fight
             self::int($data, 'seed'),
             $entries,
             $firstMove,
+            $noFallBack,
+            $holdout,
+            $boss === null ? null : BossTurns::fromArray($boss),
         );
     }
 

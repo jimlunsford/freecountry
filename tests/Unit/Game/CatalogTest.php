@@ -6,6 +6,7 @@ namespace FreeCountry\Tests\Unit\Game;
 
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\CatalogException;
+use FreeCountry\Game\Combat\SignatureMove;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Slot;
@@ -354,6 +355,16 @@ final class CatalogTest extends TestCase
         yield 'one guard' => [self::story(runs: ['first-run' => self::bossRun(guards: ['grunt'])]), 'runs: first-run: guards must list 2 enemy ids.'];
         yield 'a boss that is an enemy' => [self::story(runs: ['first-run' => self::bossRun(boss: 'grunt')]), 'the boss grunt is in config/enemies.php.'];
         yield 'unknown boss gear' => [self::story(runs: ['first-run' => self::bossRun(gear: 'boss-sword')]), 'runs: first-run: gear must name boss gear from boss_gear.'];
+        $places = 'runs: first-run: fights_after must list 3 whole numbers, 1 or more, rising or level: for each fight, the number of the card it follows.';
+        yield 'two fight places' => [self::story(runs: ['first-run' => self::bossRun(fightsAfter: [2, 4])]), $places];
+        yield 'a fight before the first card' => [self::story(runs: ['first-run' => self::bossRun(fightsAfter: [0, 4, 5])]), $places];
+        yield 'fight places out of order' => [self::story(runs: ['first-run' => self::bossRun(fightsAfter: [4, 2, 5])]), $places];
+        yield 'a fight place that is not a number' => [self::story(runs: ['first-run' => self::bossRun(fightsAfter: [2, '4', 5])]), $places];
+        yield 'fight places by key' => [self::story(runs: ['first-run' => self::bossRun(fightsAfter: ['first' => 2, 'second' => 4, 'boss' => 5])]), $places];
+        yield 'a run with no fight places' => [
+            self::story(runs: ['first-run' => array_diff_key(self::bossRun(), ['fights_after' => true])]),
+            'runs: first-run must hold guards, boss, fights_after, signature, gear, in that order, nothing else.',
+        ];
         yield 'boss kit' => [self::story(bossGear: ['boss-rifle' => 'kit']), 'boss_gear: boss-rifle must be a "weapon" or "armor".'];
         yield 'boss gear config/gear.php has' => [
             self::story(runs: ['first-run' => self::bossRun(gear: 'farm-shotgun')], bossGear: ['farm-shotgun' => 'weapon']),
@@ -390,8 +401,31 @@ final class CatalogTest extends TestCase
 
         self::assertSame(['set-1', 'set-2'], $story->setIds());
         self::assertSame(['briefing'], $story->briefings);
-        self::assertSame(['grunt', 'grunt'], $story->runs['first-run']->guards);
-        self::assertSame('warned-strike', $story->runs['first-run']->signature);
+        $run = $story->runs['first-run'];
+        self::assertSame(['grunt', 'grunt'], $run->guards);
+        self::assertSame(SignatureMove::WarnedStrike, $run->signature);
+        self::assertSame([2, 4, 5], $run->fightsAfter);
+
+        // Its steps: each card, with each fight right after the card it follows, and the boss last.
+        self::assertSame(5, $run->cards());
+        self::assertSame(8, $run->steps());
+        $steps = [];
+        for ($step = 0; $step < $run->steps(); $step++) {
+            $steps[] = $run->cardAt($step) !== null ? 'card ' . $run->cardAt($step) : 'fight ' . $run->fightAt($step);
+        }
+        self::assertSame(['card 1', 'card 2', 'fight 0', 'card 3', 'card 4', 'fight 1', 'card 5', 'fight 2'], $steps);
+        self::assertSame(['grunt', 'grunt', 'big-boss'], array_map($run->enemyOf(...), [0, 1, 2]));
+        self::assertTrue($run->isBoss(2));
+        self::assertFalse($run->isBoss(1));
+        self::assertSame(7, $run->fightStep(2));
+        self::assertSame(3, $run->cardStep(3));
+        self::assertNull($run->cardAt(8), 'Past the end.');
+        self::assertNull($run->fightAt(8));
+
+        // Two fights after one card: both follow it, in order.
+        $level = self::storyCatalog(self::story(runs: ['first-run' => self::bossRun(fightsAfter: [2, 2, 4])]))->story()->runs['first-run'];
+        self::assertSame([2, 3], [$level->fightStep(0), $level->fightStep(1)]);
+        self::assertSame(6, $level->fightStep(2));
     }
 
     /**
@@ -452,11 +486,12 @@ final class CatalogTest extends TestCase
 
     /**
      * @param list<string> $guards
+     * @param array<array-key, mixed> $fightsAfter
      * @return array<string, mixed>
      */
-    private static function bossRun(array $guards = ['grunt', 'grunt'], string $boss = 'big-boss', string $gear = 'boss-rifle'): array
+    private static function bossRun(array $guards = ['grunt', 'grunt'], string $boss = 'big-boss', string $gear = 'boss-rifle', array $fightsAfter = [2, 4, 5]): array
     {
-        return ['guards' => $guards, 'boss' => $boss, 'signature' => 'warned-strike', 'gear' => $gear];
+        return ['guards' => $guards, 'boss' => $boss, 'fights_after' => $fightsAfter, 'signature' => 'warned-strike', 'gear' => $gear];
     }
 
     /**

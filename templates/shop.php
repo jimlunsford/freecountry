@@ -23,7 +23,7 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\Shop\Offer $captured Today's captured piece.
  * @var list<\FreeCountry\Game\Shop\Offer> $available Dutch's own items the player's level can wear, in shelf order.
  * @var list<\FreeCountry\Game\Shop\Offer> $later Dutch's own items that need a higher level, in shelf order.
- * @var list<array{owned: \FreeCountry\Game\Gear\OwnedItem, paid: int, plain: int}> $sales The pack, with what Dutch pays for each item.
+ * @var list<array{owned: \FreeCountry\Game\Gear\OwnedItem, paid: int|null, plain: int|null}> $sales The pack, with what Dutch pays for each item: null for boss gear, which he doesn't buy.
  * @var int $mechanic The player's better trades, in percent: the mechanic's, or 0.
  * @var \FreeCountry\Game\Shop\ShopRefusal|null $blocked Why nothing can be bought or sold now.
  * @var array{kind: string, text: string}|null $flash
@@ -36,6 +36,7 @@ declare(strict_types=1);
 
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Shop\Offer;
+use FreeCountry\Game\Shop\ShopRefusal;
 
 $inventory = $state->inventory;
 
@@ -212,8 +213,9 @@ if ($sales === []) {
 } else {
     $bodyHtml .= '<ul class="shop-rows">';
     foreach ($sales as ['owned' => $owned, 'paid' => $paid, 'plain' => $plain]) {
-        $button = $blocked !== null
-            ? ['label' => 'Sell', 'disabled' => true, 'note' => $blocked->note()]
+        $refusal = $paid === null || $plain === null ? ShopRefusal::BossGear : $blocked;
+        $button = $refusal !== null
+            ? ['label' => 'Sell', 'disabled' => true, 'note' => $refusal->note()]
             : [
                 'label' => 'Sell',
                 'post' => '/shop/sell',
@@ -223,7 +225,7 @@ if ($sales === []) {
             . '<span class="shop-row__name">' . e($text->name($owned->item)) . '</span>'
             . $view->render('partials/gear-buttons', ['buttons' => [$button]])
             . '<span class="shop-row__adds readout">' . e($text->adds($owned->item)) . '</span>'
-            . '<span class="shop-row__price">' . e('Dutch pays ' . $priceText($paid, $plain)) . '</span>'
+            . '<span class="shop-row__price">' . e($paid === null || $plain === null ? ShopRefusal::BossGear->message($state->inventory->packSize) : 'Dutch pays ' . $priceText($paid, $plain)) . '</span>'
             . '</li>';
     }
     $bodyHtml .= '</ul>';

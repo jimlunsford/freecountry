@@ -85,12 +85,15 @@ final class ShopController
         $greeting = $player->background === Background::Mechanic ? 'walk_in_mechanic' : 'walk_in';
 
         $offers = array_map(fn (GearItem $item): Offer => $this->shop->offerFor($state, $item), $this->shop->shelf());
+        // Dutch doesn't buy boss gear, so it has no price.
         $sales = array_map(
-            fn (OwnedItem $owned): array => [
-                'owned' => $owned,
-                'paid' => $this->shop->offer($state, $owned->item),
-                'plain' => $this->shop->rules()->sellPrice($owned->item, 0),
-            ],
+            fn (OwnedItem $owned): array => $owned->item->isBoss()
+                ? ['owned' => $owned, 'paid' => null, 'plain' => null]
+                : [
+                    'owned' => $owned,
+                    'paid' => $this->shop->offer($state, $owned->item),
+                    'plain' => $this->shop->rules()->sellPrice($owned->item, 0),
+                ],
             $state->inventory->pack,
         );
 
@@ -109,7 +112,7 @@ final class ShopController
             'later' => array_values(array_filter($offers, static fn (Offer $offer): bool => !$offer->item->wearableAt($state->level))),
             'sales' => $sales,
             'mechanic' => $this->shop->tradePercent($state),
-            'blocked' => $this->shop->blocked($this->patrols->latest($player->id)),
+            'blocked' => $this->shop->blocked($state, $this->patrols->latest($player->id)),
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));
     }

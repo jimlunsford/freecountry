@@ -9,6 +9,7 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\SignatureMove;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
 use FreeCountry\Game\Gear\GearItem;
@@ -32,10 +33,15 @@ use FreeCountry\Game\Simulation\FightPlan;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
 use FreeCountry\Game\Simulation\RiskFights;
+use FreeCountry\Game\Simulation\RunPace;
+use FreeCountry\Game\Simulation\RunPlay;
+use FreeCountry\Game\Simulation\RunResults;
+use FreeCountry\Game\Simulation\RunSimulator;
 use FreeCountry\Game\Simulation\Sittings;
 use FreeCountry\Game\Simulation\StoryResults;
 use FreeCountry\Game\Simulation\TargetCheck;
 use FreeCountry\Game\Simulation\Targets;
+use FreeCountry\Game\Story\BossRun;
 use FreeCountry\Game\Story\StoryRules;
 
 /**
@@ -61,7 +67,7 @@ final class SimulateCommand
     /** The gear table plays these levels: what a drop and each kit grade do there. */
     public const GEAR_LEVELS = [1, 5, 10];
 
-    private const SECTIONS = ['fights', 'days', 'levels', 'careers', 'backgrounds', 'gear'];
+    private const SECTIONS = ['fights', 'days', 'levels', 'runs', 'careers', 'backgrounds', 'gear'];
 
     /** The largest count of fights per enemy, days per player or careers per player. */
     private const MAX_COUNT = 1000000;
@@ -69,7 +75,7 @@ final class SimulateCommand
     private const MAX_SEED = 2147483647;
 
     private const USAGE = <<<'TEXT'
-        Usage: bin/simulate [fights|days|levels|careers|backgrounds|gear] [--seed=N] [--fights=N] [--days=N] [--careers=N]
+        Usage: bin/simulate [fights|days|levels|runs|careers|backgrounds|gear] [--seed=N] [--fights=N] [--days=N] [--careers=N]
 
         Runs the simulators with the numbers in config/balance.php: all of them, or the one named.
         Prints the results as Markdown tables, then the targets.
@@ -80,18 +86,27 @@ final class SimulateCommand
           levels       A careful player's days at every level from 1 to 10, wearing Dutch's weapon,
                        armor and the best kit for the level, what Take cover saves them and when
                        they take it, and with no gear at levels 5 and 10.
+          runs         The bosses, and each boss run played whole by a careful player at the boss's
+                       level, with no background and with each: how often it is won and where it
+                       is lost, and the same for a player who ignores the warnings, bandages
+                       earlier while the guard fires, or is a level under. Then freed Columbus:
+                       days at the top level against holdouts, next to the same days before City
+                       Hall.
           careers      Careful players from level 1, day after day, buying their gear from Dutch:
                        the day they reach each level and wear each tier's gear, what they spend,
                        the same with drops, the drops they find in each tier, and the story pace:
                        the day each set of story events is found against the day its step's level
-                       comes, and how often and how long a briefing waits for its set. Then the
-                       safehouse board: how often each job is done, and the whole board.
+                       comes, and how often and how long a briefing waits for its set, the days
+                       each boss run takes and the day Columbus is freed. Then the safehouse
+                       board: how often each job is done, and the whole board.
           backgrounds  Each background's days at levels 1, 5 and 10.
           gear         What a drop and each kit grade do to a careful player's days at levels 1, 5
                        and 10.
           --seed=N     The seed for every die. The same seed gives the same results. Default 1.
-          --fights=N   Fights per enemy, at each level. Default 2000.
-          --days=N     Days per player, for each sitting pattern, level and background. Default 3000.
+          --fights=N   Fights per enemy, at each level, and runs of each boss run per player.
+                       Default 2000.
+          --days=N     Days per player, for each sitting pattern, level and background, and
+                       before and after City Hall. Default 3000.
           --careers=N  Careers per player. Default 200.
 
         Exits 1 when a target misses. A target out of reach doesn't count.
@@ -138,6 +153,7 @@ final class SimulateCommand
                 'fights' => $this->fights($balance, $catalog, $options['seed'], $options['fights']),
                 'days' => $this->days($balance, $catalog, $options['seed'], $options['days']),
                 'levels' => $this->levels($balance, $catalog, $options['seed'], $options['days']),
+                'runs' => $this->runs($balance, $catalog, $options['seed'], $options['fights'], $options['days']),
                 'careers' => $this->careers($balance, $catalog, $options['seed'], $options['careers']),
                 'backgrounds' => $this->backgrounds($balance, $catalog, $options['seed'], $options['days']),
                 default => $this->gear($balance, $catalog, $options['seed'], $options['days']),
@@ -440,6 +456,177 @@ final class SimulateCommand
     }
 
     /**
+     * The bosses, then each boss run played whole by the run simulator (decisions 48 and 49), $count
+     * times for each player: the careful player with no background and with each, the one who
+     * plays the signature move the other way, and the careful player a level under. Then freed
+     * Columbus: $days days at the top level against holdouts, next to the same days before City
+     * Hall (decision 63).
+     *
+     * @return list<TargetCheck>
+     */
+    private function runs(Balance $balance, Catalog $catalog, int $seed, int $count, int $days): array
+    {
+        $simulator = static fn (): RunSimulator => RunSimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed));
+        $runs = $simulator();
+        $bosses = $runs->bosses();
+        $story = $runs->story();
+        $combat = CombatRules::fromBalance($balance);
+        $armory = Armory::fromBalance($balance, $catalog);
+        $gearText = static function (string $id) use ($armory): string {
+            $item = $armory->find($id);
+
+            return $item === null ? $id : sprintf('%s: %s, level %d', $id, $item->slot === Slot::Weapon ? sprintf('%+d Attack', $item->attack) : sprintf('%+d Defense', $item->defense), $item->level);
+        };
+
+        $this->write($this->out, "\n## Boss runs\n\nThe bosses (decision 48). A run's two guards are their roles' numbers grown to the run's level, as on patrol, and pay nothing.\n"
+            . "A boss keeps its own numbers. Only a win pays (decision 62): the boss's XP and supplies, the boss gear and a second wind. Numbers are\n"
+            . "health, Attack and Defense.\n\n");
+        $this->write($this->out, self::table(
+            ['Run', 'Level', 'Guards', 'Boss', 'Win: XP, supplies', 'Signature move', 'Boss gear'],
+            array_map(static function (BossRun $run) use ($story, $bosses, $combat, $catalog, $gearText): array {
+                $level = $story->runLevel($run);
+                $boss = $bosses->boss($run);
+                $guards = array_map(static function (string $id) use ($combat, $catalog, $level): string {
+                    $enemy = $combat->enemy($catalog->enemy($id)->role, $level);
+
+                    return sprintf('%s %d, %d, %d', $id, $enemy->health, $enemy->attack, $enemy->defense);
+                }, $run->guards);
+
+                return [
+                    $run->id,
+                    (string) $level,
+                    implode('; ', $guards),
+                    sprintf('%s %d, %d, %d', $run->boss, $boss->health, $boss->attack, $boss->defense),
+                    sprintf('%d, %d', $boss->xp, $boss->supplies),
+                    $run->signature->value,
+                    $gearText($run->gear),
+                ];
+            }, $runs->runs()),
+            ['left', 'right', 'left', 'left', 'right', 'left', 'left'],
+        ));
+
+        $moves = [];
+        foreach ($runs->runs() as $run) {
+            $signature = $bosses->signature($run);
+            $moves[$run->signature->value] = match ($run->signature) {
+                SignatureMove::WarnedStrike => sprintf(
+                    'warned-strike: on %d%% of the boss\'s turns it warns, in place of its attack, and on its next turn it strikes: a hit that can\'t miss, '
+                    . 'with %d%% of a hit\'s damage. Take cover on that round blocks %d%% of it.',
+                    $signature->warnPercent,
+                    $signature->strikePercent,
+                    $signature->coverBlockPercent,
+                ),
+                SignatureMove::ExtraGuard => sprintf(
+                    'extra-guard: the first time the boss is under %d%% of its full health on its turn, it calls a guard, once a fight. For %d rounds '
+                    . 'the guard fires too, %d a round, a hit that can\'t miss and that cover doesn\'t stop. Then it leaves. It can\'t be targeted.',
+                    $signature->belowPercent,
+                    $signature->guardRounds,
+                    $signature->guardDamage,
+                ),
+            };
+        }
+        $this->write($this->out, "\n" . implode("\n", array_map(static fn (string $line): string => wordwrap($line, 140, "\n"), $moves)) . "\n");
+
+        $this->write($this->out, sprintf(
+            "\n%s runs of each boss run per player, each from full health, played whole by the game's own fight code: the two guards, then the boss,\n"
+            . "back to back (decision 49). Health carries from fight to fight, Bandages work and cost supplies, and Fall back is off. The careful player\n"
+            . "starts at the boss's level in Dutch's weapon and armor for it and the best kit (decision 44), with each earlier run's boss gear on where\n"
+            . "it beats Dutch's (decision 51), carrying %d bandages' worth of supplies. They play each fight by its fight plan (decision 46) and the\n"
+            . "bandage rule, and Take cover on a warned round. Lost to is the share of all runs lost in each fight. Health left is after a win, in\n"
+            . "percent of full health. Bandages and Rounds are a run's, on average.\n\n",
+            Targets::number($count, 0),
+            RunSimulator::BANDAGES,
+        ));
+        $careful = [];
+        $rows = [];
+        foreach ($runs->runs() as $run) {
+            $players = [[RunPlay::Careful, null, 0]];
+            foreach (Background::cases() as $background) {
+                $players[] = [RunPlay::Careful, $background, 0];
+            }
+            foreach ([RunPlay::IgnoresWarnings, RunPlay::EarlyBandage] as $play) {
+                if ($play->meets($run->signature)) {
+                    $players[] = [$play, null, 0];
+                }
+            }
+            $players[] = [RunPlay::Careful, null, -1];
+
+            foreach ($players as [$play, $background, $offset]) {
+                $result = $simulator()->many($run, $count, $background, $offset, $play);
+                if ($play === RunPlay::Careful && $offset === 0) {
+                    $careful[$run->id][] = $result;
+                }
+                $maxHealth = $runs->stats($run, $background, $offset)->maxHealth;
+                $rows[] = [
+                    $run->id,
+                    implode(', ', array_filter(
+                        [$play->label(), $background === null ? null : strtolower($background->label()), $offset === 0 ? null : 'a level under'],
+                        static fn (?string $part): bool => $part !== null,
+                    )),
+                    (string) $result->level,
+                    Targets::percent($result->winRate()),
+                    implode(', ', array_map(static fn (int $fight): string => Targets::percent($result->lostRate($fight)), range(0, BossRun::FIGHTS - 1))),
+                    Targets::number($result->healthLeft($maxHealth), 0),
+                    Targets::number($result->bandagesPerRun(), 2),
+                    Targets::number($result->roundsPerRun(), 1),
+                ];
+            }
+        }
+        $this->write($this->out, self::table(
+            ['Run', 'Player', 'Level', 'Won', 'Lost to: guard 1, guard 2, boss', 'Health left', 'Bandages', 'Rounds'],
+            $rows,
+            ['left', 'left', 'right', 'right', 'right', 'right', 'right', 'right'],
+        ));
+
+        $all = $runs->runs();
+        $first = $all[0] ?? throw new \LogicException('config/story.php records no boss run.');
+        $last = $all[count($all) - 1];
+        $level = PlayerRules::fromBalance($balance)->levels()->maxLevel;
+        $before = $runs->loadout($last, $level);
+        $won = $armory->find($last->gear);
+        $after = $won === null ? $before : $before->with($won);
+        $holdouts = $bosses->holdouts;
+        $was = [];
+        $now = [];
+        foreach (PlayStyle::cases() as $style) {
+            $was[$style->value] = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))->run($style, $days, Sittings::One, $level, null, $before);
+            $now[$style->value] = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))->run($style, $days, Sittings::One, $level, null, $after, true);
+        }
+        $this->write($this->out, sprintf(
+            "\n### Freed Columbus\n\n%s days per player at level %d, in one sitting, played as in Every level, before City Hall and in freed Columbus (decision 63).\n"
+            . "Before, the player wears Dutch's weapon and armor for the level and the best kit, with %s's gear where it beats Dutch's. In freed Columbus\n"
+            . "they wear %s's gear too, and every patrol fight is a holdout: the same enemies at %d%% of their health and Attack, paying %d%% of what\n"
+            . "they pay at the risk. Supplies are what a day earned. Change is freed Columbus against before.\n\n",
+            Targets::number($days, 0),
+            $level,
+            $first->id,
+            $last->id,
+            $holdouts->fightPercent,
+            $holdouts->payPercent,
+        ));
+        $change = static fn (float $now, float $was): string => $was > 0 ? sprintf('%+.1f%%', 100 * ($now / $was - 1)) : 'none';
+        $this->write($this->out, self::table(
+            ['Player', 'Days lost: before, freed', 'XP a day: before, freed', 'Change', 'Supplies a day: before, freed', 'Change'],
+            array_map(static function (PlayStyle $style) use ($was, $now, $change): array {
+                $before = $was[$style->value];
+                $after = $now[$style->value];
+
+                return [
+                    $style->label(),
+                    sprintf('%s, %s', Targets::percent($before->lossRate()), Targets::percent($after->lossRate())),
+                    sprintf('%s, %s', Targets::number($before->perDay($before->xp), 0), Targets::number($after->perDay($after->xp), 0)),
+                    $change($after->perDay($after->xp), $before->perDay($before->xp)),
+                    sprintf('%s, %s', Targets::number($before->perDay($before->suppliesEarned), 0), Targets::number($after->perDay($after->suppliesEarned), 0)),
+                    $change($after->perDay($after->suppliesEarned), $before->perDay($before->suppliesEarned)),
+                ];
+            }, PlayStyle::cases()),
+            ['left', 'right', 'right', 'right', 'right', 'right'],
+        ));
+
+        return [...Targets::runs($careful), ...Targets::holdouts($was, $now)];
+    }
+
+    /**
      * Careers from level 1 for each player: buying all their gear from Dutch, as the targets
      * assume, then the same with drops.
      *
@@ -614,6 +801,7 @@ final class SimulateCommand
             ...Targets::prices($results, $shop, $armory),
             ...Targets::drops($results, $gear->tiers()),
             ...Targets::story($results),
+            ...Targets::runPace($results),
             ...Targets::board($results, $board->windEvery),
         ];
     }
@@ -640,9 +828,15 @@ final class SimulateCommand
             "\nThe safehouse board, in the careers above (decisions 52 and 53). Each game day puts up %d of the %d jobs, the same for everyone,\n"
             . "and each job counts that day only. Done is the share of the days a job was up that it was done. The careful player plays as before.\n"
             . "When an open job asks for a move, they make it once a fight until it is done: an aimed shot, a steady shot, a fight with no\n"
-            . "Bandage. They never use a second wind.\n\n",
+            . "Bandage. They never use a second wind. The board counts the days with no boss run: a lost run ends the day before its first\n"
+            . "patrol, so the board can't fill. Days a career it leaves out, on average: %s.\n\n",
             $rules->boardSize,
             count($rules->jobs()),
+            implode(', ', array_map(
+                static fn (string $label, BoardResults $board): string => sprintf('%s %s', $label, Targets::number($board->runDays, 1)),
+                array_keys($boards),
+                array_values($boards),
+            )),
         ));
         $this->write($this->out, self::table(
             ['Job', 'Count', 'Pays', ...array_map(static fn (string $label): string => 'Done, ' . $label, array_keys($boards))],
@@ -681,7 +875,9 @@ final class SimulateCommand
 
     /**
      * The story pace in the careers that buy from Dutch: for each step, the day its set was found
-     * against the day its level came, and how often and how long the step waited for its set.
+     * against the day its level came, and how often and how long the step waited for its set. Then
+     * the boss runs: the days each was tried, the days from its opening to its win, and the day
+     * Columbus was freed.
      *
      * @param array<string, CareerResults> $results Keyed by play style.
      */
@@ -702,16 +898,14 @@ final class SimulateCommand
             . "story events is open, a patrol's event is a story event from it %d%% of the time. Once the player has the level the next step waits\n"
             . "on, every patrol is a story event until the set is found. The steps are Harlan's briefings at levels %s,\n"
             . "each opened as soon as it is due and its drop carried, then City Hall at level %d, once Bakalar is beaten and the last set found.\n"
-            . "Until Phase 4, prompt 3 builds the run, Bakalar is beaten %d days after the last briefing. Set is the day the step's set was\n"
-            . "complete, Level the day its level came, on average. Waits is how often the level came first, and Wait how long the step then waited\n"
-            . "for its set, in days, on average and at most. Days count from the start of day 1, and each of the day's %d patrols takes an equal\n"
-            . "part of it. A career that reaches the top level before the last set plays on until it has it, to see City Hall's wait, and nothing\n"
-            . "else counts those days. Harlan's drops come to %d supplies, and the careers above count them as earned. Paid a career, on average:\n"
-            . "%s.\n\n",
+            . "Set is the day the step's set was complete, Level the day its level came, on average. Waits is how often the level came first, and\n"
+            . "Wait how long the step then waited for its set, in days, on average and at most. Days count from the start of day 1, and each of the\n"
+            . "day's %d patrols takes an equal part of it. A career that reaches the top level before Columbus is freed plays on until it is, to\n"
+            . "see the runs and City Hall's wait, and nothing else counts those days. Harlan's drops come to %d supplies, and the careers above count\n"
+            . "them as earned. Paid a career, on average: %s.\n\n",
             $rules->sharePercent,
             implode(', ', $briefings),
             $rules->cityHallLevel,
-            $rules->simulatedBakalarDays,
             $patrolsPerDay,
             $drops,
             implode(', ', $paid),
@@ -738,6 +932,35 @@ final class SimulateCommand
             ['Player', 'Step', 'Set', 'Level', 'Waits', 'Wait: average, most'],
             $rows,
             ['left', 'left', 'right', 'right', 'right', 'right'],
+        ));
+
+        $this->write($this->out, sprintf(
+            "\nThe boss runs, in the same careers. Bakalar opens with the level %d briefing, and City Hall at level %d once Bakalar is beaten and\n"
+            . "the last set found. Once a run is open, the careful player starts it at the start of each game day, at full health, before patrolling,\n"
+            . "played as in Boss runs, at their level then. It uses the day's first patrol. A loss ends the day. A win pays, they wear the boss gear\n"
+            . "where it beats what they wear, and the day goes on. They never use a second wind. Tried is the days a run was tried, the win's day\n"
+            . "included, and Opening to win the days from the run opening to its win, each on average and at the %dth percentile. Won is the day\n"
+            . "of the win, on average. Columbus is freed on the day of the City Hall win.\n\n",
+            $rules->briefingLevel($rules->briefingCount()),
+            $rules->cityHallLevel,
+            RunPace::PERCENTILE,
+        ));
+        $rows = [];
+        foreach ($results as $result) {
+            foreach ($result->story->runs ?? [] as $pace) {
+                $rows[] = [
+                    $result->style->label(),
+                    $pace->run,
+                    $pace->allWon() ? sprintf('%s, %s', Targets::number($pace->tries, 2), Targets::number($pace->triesSlow, 0)) : 'not won by all',
+                    $pace->allWon() ? sprintf('%s, %s', Targets::number($pace->days, 2), Targets::number($pace->daysSlow, 2)) : 'not won by all',
+                    $pace->allWon() ? Targets::number($pace->day, 1) : 'not won by all',
+                ];
+            }
+        }
+        $this->write($this->out, self::table(
+            ['Player', 'Run', 'Tried: average, slow', 'Opening to win: average, slow', 'Won'],
+            $rows,
+            ['left', 'left', 'right', 'right', 'right'],
         ));
     }
 

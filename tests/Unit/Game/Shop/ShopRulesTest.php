@@ -108,6 +108,10 @@ final class ShopRulesTest extends TestCase
         $shop = self::shop();
 
         foreach ($armory->items() as $item) {
+            if ($item->isBoss()) {
+                // Dutch doesn't sell boss gear or buy it (decision 64): Shop refuses it first.
+                continue;
+            }
             self::assertLessThan($shop->buyPrice($item, 10), $shop->sellPrice($item, 10), $item->id);
             self::assertGreaterThanOrEqual(1, $shop->sellPrice($item, 0), $item->id);
         }

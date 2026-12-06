@@ -132,20 +132,24 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
                         (Boards, PlayerBoard, BoardNews), using a second wind (SecondWinds, WindNews), and
                         why it can refuse (SecondWindRefusal).
     Combat/             The fight engine: moves, the setups Aim and Take cover leave (Setup), hit and
-                        damage, the log. Never touches the database.
+                        damage, the log, a boss's signature move (Signature, SignatureMove, BossTurns)
+                        and the holdouts' shares (Holdouts). Never touches the database.
     Gear/               Gear: every item with its numbers (Armory, GearRules), what a player owns and wears
                         (Inventories, Inventory, Loadout), and wearing, taking kit off, leaving and drops
                         (PlayerGear), and why each can refuse (GearRefusal).
     Patrol/             Patrols: the risks, what a patrol runs into, events, and storing each fight.
     Shop/               Dutch's shop: the prices (ShopRules), the day's captured piece (CapturedPiece),
                         buying and selling (Shop), and why each can refuse (ShopRefusal).
-    Simulation/         The fight, day and career simulators behind bin/simulate, the careful player's
-                        gear (CarefulGear) and fight plan (FightPlan), the story pace (StoryPace), the
-                        board's pace (BoardPace, BoardResults), and the targets they check.
+    Simulation/         The fight, day, run and career simulators behind bin/simulate, the careful
+                        player's gear (CarefulGear) and fight plan (FightPlan), the boss runs
+                        (RunSimulator, RunPlay, RunResults) and their pace (RunPace), the story pace
+                        (StoryPace), the board's pace (BoardPace, BoardResults), and the targets they
+                        check.
     Story/              The story path: what config/story.php records (StoryBook, NightPlan, BossRun), its
                         rules (StoryRules), each player's story (Stories, PlayerStory), invasion night and
-                        its guided fight (InvasionNight, GuidedFight), Harlan's briefings (Briefings), and
-                        why each can refuse (StoryRefusal).
+                        its guided fight (InvasionNight, GuidedFight), Harlan's briefings (Briefings), the
+                        boss runs (BossRuns, PlayerRun, BossRules, RunWait), and why each can refuse
+                        (StoryRefusal, RunRefusal).
     Town/               The aid station and the stash (Stash, StashMove), and why each can refuse
                         (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
@@ -153,16 +157,19 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
   Security/             Sessions and CSRF.
   Support/              Logger, error handler, small helpers.
   View/                 Templates, asset URLs, the art helper, HUD helpers, and the words on the patrol,
-                        gear, story and board screens (PatrolText, GearText, StoryText, BoardText).
+                        gear, story, board and run screens (PatrolText, GearText, StoryText, BoardText,
+                        RunText).
 templates/              Plain PHP templates. partials/ holds the scene card and its parts, and the board's
-                        and the second wind's panels. story/ holds the scene card screen of invasion night
-                        and the briefings. email/ holds the HTML email layout. dev/ holds the dev tools.
+                        and the second wind's panels. story/ holds the scene card screen of invasion night,
+                        the briefings and the boss runs' cards. run/ holds a run fight's result. email/
+                        holds the HTML email layout. dev/ holds the dev tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
                         gear.php gives every gear item its slot and its tier or kit grade, by content file.
                         story.php records the story path by id: the story events and their sets, invasion
-                        night, the briefings, the bounty jobs with what each counts, and the ids the boss
-                        runs and the second wind use.
+                        night, the briefings, the boss runs (guards, boss, where each fight comes, the
+                        signature move, the boss gear), the closing card, the bounty jobs with what each
+                        counts, and the second wind's file.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve, invite, admin, player, simulate.
 resources/              Data the code reads that isn't content: the hashed common password list.
@@ -270,23 +277,40 @@ docs/                   Build plan, decisions, design, content format, the build
 - The second wind: `$app->secondWinds()`. Used only while out until 0400 after a loss, one a game day:
   half of full health, and the lock lifts. It locks the day, then the patrol, then the board, and its
   form carries the game day and the second winds the page showed. Every tenth full-board day gives one
-  (decision 61), and `Boards::windFromBoss()` is the hook a boss win calls. A player holds two at most.
+  (decision 61), and each boss win one, through `Boards::windFromBoss()`. A player holds two at most.
+- The boss runs: `$app->bossRuns()`, at /run. Bakalar opens with the last briefing, City Hall at level 10
+  once Bakalar is beaten and the last set is found (`StoryRules::runWaits()`), and the town shows one
+  boss button at a time. A run uses a patrol. Its steps are its cards and its three fights: two guards,
+  then the boss, each fight after the card config/story.php's fights_after names. Health carries, Fall
+  back is off, and while a run is open nothing heals: no natural healing, and the aid station, stash,
+  gear, shop, patrols and briefings refuse. A run ends only in a win or a loss. A loss is the usual
+  loss. The win pays once, in the move that ends the boss: the boss's XP and supplies, the boss gear
+  (which waits while the pack is full), a second wind and the boss's flag. Each player's run is one
+  row of player_runs, and every run form carries its serial, and a move its round. Every action locks
+  the day, then the patrol, the run, the story and the board. The bosses' numbers, the signature moves
+  and the holdouts' shares are in the bosses, signatures and holdouts sections of config/balance.php
+  (`BossRules`). Boss gear never sells and is never left behind.
+- After City Hall, Columbus is free for that player: the town's own lines, the freed standing orders
+  and art, the closing card's label as a button that's off, and every patrol fight a holdout, weaker
+  and paying less (`Holdouts`).
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulators play a
   careful player in Dutch's weapon and armor for their level and the best kit (`CarefulGear`, decision
   44), who picks Attack, Aim or Take cover by a fight plan (`FightPlan`, decision 46), and the careers
-  buy it all at Dutch's, open each briefing as it comes, play the board and report the story pace and
-  the board's. They never use a second wind. The simulator tests hold the Phase 2, Phase 3, story pace
-  and board targets, and docs/decisions.md keeps the latest results tables. A target no number the
-  content allows can reach shows as "Out of reach", which doesn't fail bin/simulate, and
-  docs/decisions.md says why.
+  buy it all at Dutch's, open each briefing as it comes, play each boss run once a day from the day it
+  opens, play the board and report the story pace, the runs' and the board's. bin/simulate also plays
+  whole runs and days in freed Columbus. They never use a second wind. The simulator tests hold the
+  Phase 2, Phase 3, story pace, board, run and holdout targets, and docs/decisions.md keeps the latest
+  results tables. A target no number the content allows can reach shows as "Out of reach", which
+  doesn't fail bin/simulate, and docs/decisions.md says why.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
   checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
   reading a new id, add it there and add a placeholder file to content-sample/.
 - Dev tools: /dev/tools, for admins, in development only. In production the route doesn't exist. The
-  story tools replay invasion night, set the story step, make the next patrol a story event, set the
-  "Bakalar beaten" flag and reset the story. The board tools set today's board, finish a job, set the
-  full-board days, give a second wind as from the board or a boss, and clear "used today". Every use is
-  logged.
+  story tools replay invasion night, set the story step, make the next patrol a story event and reset
+  the story. The run tools start a run at any step, make the boss's next turn its signature move, set a
+  boss beaten or not, free Columbus or take it back, and reset the bosses, all with nothing paid. The
+  board tools set today's board, finish a job, set the full-board days, give a second wind as from the
+  board or a boss, and clear "used today". Every use is logged.
 - Email: code adds emails to `$app->outbox()`. They are sent after the page is out, so a page that
   sends an email takes no longer than one that doesn't. `mail.transport` "log" writes them to the log
   instead, for tests and local runs. Email templates (templates/email/) may use style attributes,

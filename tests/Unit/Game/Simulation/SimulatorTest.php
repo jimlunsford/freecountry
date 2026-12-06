@@ -15,6 +15,7 @@ use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Loadout;
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\HealingRules;
+use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Shop\ShopRules;
@@ -25,6 +26,8 @@ use FreeCountry\Game\Simulation\DayResults;
 use FreeCountry\Game\Simulation\DaySimulator;
 use FreeCountry\Game\Simulation\FightSimulator;
 use FreeCountry\Game\Simulation\PlayStyle;
+use FreeCountry\Game\Simulation\RunPlay;
+use FreeCountry\Game\Simulation\RunSimulator;
 use FreeCountry\Game\Simulation\Sittings;
 use FreeCountry\Game\Simulation\Targets;
 use FreeCountry\Game\Story\StoryRules;
@@ -49,7 +52,20 @@ final class SimulatorTest extends TestCase
 
     private const BACKGROUND_DAYS = 1000;
 
-    private const CAREERS = 60;
+    /** Careers per player, as many as bin/simulate plays, so the run pace checked here is the one it reports. */
+    private const CAREERS = 200;
+
+    /** Runs of each boss run per player, and days before and after City Hall, as bin/simulate plays them. */
+    private const RUNS = 2000;
+
+    private const FREED_DAYS = 3000;
+
+    /**
+     * The careers each test reads, played once: keyed 1 with drops and 0 without, then by play style.
+     *
+     * @var array<int, array<string, CareerResults>>
+     */
+    private static array $careers = [];
 
     /**
      * @return array<string, array{int}>
@@ -149,9 +165,10 @@ final class SimulatorTest extends TestCase
      * The careful player of decision 44 buys every piece from Dutch and finds no drops: the pace,
      * the drop pace and Dutch's prices, on every risk, with Harlan's drops and the board's pay paid.
      * The story pace of decision 54: each set from the second is found before its level in nearly
-     * every career. And the safehouse board of decisions 52, 53, 60 and 61, played without a second wind:
-     * each job done on 85% of its days and the whole board on 70%, but what is out of reach, and a
-     * small pay.
+     * every career. The boss runs: each boss about 2 days of trying, and Columbus freed in about a
+     * month on Patrol, two on Quiet and half Patrol's time on Hunt. And the safehouse board of
+     * decisions 52, 53, 60 and 61, played without a second wind: each job done on 85% of its days and
+     * the whole board on 70%, but what is out of reach, and a small pay.
      */
     public function testTheCareerPaceThePricePaceTheStoryPaceAndTheBoardHoldOnEveryRisk(): void
     {
@@ -172,6 +189,7 @@ final class SimulatorTest extends TestCase
             ...Targets::prices($careers, self::shop(), self::armory()),
             ...Targets::drops($careers, GearRules::fromBalance(self::balance())->tiers()),
             ...Targets::story($careers),
+            ...Targets::runPace($careers),
         ] as $check) {
             self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
@@ -210,6 +228,58 @@ final class SimulatorTest extends TestCase
             foreach (['aimed-shot', 'steady-shot', 'no-bandage'] as $job) {
                 self::assertGreaterThan(0.98, $results->rate($job), $career->style->label() . ': ' . $job);
             }
+        }
+    }
+
+    /**
+     * The boss runs of decision 48, played whole as bin/simulate plays them: each won 40% to 60% of
+     * the time by a careful player at the boss's level, with no background and with each. The
+     * strike matters, so ignoring the warnings loses most runs, and a level under wins less.
+     */
+    public function testEachBossRunIsWonAboutHalfTheTimeWithNoBackgroundAndWithEach(): void
+    {
+        $simulator = static fn (): RunSimulator => RunSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1));
+        $byRun = [];
+        foreach ($simulator()->runs() as $run) {
+            $careful = $simulator()->many($run, self::RUNS);
+            $byRun[$run->id] = [$careful];
+            foreach (Background::cases() as $background) {
+                $byRun[$run->id][] = $simulator()->many($run, self::RUNS, $background);
+            }
+            self::assertSame(0.0, $careful->lostRate(0), $run->id . ': the first guard is no wall.');
+            self::assertLessThan($careful->winRate() - 0.03, $simulator()->many($run, self::RUNS, null, -1)->winRate(), $run->id . ': a level under wins less.');
+            if (RunPlay::IgnoresWarnings->meets($run->signature)) {
+                self::assertLessThan($careful->winRate() / 2, $simulator()->many($run, self::RUNS, null, 0, RunPlay::IgnoresWarnings)->winRate(), $run->id . ': the strike matters.');
+            }
+        }
+
+        foreach (Targets::runs($byRun) as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+    }
+
+    /**
+     * Freed Columbus (decision 63), as bin/simulate plays it: at the top level, against holdouts and
+     * in both pieces of boss gear, a careful player loses clearly fewer days than before City Hall,
+     * and a day's XP and supplies land within 10% of a day before, on every risk.
+     */
+    public function testInFreedColumbusADayEarnsAboutWhatItDidBeforeWithFarFewerDaysLost(): void
+    {
+        $runs = RunSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1));
+        $all = $runs->runs();
+        $last = $all[count($all) - 1];
+        $level = PlayerRules::fromBalance(self::balance())->levels()->maxLevel;
+        $before = $runs->loadout($last, $level);
+        $after = $before->with(self::armory()->find($last->gear) ?? self::fail('The last run has no boss gear.'));
+
+        $was = [];
+        $now = [];
+        foreach (PlayStyle::cases() as $style) {
+            $was[$style->value] = self::days(1)->run($style, self::FREED_DAYS, Sittings::One, $level, null, $before);
+            $now[$style->value] = self::days(1)->run($style, self::FREED_DAYS, Sittings::One, $level, null, $after, true);
+        }
+        foreach (Targets::holdouts($was, $now) as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
     }
 
@@ -467,19 +537,24 @@ final class SimulatorTest extends TestCase
     }
 
     /**
-     * Careers on every risk, seed 1, with drops or without.
+     * Careers on every risk, seed 1, with drops or without. Each set is played once and kept for the
+     * tests that read it.
      *
      * @return array<string, CareerResults>
      */
     private static function careers(bool $drops): array
     {
-        $careers = [];
-        foreach (PlayStyle::cases() as $style) {
-            $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))
-                ->run($style, self::CAREERS, null, CareerSimulator::MAX_DAYS, $drops);
+        $key = $drops ? 1 : 0;
+        if (!isset(self::$careers[$key])) {
+            $careers = [];
+            foreach (PlayStyle::cases() as $style) {
+                $careers[$style->value] = CareerSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1))
+                    ->run($style, self::CAREERS, null, CareerSimulator::MAX_DAYS, $drops);
+            }
+            self::$careers[$key] = $careers;
         }
 
-        return $careers;
+        return self::$careers[$key];
     }
 
     private static function armory(): Armory

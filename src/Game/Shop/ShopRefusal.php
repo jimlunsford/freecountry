@@ -19,6 +19,12 @@ enum ShopRefusal: string
     /** An event on patrol waits for a choice. */
     case EventOpen = 'event-open';
 
+    /** A boss run is on. It ends only in a win or a loss. */
+    case RunOpen = 'run-open';
+
+    /** Dutch doesn't buy boss gear (decision 64). */
+    case BossGear = 'boss-gear';
+
     /** The form was for other supplies or gear than the player has now: a resent form or a second tab. */
     case ShopStale = 'shop-stale';
 
@@ -56,6 +62,8 @@ enum ShopRefusal: string
         return match ($this) {
             self::FightOpen => 'Finish your fight first.',
             self::EventOpen => 'Make your choice on patrol first.',
+            self::RunOpen => 'Your boss run is still on. It ends in a win or a loss.',
+            self::BossGear => 'Dutch doesn\'t buy boss gear. It stays with you.',
             self::ShopStale => 'That page was out of date: your supplies or gear had changed. Nothing was bought or sold. Here is the shop now.',
             self::NotOnShelf => 'That page was out of date: Dutch doesn\'t have that on the shelf now. Here is the shop now.',
             self::CapturedGone => 'That captured piece is gone. Dutch puts out a new one every day at 0400. Here is today\'s.',
@@ -76,6 +84,8 @@ enum ShopRefusal: string
         return match ($this) {
             self::FightOpen => 'Fight in progress',
             self::EventOpen => 'Choice waiting',
+            self::RunOpen => 'Run in progress',
+            self::BossGear => 'Not for sale',
             self::CapturedBought => 'Bought today',
             self::AboveLevel => 'Level too low',
             self::CantAfford => 'Not enough supplies',

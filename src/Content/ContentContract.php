@@ -52,9 +52,9 @@ final class ContentContract
     ];
 
     /**
-     * Dialogue files for the story's later steps, with their line lists, for Phase 4, prompt 3: the
-     * loudspeaker after the first boss, then the freed town's lines, Harlan's freed standing orders
-     * and the holdouts' contact lines.
+     * Dialogue files for the story's later steps, with their line lists: the loudspeaker after the
+     * first boss, then the freed town's lines, Harlan's freed standing orders and the holdouts'
+     * contact lines.
      */
     public const LATER_DIALOGUE = [
         'after-bakalar' => ['loudspeaker'],
@@ -69,12 +69,6 @@ final class ContentContract
      * its own lines get no placeholders.
      */
     public const BOSS_LINES = ['contact', 'attack', 'down', 'lose'];
-
-    /** The line lists each signature move in config/story.php adds to its boss's file. */
-    public const SIGNATURE_LINES = [
-        'warned-strike' => ['warning', 'hit_open', 'hit_cover'],
-        'extra-guard' => ['call', 'guard_fires', 'guard_leaves'],
-    ];
 
     /**
      * The bounty board's dialogue file. It holds "board", "done", and a list for each job in
@@ -187,30 +181,33 @@ final class ContentContract
 
     /**
      * The story path's scene card files, from config/story.php, with what each must hold: at least
-     * "min" cards, an "order" when the cards end with one (and none when they don't, since the game
-     * would never show it), a line for each background on the first card ("first") or on some card
-     * ("some"), and a label on the last card.
+     * "min" cards, or exactly "exact" when the fights a run records come after its cards, an "order"
+     * when the cards end with one (and none when they don't, since the game would never show it), a
+     * line for each background on the first card ("first") or on some card ("some"), and a label on
+     * the last card.
      *
-     * @return array<string, array{min: int, order: bool, backgrounds: 'first'|'some'|null, label: bool}>
+     * @return array<string, array{min: int, exact: int|null, order: bool, backgrounds: 'first'|'some'|null, label: bool}>
      */
     public static function storyCards(StoryBook $story): array
     {
         $files = [];
         if ($story->night !== null) {
-            $files[$story->night->cards] = ['min' => $story->night->fightAfter + 1, 'order' => false, 'backgrounds' => 'first', 'label' => false];
+            $files[$story->night->cards] = ['min' => $story->night->fightAfter + 1, 'exact' => null, 'order' => false, 'backgrounds' => 'first', 'label' => false];
         }
         $last = array_key_last($story->briefings);
         foreach ($story->briefings as $number => $briefing) {
             // Reaching a briefing's last card pays its drop, so a briefing has a card before it.
-            $files[$briefing] = ['min' => 2, 'order' => true, 'backgrounds' => $number === $last ? 'some' : null, 'label' => false];
+            $files[$briefing] = ['min' => 2, 'exact' => null, 'order' => true, 'backgrounds' => $number === $last ? 'some' : null, 'label' => false];
         }
         $first = $story->firstRun();
         foreach ($story->runs as $run) {
-            $files[$run->id] = ['min' => 1, 'order' => false, 'backgrounds' => null, 'label' => false];
-            $files[$run->wonCards()] = ['min' => 1, 'order' => $run === $first, 'backgrounds' => null, 'label' => false];
+            // fights_after places each fight after one of the run's cards, and the boss fight after
+            // the last, so the run has exactly as many cards as the boss fight's place.
+            $files[$run->id] = ['min' => 1, 'exact' => $run->cards(), 'order' => false, 'backgrounds' => null, 'label' => false];
+            $files[$run->wonCards()] = ['min' => 1, 'exact' => null, 'order' => $run === $first, 'backgrounds' => null, 'label' => false];
         }
         if ($story->closing !== null) {
-            $files[$story->closing] = ['min' => 1, 'order' => false, 'backgrounds' => null, 'label' => true];
+            $files[$story->closing] = ['min' => 1, 'exact' => null, 'order' => false, 'backgrounds' => null, 'label' => true];
         }
 
         return $files;
@@ -239,7 +236,9 @@ final class ContentContract
             $files[$story->night->lines] = array_fill_keys($story->night->lineLists(), []);
         }
         foreach ($story->runs as $run) {
-            $files[$run->boss] = array_fill_keys([...self::BOSS_LINES, ...(self::SIGNATURE_LINES[$run->signature] ?? [])], []);
+            // The signature move's lists come after the boss's own, as SignatureMove::lines() names them.
+            $signature = array_map(static fn (LogLine $line): string => $line->value, $run->signature->lines());
+            $files[$run->boss] = array_fill_keys([...self::BOSS_LINES, ...$signature], []);
         }
         if ($story->bounties !== []) {
             $bounties = ['board' => []];
@@ -320,6 +319,10 @@ final class ContentContract
         $combatLog = [];
         $enemy = ['card' => self::CARD_FILLS];
         foreach (LogLine::cases() as $line) {
+            if ($line->isSignature()) {
+                // A boss's own lines, in its file: storyFills() gives them none.
+                continue;
+            }
             if ($line->isEnemys()) {
                 $enemy[$line->value] = $line->fills();
             } else {
@@ -428,7 +431,15 @@ final class ContentContract
 
             $story = $content->cards($id);
             $cards = $story['cards'];
-            if (count($cards) < $rule['min']) {
+            if ($rule['exact'] !== null && count($cards) !== $rule['exact']) {
+                $problems[] = sprintf(
+                    'story/%s.json: needs exactly %d cards, because config/story.php puts the run\'s last fight, the boss, after card %d, the last card. It has %d. Change fights_after there to match the cards.',
+                    $id,
+                    $rule['exact'],
+                    $rule['exact'],
+                    count($cards),
+                );
+            } elseif (count($cards) < $rule['min']) {
                 $problems[] = sprintf('story/%s.json: needs at least %d cards. It has %d.', $id, $rule['min'], count($cards));
             }
             if ($rule['order'] && $story['order'] === null) {

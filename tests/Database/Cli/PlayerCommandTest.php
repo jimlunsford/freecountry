@@ -69,6 +69,7 @@ final class PlayerCommandTest extends AccountTestCase
         self::assertMatchesRegularExpression('/Story events found\s+6\n/', $out, 'The first two sets.');
         self::assertMatchesRegularExpression('/Board\s+1\n/', $out);
         self::assertMatchesRegularExpression('/Board jobs\s+1\n/', $out, 'The job they finished today.');
+        self::assertMatchesRegularExpression('/Boss run\s+1\n/', $out);
         self::assertStringContainsString('Invite codes cleared of this account: 1. They stay spent.', $out);
 
         self::assertSame(array_fill_keys(array_keys($ashBefore), 0), $this->footprint($ash), 'Nothing of Ash is left.');
@@ -152,7 +153,7 @@ final class PlayerCommandTest extends AccountTestCase
     /**
      * A player who signed up with an invite, confirmed, failed a login, logged in, asked for a
      * reset, ticked keep me logged in, was sent a fresh link, was named in a second sign-up and
-     * has a game day, with their starting gear.
+     * has a game day, with their starting gear, a story, a board and a boss run.
      *
      * @return array{Player, string} The player and their remember-me cookie value.
      */
@@ -175,6 +176,11 @@ final class PlayerCommandTest extends AccountTestCase
         $this->stories()->setStep($player->id, 1, 2, $this->now);
         $boards = $this->boards($states);
         $boards->finishJob($player->id, $boards->current($player->id, $states->current($player->id, $this->now)->gameDay)->jobs[0], $this->now);
+        // A run on its first card, as starting one leaves it.
+        $this->db->execute(
+            "INSERT INTO player_runs (player_id, run_id, serial, status, step, started_at, updated_at) VALUES (?, 'bakalar', 1, 'open', 0, ?, ?)",
+            [$player->id, '2026-12-03 15:00:00', '2026-12-03 15:00:00'],
+        );
 
         return [$player, (new RememberTokens($this->db))->issue($player->id, $this->now)];
     }
@@ -195,7 +201,7 @@ final class PlayerCommandTest extends AccountTestCase
     private function footprint(Player $player): array
     {
         $counts = ['players' => $this->countRows('SELECT COUNT(*) FROM players WHERE id = ?', [$player->id])];
-        foreach (['verification_tokens', 'used_verification_tokens', 'password_reset_tokens', 'remember_tokens', 'player_state', 'player_gear', 'player_story', 'player_story_events', 'player_board', 'player_bounties'] as $table) {
+        foreach (['verification_tokens', 'used_verification_tokens', 'password_reset_tokens', 'remember_tokens', 'player_state', 'player_gear', 'player_story', 'player_story_events', 'player_board', 'player_bounties', 'player_runs'] as $table) {
             $counts[$table] = $this->countRows('SELECT COUNT(*) FROM ' . $table . ' WHERE player_id = ?', [$player->id]);
         }
         $counts['login_attempts'] = $this->countRows('SELECT COUNT(*) FROM login_attempts WHERE email_hash = ?', [LoginThrottle::emailHash($player->email)]);

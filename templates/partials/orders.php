@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Harlan's panel on the town. His current order, from the last briefing the player had, sits
- * above the standing order for the game day, which rotates at 0400. When a briefing is due, the
- * standing order becomes a button: "Harlan wants to see you." Once the level 8 briefing opens
- * Bakalar, the boss's button sits under it, marked Soon until Phase 4, prompt 3 builds the run.
+ * Harlan's panel on the town. His current order, from the last briefing the player had or the
+ * Bakalar win, sits above the standing order for the game day, which rotates at 0400. When a
+ * briefing is due, the standing order becomes a button: "Harlan wants to see you." Once the level 8
+ * briefing opens Bakalar, the boss button sits under it, one boss at a time: ready, back to a run
+ * that is on, or off with what it waits on. Once Columbus is free, the closing card's label sits
+ * there instead, as a button that's off.
  *
  * @var \FreeCountry\View\View $view
  * @var string $speaker Who speaks, from the content.
@@ -14,7 +16,9 @@ declare(strict_types=1);
  * @var string|null $current The current order, or null before the first briefing.
  * @var array{story: int, briefing: int, note: string|null}|null $due The briefing that is due: the
  *     story's serial and the briefing's number for its form, and why it can't open now, if so.
- * @var bool $bakalar Show the boss's button: Bakalar is open and not beaten.
+ * @var array{label: string, href?: string, post?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}|null $run
+ *     The boss button, or null.
+ * @var string|null $closing The closing card's label, once Columbus is free.
  */
 
 $buttons = [];
@@ -28,8 +32,12 @@ if ($due !== null) {
         ]
         : ['label' => 'Harlan wants to see you.', 'disabled' => true, 'note' => $due['note']];
 }
-if ($bakalar) {
-    $buttons[] = ['label' => 'Bakalar', 'disabled' => true, 'note' => 'Soon'];
+if ($run !== null) {
+    // A briefing that is due leads: the run waits for it.
+    $buttons[] = $due === null ? $run : ['primary' => false] + $run;
+}
+if ($closing !== null) {
+    $buttons[] = ['label' => $closing, 'disabled' => true, 'note' => 'Soon'];
 }
 ?>
 <section class="panel voice" aria-labelledby="orders-title">

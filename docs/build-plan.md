@@ -122,7 +122,8 @@ Three prompts, then the close-out:
    using a second wind. Decision 59 makes every patrol a story event while a step waits. Done (pull
    request #14).
 3. The bosses: the Bakalar and City Hall runs, their signature moves, boss gear, the win scenes, the
-   loudspeaker and town changes, and freed Columbus. Then the Phase 4 close-out.
+   loudspeaker and town changes, and freed Columbus. Decisions 62 to 64 set what a run pays, the
+   holdouts and the boss gear. Done (pull request #15). Then the Phase 4 close-out.
 
 The story itself is decided and written (decision 57). It lives only in the content repo, so neither
 this plan nor any other file in this repo tells it.
@@ -176,6 +177,18 @@ each prompt built to them, and the simulator's results.
   corredor-wins that ask for one. They are in the content repo, and those three jobs ask for 1.
 - 61, a second wind every tenth full board: second_wind.full_boards goes from 5 to 10. It amends
   decision 53. Boss wins still give one each.
+
+### Decisions 62 to 64 (Dec 6, 2026)
+
+- 62, what a boss run pays: only a win pays. Beat the boss and get about one careful Patrol day's XP and
+  supplies at the boss's level, the boss gear and a second wind. The guards pay nothing on their own,
+  and a loss anywhere in the run pays nothing.
+- 63, holdouts after City Hall: they fight at about two-thirds of their numbers and pay about
+  two-thirds. A careful player loses fewer fights, so a day in freed Columbus earns about what a Patrol
+  day did before City Hall. The pay share came out at 88%, not two-thirds, so that a freed day does:
+  docs/decisions.md says why, under Phase 4, prompt 3.
+- 64, boss gear: it can't be sold to Dutch or left behind. If the pack is full, the win waits until the
+  player wears it or makes room.
 
 ## Phase 5: Social
 

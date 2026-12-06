@@ -16,6 +16,7 @@ use FreeCountry\Controller\NightGate;
 use FreeCountry\Controller\PageController;
 use FreeCountry\Controller\PatrolController;
 use FreeCountry\Controller\ResetController;
+use FreeCountry\Controller\RunController;
 use FreeCountry\Controller\SafehouseController;
 use FreeCountry\Controller\SecondWindController;
 use FreeCountry\Controller\ShopController;
@@ -29,6 +30,7 @@ use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
 use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
+use FreeCountry\View\RunText;
 use FreeCountry\View\StoryText;
 
 /**
@@ -139,8 +141,10 @@ return static function (Router $router, App $app): void {
         $app->aidStation(),
         $app->stash(),
         $app->boards(),
+        $app->bossRuns(),
         $app->content(),
         new StoryText($app->content()),
+        new RunText($app->content(), $app->stories()->rules()),
         $app->boardText(),
         $app->flash(),
     ))($request)));
@@ -168,6 +172,31 @@ return static function (Router $router, App $app): void {
     );
     $router->post('/briefing', $afterNight(static fn (Request $request): Response => $briefing()->open($request)));
     $router->get('/briefing', $afterNight(static fn (Request $request): Response => $briefing()->show($request)));
+
+    // The boss runs: Bakalar, then City Hall. Their win cards and the closing card replay for free.
+    $run = static fn (): RunController => new RunController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->playerStates(),
+        $app->bossRuns(),
+        $app->catalog(),
+        $app->boards(),
+        new PatrolText($app->content(), $app->clock()),
+        new StoryText($app->content()),
+        new RunText($app->content(), $app->stories()->rules()),
+        new GearText($app->content(), $app->patrols()->combat()->rules()),
+        $app->boardText(),
+        $app->content(),
+        $app->flash(),
+    );
+    $router->get('/run', $afterNight(static fn (Request $request): Response => $run()->show($request)));
+    $router->post('/run/start', $afterNight(static fn (Request $request): Response => $run()->start($request)));
+    $router->post('/run/next', $afterNight(static fn (Request $request): Response => $run()->next($request)));
+    $router->post('/run/move', $afterNight(static fn (Request $request): Response => $run()->move($request)));
+    $router->post('/run/gear', $afterNight(static fn (Request $request): Response => $run()->gear($request)));
+    $router->get('/run/won', $afterNight(static fn (Request $request): Response => $run()->won($request)));
+    $router->get('/run/closing', $afterNight(static fn (Request $request): Response => $run()->closing($request)));
 
     // Patrols, events and fights.
     $patrol = static fn (): PatrolController => new PatrolController(
@@ -293,6 +322,7 @@ return static function (Router $router, App $app): void {
             $app->playerGear(),
             $app->stories(),
             $app->boards(),
+            $app->bossRuns(),
             new GearText($app->content(), $app->patrols()->combat()->rules()),
             $app->boardText(),
             $app->flash(),

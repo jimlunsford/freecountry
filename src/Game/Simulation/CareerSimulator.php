@@ -14,10 +14,11 @@ use FreeCountry\Game\Dice;
  * The career simulator. A careful player plays day after day from level 1, each day as the day
  * simulator plays it, in one sitting. Their XP and levels grow as they go: a win that crosses a
  * mark levels them up on the spot, and the enemies grow with them. They buy their gear from Dutch,
- * wear the drops that beat it and sell the rest, and play the story path and the safehouse board
- * (DaySimulator::career()). It reports the day they reach each level, the drops they would find in
- * each tier, how soon after each tier's level they wear its weapon and armor, and after each kit
- * level its kit, the story pace and the board, on average over many careers.
+ * wear the drops that beat it and sell the rest, and play the story path, its boss runs and the
+ * safehouse board (DaySimulator::career()). It reports the day they reach each level, the drops they
+ * would find in each tier, how soon after each tier's level they wear its weapon and armor, and
+ * after each kit level its kit, the story pace, the runs and the board, on average over many
+ * careers.
  */
 final class CareerSimulator
 {
@@ -62,9 +63,13 @@ final class CareerSimulator
 
         $story = $this->days->story();
         $storyLevels = [];
+        $runs = [];
         if ($story !== null) {
             foreach (range(1, count($story->book()->sets)) as $step) {
                 $storyLevels[$step] = $story->gateLevel($step);
+            }
+            if ($this->days->runs() !== null) {
+                $runs = array_keys($story->book()->runs);
             }
         }
 
@@ -76,6 +81,7 @@ final class CareerSimulator
             $tierLevels,
             CarefulGear::kitLevels($this->days->armory()),
             $storyLevels,
+            $runs,
         );
     }
 }

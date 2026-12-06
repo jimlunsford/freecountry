@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 /**
- * Harlan's corner in the safehouse: every briefing the player has had, to replay, and under it
- * every intel line they have found, in the order they found them. A replay pays no second drop.
+ * Harlan's corner in the safehouse: every briefing the player has had, to replay, then the win
+ * scene of every boss they have beaten and the closing card once Columbus is free, and under it
+ * every intel line they have found, in the order they found them. A replay pays nothing: no second
+ * drop, no second win.
  *
  * @var \FreeCountry\View\View $view
  * @var int $briefingsHad
  * @var int $firstBriefingLevel
+ * @var list<array{label: string, href: string, note: string}> $replays The win scenes and the closing card.
  * @var list<string> $intel
  */
 
@@ -17,6 +20,9 @@ use FreeCountry\Controller\BriefingController;
 $buttons = [];
 for ($number = 1; $number <= $briefingsHad; $number++) {
     $buttons[] = ['label' => sprintf('Briefing %d', $number), 'href' => BriefingController::url($number, 1), 'note' => 'Replay. No second drop.'];
+}
+foreach ($replays as $replay) {
+    $buttons[] = $replay;
 }
 ?>
 <section class="panel intel" id="harlan" aria-labelledby="harlan-title">

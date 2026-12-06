@@ -7,12 +7,14 @@ namespace FreeCountry\Game\Gear;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Faction;
+use FreeCountry\Game\Story\StoryBook;
 use FreeCountry\Support\SettingsException;
 
 /**
  * Every gear item with its numbers. config/gear.php gives each item its slot and its tier or kit
  * grade, and the gear section of config/balance.php gives each tier and grade its level and what it
- * adds (GearRules).
+ * adds (GearRules). The boss gear comes from config/story.php's boss_gear, with its numbers from
+ * the gear section's boss list, and its words from gear/boss-gear.json.
  *
  * Dutch has a weapon and an armor at every tier, every faction has a weapon and an armor drop at
  * every tier, and every kit grade has one item. The armory checks all of it when it loads, so a gap
@@ -53,6 +55,35 @@ final class Armory
             }
             $items[$id] = $item;
             $byKey[$key] = $item;
+        }
+
+        $bossNumbers = $rules->boss();
+        foreach ($catalog->story()->bossGear as $id => $slot) {
+            $numbers = $bossNumbers[$id] ?? null;
+            if ($numbers === null) {
+                $problems[] = sprintf('%s: boss gear needs its numbers in the gear section\'s boss list.', $id);
+                continue;
+            }
+            if ($slot === Slot::Kit || ($slot === Slot::Weapon ? $numbers['attack'] : $numbers['defense']) < 1 || ($slot === Slot::Weapon ? $numbers['defense'] : $numbers['attack']) !== 0) {
+                $problems[] = sprintf('%s: a boss weapon adds only Attack and boss armor only Defense, 1 or more.', $id);
+                continue;
+            }
+            if (isset($items[$id])) {
+                $problems[] = sprintf('%s is in config/gear.php and in config/story.php\'s boss gear.', $id);
+                continue;
+            }
+            $items[$id] = new GearItem(
+                $id,
+                StoryBook::BOSS_GEAR_FILE,
+                $slot,
+                $numbers['level'],
+                attack: $numbers['attack'],
+                defense: $numbers['defense'],
+                boss: true,
+            );
+        }
+        foreach (array_diff(array_keys($bossNumbers), array_keys($catalog->story()->bossGear)) as $id) {
+            $problems[] = sprintf('gear.boss.%s: config/story.php has no boss gear "%s".', $id, $id);
         }
 
         foreach (range(1, $rules->tiers()) as $tier) {

@@ -13,6 +13,7 @@ use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Combat\MoveResult;
+use FreeCountry\Game\Combat\SignatureMove;
 use FreeCountry\Game\Gear\Armory;
 use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\RandomDice;
@@ -20,7 +21,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The log's lines against the content check: every line the log can show is a list
- * bin/content-check asks for, and every line carries the numbers its list may use.
+ * bin/content-check asks for, and every line carries the numbers its list may use. A boss's
+ * signature move's lines come up in the boss tests (CombatTest), since only a boss fight has them.
  */
 final class LogLineTest extends TestCase
 {
@@ -39,8 +41,19 @@ final class LogLineTest extends TestCase
         }
 
         self::assertSame(ContentContract::DIALOGUE[LogLine::COMBAT_LOG], $combatLog);
-        self::assertSame(['contact', 'attack', 'down'], $enemy);
-        self::assertSame([], array_diff($enemy, ContentContract::ENEMY_LINES));
+        $signature = array_values(array_filter($enemy, static fn (string $line): bool => LogLine::from($line)->isSignature()));
+        $own = array_values(array_diff($enemy, $signature));
+        self::assertSame(['contact', 'attack', 'down'], $own);
+        self::assertSame([], array_diff($own, ContentContract::ENEMY_LINES));
+        self::assertSame([], array_diff($own, ContentContract::BOSS_LINES), 'A boss has the enemy lines too.');
+
+        // A boss's file has its signature move's lines: each move's, and no line two moves share.
+        $moves = [];
+        foreach (SignatureMove::cases() as $move) {
+            $moves = [...$moves, ...array_map(static fn (LogLine $line): string => $line->value, $move->lines())];
+        }
+        self::assertSame($signature, $moves);
+        self::assertSame(['warning', 'hit_open', 'hit_cover', 'call', 'guard_fires', 'guard_leaves'], $signature);
     }
 
     public function testEveryLineCarriesTheNumbersItsListMayUse(): void
@@ -75,6 +88,7 @@ final class LogLineTest extends TestCase
             }
         }
 
-        self::assertCount(count(LogLine::cases()), $seen, 'Every line came up.');
+        $patrol = array_filter(LogLine::cases(), static fn (LogLine $line): bool => !$line->isSignature());
+        self::assertCount(count($patrol), $seen, 'Every line but the signature moves\' came up.');
     }
 }
