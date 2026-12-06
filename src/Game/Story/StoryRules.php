@@ -22,8 +22,8 @@ use FreeCountry\Support\SettingsException;
  *   it is had. They come one at a time, in order.
  * - While the open set has events the player hasn't found, a patrol's event is a story event from it
  *   share_percent of the time. Once the player has the level the next step waits on (the set's
- *   briefing, or City Hall for the last set), the share rises to waiting_share_percent until the set
- *   is found.
+ *   briefing, or City Hall for the last set), every patrol is a story event until the set is found,
+ *   with no roll for the event chance or the share (decision 59).
  */
 final class StoryRules
 {
@@ -35,7 +35,6 @@ final class StoryRules
         private readonly array $briefings,
         public readonly int $cityHallLevel,
         public readonly int $sharePercent,
-        public readonly int $waitingSharePercent,
         public readonly int $nightAttackPercent,
         public readonly int $nightHitPercent,
         public readonly int $nightCoverHitPercent,
@@ -57,7 +56,6 @@ final class StoryRules
             $problems[] = sprintf('story.city_hall_level must be above the last briefing\'s level, %d.', $level);
         }
         self::check($problems, 'story.share_percent', $sharePercent, 1, 100);
-        self::check($problems, 'story.waiting_share_percent', $waitingSharePercent, $sharePercent, 100);
         self::check($problems, 'story.night.attack_percent', $nightAttackPercent, 1, 99);
         self::check($problems, 'story.night.hit_percent', $nightHitPercent, 1, 90);
         self::check($problems, 'story.night.cover_hit_percent', $nightCoverHitPercent, 0, 90 - $nightHitPercent);
@@ -85,7 +83,6 @@ final class StoryRules
             $briefings,
             $balance->int('story.city_hall_level'),
             $balance->int('story.share_percent'),
-            $balance->int('story.waiting_share_percent'),
             $balance->int('story.night.attack_percent'),
             $balance->int('story.night.hit_percent'),
             $balance->int('story.night.cover_hit_percent'),
@@ -218,25 +215,27 @@ final class StoryRules
 
     /**
      * The chance, in percent, that a patrol's event is a story event now: 0 with no story event
-     * open, the raised share while a step waits, and the usual share otherwise.
+     * open, and the share otherwise. While a step waits, every patrol is one anyway: see chance().
      */
-    public function share(PlayerStory $story, int $level): int
+    public function share(PlayerStory $story): int
     {
-        return match (true) {
-            $this->openEvents($story) === [] => 0,
-            $this->waiting($story, $level) => $this->waitingSharePercent,
-            default => $this->sharePercent,
-        };
+        return $this->openEvents($story) === [] ? 0 : $this->sharePercent;
     }
 
     /**
-     * What the next patrol can run into from the story.
+     * What the next patrol can run into from the story. While a step waits for the open set, the
+     * patrol is a story event for certain (decision 59).
      */
     public function chance(PlayerStory $story, int $level): StoryChance
     {
         $events = $this->openEvents($story);
 
-        return new StoryChance($events, $this->share($story, $level), $story->next && $events !== []);
+        return new StoryChance(
+            $events,
+            $this->share($story),
+            $story->next && $events !== [],
+            $events !== [] && $this->waiting($story, $level),
+        );
     }
 
     /**

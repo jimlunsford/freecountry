@@ -359,7 +359,16 @@ final class CatalogTest extends TestCase
             self::story(runs: ['first-run' => self::bossRun(gear: 'farm-shotgun')], bossGear: ['farm-shotgun' => 'weapon']),
             'boss_gear: config/gear.php has farm-shotgun too.',
         ];
-        yield 'a bounty twice' => [self::story(bounties: ['wins', 'no-bandage', 'wins']), 'bounties holds wins twice.'];
+        yield 'bounties as a list' => [self::story(bounties: ['wins', 'no-bandage']), 'bounties must give each job, by id, its kind.'];
+        yield 'no bounties' => [self::story(bounties: []), 'bounties must give each job, by id, its kind.'];
+        yield 'a bounty with a bad id' => [self::story(bounties: ['Wins' => ['kind' => 'wins']]), 'bounties holds "Wins", which is not an id.'];
+        yield 'a bounty with no kind' => [self::story(bounties: ['wins' => []]), 'bounties.wins needs a kind: wins, hits, events, stash.'];
+        yield 'a bounty of no kind there is' => [self::story(bounties: ['wins' => ['kind' => 'kills']]), 'bounties.wins needs a kind'];
+        yield 'a key its kind has not' => [self::story(bounties: ['events' => ['kind' => 'events', 'role' => 'scout']]), 'bounties.events: events jobs have no role.'];
+        yield 'an unknown role' => [self::story(bounties: ['wins' => ['kind' => 'wins', 'role' => 'sniper']]), 'bounties.wins: role must be one of'];
+        yield 'an unknown side' => [self::story(bounties: ['wins' => ['kind' => 'wins', 'sides' => ['mars']]]), 'bounties.wins'];
+        yield 'without a move a job can be without' => [self::story(bounties: ['wins' => ['kind' => 'wins', 'without' => 'aim']]), 'bounties.wins: without must be bandage or fall-back.'];
+        yield 'hits with no setup' => [self::story(bounties: ['hits' => ['kind' => 'hits']]), 'bounties.hits: setup must be aimed or steady.'];
         yield 'a bad second wind id' => [self::story(secondWind: 'Second Wind'), 'second_wind must be an id'];
     }
 
@@ -427,7 +436,7 @@ final class CatalogTest extends TestCase
             'runs' => $runs ?? ['first-run' => self::bossRun()],
             'boss_gear' => $bossGear ?? ['boss-rifle' => 'weapon'],
             'closing' => 'the-end',
-            'bounties' => $bounties ?? ['wins', 'no-bandage'],
+            'bounties' => $bounties ?? ['wins' => ['kind' => 'wins'], 'no-bandage' => ['kind' => 'wins', 'without' => 'bandage']],
             'second_wind' => $secondWind,
         ];
     }

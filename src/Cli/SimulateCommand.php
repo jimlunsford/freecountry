@@ -6,6 +6,7 @@ namespace FreeCountry\Cli;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
+use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Faction;
@@ -20,6 +21,7 @@ use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\RandomDice;
 use FreeCountry\Game\Role;
 use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Simulation\BoardResults;
 use FreeCountry\Game\Simulation\CarefulGear;
 use FreeCountry\Game\Simulation\CareerResults;
 use FreeCountry\Game\Simulation\CareerSimulator;
@@ -40,7 +42,8 @@ use FreeCountry\Game\Story\StoryRules;
  * bin/simulate: run the simulators with the numbers in config/balance.php, and print the results
  * as Markdown tables, then the targets. The same seed gives the same results.
  *
- * It exits 1 when a target misses, so a script can tell.
+ * It exits 1 when a target misses, so a script can tell. A target out of reach (TargetCheck) shows
+ * as such and doesn't count as a miss.
  */
 final class SimulateCommand
 {
@@ -81,7 +84,8 @@ final class SimulateCommand
                        the day they reach each level and wear each tier's gear, what they spend,
                        the same with drops, the drops they find in each tier, and the story pace:
                        the day each set of story events is found against the day its step's level
-                       comes, and how often and how long a briefing waits for its set.
+                       comes, and how often and how long a briefing waits for its set. Then the
+                       safehouse board: how often each job is done, and the whole board.
           backgrounds  Each background's days at levels 1, 5 and 10.
           gear         What a drop and each kit grade do to a careful player's days at levels 1, 5
                        and 10.
@@ -90,7 +94,7 @@ final class SimulateCommand
           --days=N     Days per player, for each sitting pattern, level and background. Default 3000.
           --careers=N  Careers per player. Default 200.
 
-        Exits 1 when a target misses.
+        Exits 1 when a target misses. A target out of reach doesn't count.
 
         TEXT;
 
@@ -142,11 +146,14 @@ final class SimulateCommand
 
         $this->write($this->out, "\n## Targets\n\n" . self::table(
             ['Target', 'Goal', 'Result', 'Holds'],
-            array_map(static fn (TargetCheck $check): array => [$check->target, $check->goal, $check->result, $check->holds ? 'Yes' : 'No'], $checks),
+            array_map(static fn (TargetCheck $check): array => [$check->target, $check->goal, $check->result, $check->verdict()], $checks),
             ['left', 'left', 'right', 'left'],
         ));
+        if (array_filter($checks, static fn (TargetCheck $check): bool => !$check->holds && $check->outOfReach) !== []) {
+            $this->write($this->out, "\nOut of reach: no number the game's content allows gets there. docs/decisions.md says why, and what would.\n");
+        }
 
-        $missed = array_filter($checks, static fn (TargetCheck $check): bool => !$check->holds);
+        $missed = array_filter($checks, static fn (TargetCheck $check): bool => $check->missed());
         if ($missed !== []) {
             $this->write($this->err, sprintf("%d %s missed.\n", count($missed), count($missed) === 1 ? 'target' : 'targets'));
 
@@ -599,13 +606,77 @@ final class SimulateCommand
         ));
 
         $this->storyPace(StoryRules::fromBalance($balance, $catalog->story()), $balance->int('patrol.per_day'), $results);
+        $board = BoardRules::fromBalance($balance, $catalog->story());
+        $this->boardPace($board, $results);
 
         return [
             ...Targets::career($results),
             ...Targets::prices($results, $shop, $armory),
             ...Targets::drops($results, $gear->tiers()),
             ...Targets::story($results),
+            ...Targets::board($results, $board->windEvery),
         ];
+    }
+
+    /**
+     * The safehouse board in the careers that buy from Dutch: how often each job is done on the days
+     * it is up, then the whole board, the second wind's pace, and what the jobs pay.
+     *
+     * @param array<string, CareerResults> $results Keyed by play style.
+     */
+    private function boardPace(BoardRules $rules, array $results): void
+    {
+        $boards = [];
+        foreach ($results as $result) {
+            if ($result->board !== null) {
+                $boards[$result->style->label()] = $result->board;
+            }
+        }
+        if ($boards === []) {
+            return;
+        }
+
+        $this->write($this->out, sprintf(
+            "\nThe safehouse board, in the careers above (decisions 52 and 53). Each game day puts up %d of the %d jobs, the same for everyone,\n"
+            . "and each job counts that day only. Done is the share of the days a job was up that it was done. The careful player plays as before.\n"
+            . "When an open job asks for a move, they make it once a fight until it is done: an aimed shot, a steady shot, a fight with no\n"
+            . "Bandage. They never use a second wind.\n\n",
+            $rules->boardSize,
+            count($rules->jobs()),
+        ));
+        $this->write($this->out, self::table(
+            ['Job', 'Count', 'Pays', ...array_map(static fn (string $label): string => 'Done, ' . $label, array_keys($boards))],
+            array_map(static fn (string $job): array => [
+                $job,
+                (string) $rules->count($job),
+                (string) $rules->pay($job),
+                ...array_map(static fn (BoardResults $board): string => Targets::percent($board->rate($job)), array_values($boards)),
+            ], array_keys($rules->jobs())),
+            ['left', 'right', 'right', ...array_map(static fn (string $label): string => 'right', array_keys($boards))],
+        ));
+
+        $this->write($this->out, sprintf(
+            "\nThe whole board, and the second wind. Every %d full boards give one, and a player holds %d at most. Every is the days from one\n"
+            . "second wind to the next, once a player plays every day: a career is too short to show it. Pay is what the jobs paid a day, on\n"
+            . "average, and Of earned is that against what the day earned besides. Saved is what second winds would save if a player used every\n"
+            . "one, for information only: one lost day each, so the second winds a week over the lost days a week, at most all of them.\n\n",
+            $rules->windEvery,
+            $rules->windsHeld,
+        ));
+        $this->write($this->out, self::table(
+            ['Player', 'Full board', 'Second wind every', 'Pay a day', 'Of earned', 'Lost days a week', 'Second winds a week', 'Saved'],
+            array_map(static fn (string $label, BoardResults $board): array => [
+                $label,
+                Targets::percent($board->fullRate),
+                Targets::number($board->daysBetweenWinds($rules->windEvery), 1) . ' days',
+                Targets::number($board->payPerDay, 1),
+                Targets::percent($board->payShare()),
+                Targets::number($board->lostPerWeek(), 2),
+                Targets::number($board->windsPerWeek($rules->windEvery), 2),
+                Targets::percent($board->savedShare($rules->windEvery)),
+            ], array_keys($boards), array_values($boards)),
+            ['left', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
+        ));
     }
 
     /**
@@ -627,9 +698,9 @@ final class SimulateCommand
             $paid[] = sprintf('%s %s', $result->style->label(), Targets::number($result->story->drops ?? 0.0, 0));
         }
         $this->write($this->out, sprintf(
-            "\nThe story path, in the careers above (decisions 47 and 54). Invasion night is done before the first patrol. While a set of story\n"
-            . "events is open, a patrol's event is a story event from it %d%% of the time, and %d%% once the player has the level the next step\n"
-            . "waits on. The steps are Harlan's briefings at levels %s,\n"
+            "\nThe story path, in the careers above (decisions 47, 54 and 59). Invasion night is done before the first patrol. While a set of\n"
+            . "story events is open, a patrol's event is a story event from it %d%% of the time. Once the player has the level the next step waits\n"
+            . "on, every patrol is a story event until the set is found. The steps are Harlan's briefings at levels %s,\n"
             . "each opened as soon as it is due and its drop carried, then City Hall at level %d, once Bakalar is beaten and the last set found.\n"
             . "Until Phase 4, prompt 3 builds the run, Bakalar is beaten %d days after the last briefing. Set is the day the step's set was\n"
             . "complete, Level the day its level came, on average. Waits is how often the level came first, and Wait how long the step then waited\n"
@@ -638,7 +709,6 @@ final class SimulateCommand
             . "else counts those days. Harlan's drops come to %d supplies, and the careers above count them as earned. Paid a career, on average:\n"
             . "%s.\n\n",
             $rules->sharePercent,
-            $rules->waitingSharePercent,
             implode(', ', $briefings),
             $rules->cityHallLevel,
             $rules->simulatedBakalarDays,

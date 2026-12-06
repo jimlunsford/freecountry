@@ -7,6 +7,10 @@ namespace FreeCountry\Controller;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\Board\BoardNews;
+use FreeCountry\Game\Board\BoardRules;
+use FreeCountry\Game\Board\PlayerBoard;
+use FreeCountry\Game\Board\WindNews;
 use FreeCountry\Game\Combat\CombatRules;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
@@ -17,6 +21,7 @@ use FreeCountry\Game\PlayerRules;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
+use FreeCountry\View\BoardText;
 use FreeCountry\View\GearText;
 use FreeCountry\View\PatrolText;
 use FreeCountry\View\View;
@@ -57,6 +62,8 @@ final class StyleGuideController
         private readonly PlayerRules $players,
         private readonly Armory $armory,
         private readonly CombatRules $combat,
+        private readonly BoardRules $boardRules,
+        private readonly string $windFile,
         private readonly string $cssFile,
         private readonly bool $testErrorButton = false,
     ) {
@@ -92,6 +99,7 @@ final class StyleGuideController
             'gearText' => new GearText($this->content, $this->combat),
             'gearSample' => $this->armory->drop(Faction::Russia, Slot::Weapon, $this->armory->rules()->tier(3)),
             'fullPack' => $this->fullPack(),
+            'boardSamples' => $this->boardSamples($this->sampleState($now), ClockData::reset($this->clock, $now)),
             'resetTime' => $this->clock->dailyReset(),
             'resetZone' => $this->clock->zoneLabel($nextReset),
             'secondsLeft' => $nextReset->getTimestamp() - $now->getTimestamp(),
@@ -113,6 +121,49 @@ final class StyleGuideController
         $xp = intdiv($levels->mark(3) + $levels->mark(4), 2);
 
         return new PlayerState(0, $this->clock->day($now), 0, $stats, intdiv(2 * $stats->maxHealth, 3), 50, 9, 15, false, $xp);
+    }
+
+    /**
+     * The safehouse board and the second wind, for a made-up player on today's board: the first job
+     * done, the second partway, three full-board days and one second wind held.
+     *
+     * @return array{
+     *     board: array{name: string, line: string, jobs: list<array{line: string, progress: int, count: int, pay: int, done: bool}>, reset: string},
+     *     news: array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null,
+     *     link: array{name: string, done: int, jobs: int},
+     *     wind: array{name: string, held: int, most: int, line: string|null, health: int, day: string, back: string}|null,
+     *     winds: array{name: string, card: string, held: int, most: int, fullBoards: int, every: int},
+     * }
+     */
+    private function boardSamples(PlayerState $state, string $reset): array
+    {
+        $text = new BoardText($this->content, $this->boardRules, $this->windFile);
+        $rules = $this->boardRules;
+        $jobs = $rules->board($state->gameDay);
+        $board = new PlayerBoard(
+            0,
+            $state->gameDay,
+            $jobs,
+            [$jobs[0] => $rules->count($jobs[0]), $jobs[1] => min(1, $rules->count($jobs[1]) - 1)],
+            [$jobs[0]],
+            3,
+            1,
+        );
+
+        return [
+            'board' => ['name' => $text->name(), 'line' => $text->boardLine($state->gameDay), 'jobs' => $text->rows($board), 'reset' => $reset],
+            'news' => $text->news(new BoardNews([$jobs[0]], $rules->pay($jobs[0]), WindNews::FromBoard), $state->gameDay, 1),
+            'link' => ['name' => $text->name(), 'done' => $board->doneCount(), 'jobs' => count($jobs)],
+            'wind' => $text->windPanel($state->with(health: 0, outUntilReset: true), $board, 'town'),
+            'winds' => [
+                'name' => $text->windName(),
+                'card' => $text->windLine('card'),
+                'held' => $board->secondWinds,
+                'most' => $rules->windsHeld,
+                'fullBoards' => $board->fullBoards,
+                'every' => $rules->windEvery,
+            ],
+        ];
     }
 
     /**

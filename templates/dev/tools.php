@@ -17,6 +17,11 @@ declare(strict_types=1);
  * @var array<string, list<array{id: string, label: string}>> $items Every gear item for the give tool, by content file.
  * @var array{nightDone: bool, nightStep: int, briefingsHad: int, briefings: int, setsFound: int, sets: int, eventsFound: int, events: int, openSet: int|null, due: int|null, share: int, waiting: bool, next: bool, bakalarOpen: bool, bakalarBeaten: bool} $story
  *     Where the player's story stands.
+ * @var array{jobs: list<array{id: string, progress: int, count: int, pay: int, done: bool}>, devBoard: bool, fullBoards: int, every: int, held: int, most: int, usedToday: bool} $board
+ *     Where the player's safehouse board and second winds stand.
+ * @var list<array{id: string, label: string}> $jobs Every job, for the board tools.
+ * @var array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null $boardNews
+ *     What the last board tool did, if it finished a job or gave a second wind.
  * @var array{kind: string, text: string}|null $flash
  */
 
@@ -111,6 +116,9 @@ $numberTools = [
 ?>
 <section class="form-page">
 <?= $view->render('partials/form-head', ['kicker' => 'Development only', 'heading' => 'Dev tools', 'flash' => $flash]) ?>
+<?php if ($boardNews !== null): ?>
+<?= $view->render('partials/board-news', $boardNews) ?>
+<?php endif ?>
   <div class="story">
     <p>For testing the game day on the dev site. Only admins see this page, it doesn't exist in production, and every use is logged.</p>
   </div>
@@ -155,12 +163,12 @@ $numberTools = [
           <div class="stat"><dt class="label">Sets found</dt><dd class="readout"><?= e($story['setsFound']) ?>/<?= e($story['sets']) ?></dd></div>
           <div class="stat"><dt class="label">Story events found</dt><dd class="readout"><?= e($story['eventsFound']) ?>/<?= e($story['events']) ?></dd></div>
           <div class="stat"><dt class="label">Open set</dt><dd class="readout"><?= e($story['openSet'] === null ? 'None' : sprintf('Set %d', $story['openSet'])) ?></dd></div>
-          <div class="stat"><dt class="label">Story share</dt><dd class="readout"><?= e(sprintf('%d%%%s', $story['share'], $story['waiting'] ? ', raised' : '')) ?></dd></div>
+          <div class="stat"><dt class="label">Story share</dt><dd class="readout"><?= e($story['waiting'] && $story['share'] > 0 ? 'Every patrol: a step waits' : sprintf('%d%%', $story['share'])) ?></dd></div>
           <div class="stat"><dt class="label">Briefing due</dt><dd class="readout"><?= e($story['due'] === null ? 'None' : sprintf('Briefing %d', $story['due'])) ?></dd></div>
-          <div class="stat"><dt class="label">Next patrol</dt><dd class="readout"><?= e($story['next'] ? 'Story event' : 'As usual') ?></dd></div>
+          <div class="stat"><dt class="label">Next patrol</dt><dd class="readout"><?= e(($story['next'] || $story['waiting']) && $story['share'] > 0 ? 'Story event' : 'As usual') ?></dd></div>
           <div class="stat"><dt class="label">Bakalar</dt><dd class="readout"><?= e($bakalarNow) ?></dd></div>
         </dl>
-        <p>The story share is the chance a patrol's event is a story event from the open set. It rises while a briefing waits for its set.</p>
+        <p>The story share is the chance a patrol's event is a story event from the open set. While a briefing, or City Hall, waits for its set, every patrol is a story event until the set is found.</p>
       </div>
     </section>
 
@@ -299,7 +307,7 @@ $numberTools = [
         <button class="btn" type="submit">Back to the share</button>
 <?php else: ?>
         <input type="hidden" name="tool" value="story-next-on">
-        <p>Off: story events turn up at the story share. Turn it on to meet one on your next patrol.</p>
+        <p>Off: story events turn up at the story share, or on every patrol while a step waits for its set. Turn it on to meet one on your next patrol.</p>
         <button class="btn" type="submit">Story event next patrol</button>
 <?php endif ?>
       </div>
@@ -338,6 +346,127 @@ $numberTools = [
         <input type="hidden" name="tool" value="story-reset">
         <p>Back to before invasion night: no briefings had, no story events found, Bakalar not beaten. Supplies from drops stay.</p>
         <button class="btn" type="submit">Reset the story</button>
+      </div>
+    </form>
+
+    <section class="panel" aria-labelledby="dev-board-title">
+      <div class="panel__head"><h2 class="label" id="dev-board-title">Your board</h2></div>
+      <div class="panel__body">
+        <dl class="stats stats--two">
+<?php foreach ($board['jobs'] as $job): ?>
+          <div class="stat stat--wide"><dt class="label"><?= e($job['id']) ?></dt><dd class="readout"><?= e(sprintf('%d of %d, pays %d%s', $job['progress'], $job['count'], $job['pay'], $job['done'] ? ', done' : '')) ?></dd></div>
+<?php endforeach ?>
+          <div class="stat"><dt class="label">Full-board days</dt><dd class="readout"><?= e($board['fullBoards']) ?></dd></div>
+          <div class="stat"><dt class="label">Second winds</dt><dd class="readout"><?= e($board['held']) ?>/<?= e($board['most']) ?></dd></div>
+          <div class="stat"><dt class="label">Used today</dt><dd class="readout"><?= e($board['usedToday'] ? 'Yes' : 'No') ?></dd></div>
+          <div class="stat"><dt class="label">Board</dt><dd class="readout"><?= e($board['devBoard'] ? 'Set by hand' : 'The day\'s own') ?></dd></div>
+        </dl>
+        <p><?= e(sprintf('Every %d full-board days give a second wind. A player holds %d at most.', $board['every'], $board['most'])) ?></p>
+      </div>
+    </section>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-board-set-title">
+      <div class="panel__head"><h2 class="label" id="dev-board-set-title">Set today's board</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="board-set">
+        <p>Puts the jobs you pick on your board for today, all different. Progress on them starts at 0. At <?= e($resetTime) ?> the day's own board comes back.</p>
+<?php foreach ($board['jobs'] as $place => $current): ?>
+        <div class="field">
+          <label class="label" for="dev-board-job<?= e($place + 1) ?>"><?= e(sprintf('Job %d', $place + 1)) ?></label>
+          <select class="input" id="dev-board-job<?= e($place + 1) ?>" name="job<?= e($place + 1) ?>">
+<?php foreach ($jobs as $choice): ?>
+            <option value="<?= e($choice['id']) ?>"<?php if ($choice['id'] === $current['id']): ?> selected<?php endif ?>><?= e($choice['label']) ?></option>
+<?php endforeach ?>
+          </select>
+        </div>
+<?php endforeach ?>
+        <button class="btn" type="submit">Set the board</button>
+      </div>
+    </form>
+<?php if ($board['devBoard']): ?>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-board-clear-title">
+      <div class="panel__head"><h2 class="label" id="dev-board-clear-title">Back to the day's board</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="board-clear">
+        <p>Puts the day's own board back, the one everyone sees. Progress on it starts at 0.</p>
+        <button class="btn" type="submit">Back to the day's board</button>
+      </div>
+    </form>
+<?php endif ?>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-job-finish-title">
+      <div class="panel__head"><h2 class="label" id="dev-job-finish-title">Finish a job</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="job-finish">
+<?php if ($board['jobs'] !== [] && count(array_filter($board['jobs'], static fn (array $job): bool => !$job['done'])) === 0): ?>
+        <p>Every job on today's board is done.</p>
+<?php else: ?>
+        <div class="field">
+          <label class="label" for="dev-job-finish">Job</label>
+          <select class="input" id="dev-job-finish" name="value" aria-describedby="dev-job-finish-help">
+<?php foreach ($board['jobs'] as $job): ?>
+<?php if (!$job['done']): ?>
+            <option value="<?= e($job['id']) ?>"><?= e(sprintf('%s, %d of %d', $job['id'], $job['progress'], $job['count'])) ?></option>
+<?php endif ?>
+<?php endforeach ?>
+          </select>
+          <p class="field__help" id="dev-job-finish-help">Counts it to the end, as play would: it pays into what you carry, and the day's last job makes a full board, which can give a second wind.</p>
+        </div>
+        <button class="btn" type="submit">Finish the job</button>
+<?php endif ?>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-full-boards-title">
+      <div class="panel__head"><h2 class="label" id="dev-full-boards-title">Set the full-board days</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="full-boards">
+<?= $view->render('partials/field', [
+    'id' => 'dev-full-boards',
+    'name' => 'value',
+    'label' => 'Full-board days',
+    'type' => 'text',
+    'value' => (string) $board['fullBoards'],
+    'autocomplete' => 'off',
+    'help' => sprintf('0 or more. Now %d. Set %d, then finish today\'s board, to earn a second wind.', $board['fullBoards'], $board['every'] - 1),
+    'attrs' => ['inputmode' => 'numeric'],
+]) ?>
+        <button class="btn" type="submit">Set full-board days</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-wind-board-title">
+      <div class="panel__head"><h2 class="label" id="dev-wind-board-title">Give a second wind, as from the board</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="wind-board">
+        <p><?= e(sprintf('Gives one with the board\'s line, without counting a full board. Holding %d, nothing comes and the "holding two" line shows.', $board['most'])) ?></p>
+        <button class="btn" type="submit">Give one from the board</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-wind-boss-title">
+      <div class="panel__head"><h2 class="label" id="dev-wind-boss-title">Give a second wind, as from a boss</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="wind-boss">
+        <p>Fires the boss win's hook, which Phase 4, prompt 3 calls after each boss win: one second wind with the boss's line.</p>
+        <button class="btn" type="submit">Give one from a boss</button>
+      </div>
+    </form>
+
+    <form class="panel" method="post" action="/dev/tools" aria-labelledby="dev-wind-clear-title">
+      <div class="panel__head"><h2 class="label" id="dev-wind-clear-title">Clear "used today"</h2></div>
+      <div class="panel__body">
+        <?= $view->csrfField() ?>
+        <input type="hidden" name="tool" value="wind-clear">
+        <p><?= e($board['usedToday'] ? 'You used a second wind today. Clear it to use another after your next loss.' : 'You haven\'t used a second wind today. Nothing to clear.') ?></p>
+        <button class="btn" type="submit">Clear used today</button>
       </div>
     </form>
 

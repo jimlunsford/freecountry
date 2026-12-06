@@ -8,6 +8,7 @@ use FreeCountry\Account\Auth;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Content\Lines;
+use FreeCountry\Game\Board\Boards;
 use FreeCountry\Game\DailyLine;
 use FreeCountry\Game\Heal;
 use FreeCountry\Game\Patrol\Patrols;
@@ -18,6 +19,7 @@ use FreeCountry\Game\Town\TownRefused;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Support\Flash;
+use FreeCountry\View\BoardText;
 use FreeCountry\View\View;
 
 /**
@@ -28,7 +30,8 @@ use FreeCountry\View\View;
  *
  * Reyes's line comes from the moment: just healed, out until 0400, back after a loss, at full
  * health, short of supplies, or hurt. Which line of a list shows comes from the game day, so a
- * reload shows the same words. The POST redirects, so a reload never heals again.
+ * reload shows the same words. The POST redirects, so a reload never heals again. While the player
+ * is out until 0400 after a loss, the second wind's button shows here too.
  */
 final class AidStationController
 {
@@ -45,7 +48,9 @@ final class AidStationController
         private readonly PlayerStates $states,
         private readonly Patrols $patrols,
         private readonly AidStation $aidStation,
+        private readonly Boards $boards,
         private readonly ContentLoader $content,
+        private readonly BoardText $boardText,
         private readonly Flash $flash,
     ) {
     }
@@ -88,6 +93,7 @@ final class AidStationController
             'quote' => $quote,
             'healed' => $healed,
             'blocked' => $blocked,
+            'wind' => $this->boardText->windPanel($state, $this->boards->current($player->id, $state->gameDay), 'aid-station'),
             'reset' => ClockData::reset($this->clock, $now),
             'flash' => $this->flash->take(),
         ] + ClockData::for($this->clock, $now)));

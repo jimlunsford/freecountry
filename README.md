@@ -13,8 +13,8 @@ town you come back to every day.
 are done. The game isn't open to players yet. The dev site has the landing page, invite-only sign-up,
 login and password reset, the core loop (the town, patrols and fights, the aid station, natural healing
 and the stash), and gear and growth: levels to 10, weapons, armor and kit, drops, and Dutch's shop.
-Phase 4, the story, is under way: invasion night, Harlan's briefings and the story events are built, and
-bounties, the second wind and the bosses come next. The game will live at
+Phase 4, the story, is under way: invasion night, Harlan's briefings, the story events, the safehouse
+board's bounties and the second wind are built, and the bosses come next. The game will live at
 [freecountrygame.com](https://freecountrygame.com). The
 work in progress runs at [dev.freecountrygame.com](https://dev.freecountrygame.com).
 

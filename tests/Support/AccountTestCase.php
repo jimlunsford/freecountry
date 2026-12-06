@@ -18,7 +18,10 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Clock\GameClock;
 use FreeCountry\Database\Migrator;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\Board\BoardRules;
+use FreeCountry\Game\Board\Boards;
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\Story\Stories;
 use FreeCountry\Game\Story\StoryRules;
 use FreeCountry\Mail\AccountEmails;
@@ -114,6 +117,17 @@ abstract class AccountTestCase extends DatabaseTestCase
             $balance ?? Balance::load(self::ROOT . '/config/balance.php'),
             Catalog::load(self::ROOT . '/config')->story(),
         ));
+    }
+
+    /**
+     * The players' boards, with the board's numbers from $balance, or the real balance file.
+     */
+    protected function boards(PlayerStates $states, ?Balance $balance = null): Boards
+    {
+        return new Boards($this->db, $states, BoardRules::fromBalance(
+            $balance ?? Balance::load(self::ROOT . '/config/balance.php'),
+            Catalog::load(self::ROOT . '/config')->story(),
+        ), $this->logger);
     }
 
     protected function invite(): string

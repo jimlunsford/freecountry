@@ -9,7 +9,8 @@ use FreeCountry\Account\Background;
 /**
  * The career simulator's results for one play style: the average day each level is reached, the
  * drops a career finds in each tier, the shopping: how long after reaching a tier's level the
- * player wears its weapon and armor, and how long after a kit level its kit, and the story pace.
+ * player wears its weapon and armor, and how long after a kit level its kit, the story pace and
+ * the safehouse board.
  */
 final class CareerResults
 {
@@ -41,6 +42,7 @@ final class CareerResults
      *     bandages, events and losses took.
      * @param float $kept Supplies kept a career, on average, the same way.
      * @param StoryResults|null $story The story pace, when the careers played the story.
+     * @param BoardResults|null $board The safehouse board, when the careers played it.
      */
     public function __construct(
         public readonly PlayStyle $style,
@@ -65,6 +67,7 @@ final class CareerResults
         public readonly float $keptPerDay = 0.0,
         public readonly float $kept = 0.0,
         public readonly ?StoryResults $story = null,
+        public readonly ?BoardResults $board = null,
     ) {
     }
 
@@ -129,9 +132,13 @@ final class CareerResults
 
         $count = count($careers);
         $paces = [];
+        $boards = [];
         foreach ($careers as $career) {
             if ($career->story !== null) {
                 $paces[] = $career->story;
+            }
+            if ($career->board !== null) {
+                $boards[] = $career->board;
             }
         }
 
@@ -158,6 +165,7 @@ final class CareerResults
             $days > 0 ? $kept / $days : 0.0,
             $kept / $count,
             $paces === [] || $storyLevels === [] ? null : StoryResults::from($paces, $storyLevels),
+            $boards === [] ? null : BoardResults::from($boards),
         );
     }
 

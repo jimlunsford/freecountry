@@ -1500,7 +1500,8 @@ select.input {
   margin-bottom: 0;
 }
 
-.stash-all {
+.stash-all,
+.board-link {
   margin-bottom: var(--space-4);
 }
 
@@ -1526,6 +1527,59 @@ select.input {
 
 .stash .field {
   margin-bottom: var(--space-3);
+}
+
+/* The safehouse board: the day's jobs, each with its progress, its pay and a done mark in words.
+ * The same panel shows what an action just finished, on the screen where it happened. */
+.board {
+  margin-bottom: var(--space-4);
+  border-left: 4px solid var(--color-loot);
+}
+
+.board__jobs {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.job + .job {
+  padding-top: var(--space-3);
+  border-top: var(--edge);
+}
+
+.job p {
+  margin: 0;
+}
+
+.job p + p {
+  margin-top: var(--space-1);
+}
+
+.job__line {
+  font-weight: 600;
+}
+
+.job__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.board__note {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* The second wind: the button while out until 0400, and in the safehouse, how many are held. */
+.second-wind {
+  margin-bottom: var(--space-4);
+  border-left: 4px solid var(--color-player);
 }
 
 .dev-tools {

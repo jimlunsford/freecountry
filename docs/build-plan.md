@@ -119,7 +119,8 @@ Three prompts, then the close-out:
    fight, Harlan's briefings at levels 2, 4, 6 and 8, and the 15 story events in order with the intel
    they leave. Done (pull request #13).
 2. Bounties and the second wind: the safehouse board with three jobs at 0400, and earning, holding and
-   using a second wind.
+   using a second wind. Decision 59 makes every patrol a story event while a step waits. Done (pull
+   request #14).
 3. The bosses: the Bakalar and City Hall runs, their signature moves, boss gear, the win scenes, the
    loudspeaker and town changes, and freed Columbus. Then the Phase 4 close-out.
 
@@ -149,8 +150,8 @@ each prompt built to them, and the simulator's results.
   fights, so the level pace holds.
 - 53, the second wind: used after a loss, it puts the player back on their feet at half health and
   lifts the lock. Carried supplies stay lost. One a day. Earned every fifth day the player finishes all
-  three bounties, and from each boss win. A player holds at most two. The balance targets are measured
-  without it.
+  three bounties (every tenth since decision 61), and from each boss win. A player holds at most two.
+  The balance targets are measured without it.
 - 54, story events: 15 story events in five sets of three. A set unlocks after invasion night, after
   the briefings at levels 2, 4 and 6, and after the Bakalar win. Sets come in order; within a set, any
   order. Each event turns up once, and all three of a set come before the next step: the next briefing,
@@ -162,6 +163,19 @@ each prompt built to them, and the simulator's results.
   the town shows freed, XP keeps counting, and a closing card points to the next town, marked as coming.
 - 57, the story: decided and written. It lives in the content repo only.
 - 58, Writing Batch 3: approved Dec 5, 2026, all four parts.
+
+### Decision 59 (Dec 5, 2026)
+
+- 59, a waiting step: while a step waits for its set (a briefing, or City Hall for the last set), every
+  patrol is a story event until the set is found. No roll for the event chance or the share. That's
+  three patrols at most. It bends decision 54 only during a wait. The day still has 15 patrols.
+
+### Decisions 60 and 61 (Dec 5, 2026)
+
+- 60, three bounty lines read at a count of 1: Jim approved new lines for events, russia-wins and
+  corredor-wins that ask for one. They are in the content repo, and those three jobs ask for 1.
+- 61, a second wind every tenth full board: second_wind.full_boards goes from 5 to 10. It amends
+  decision 53. Boss wins still give one each.
 
 ## Phase 5: Social
 

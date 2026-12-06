@@ -192,6 +192,26 @@ final class PatrolRulesTest extends TestCase
         self::assertSame([[0, 0]], $dice->asked, 'No event roll and no share roll.');
     }
 
+    public function testWhileAStepWaitsEveryPatrolIsAStoryEvent(): void
+    {
+        $catalog = Catalog::load(self::CONFIG);
+        $waiting = new StoryChance([$catalog->event('story-1'), $catalog->event('story-3')], 75, false, true);
+
+        foreach ([Risk::Quiet, Risk::Patrol, Risk::Hunt] as $risk) {
+            $dice = new ScriptedDice(1);
+            $encounter = self::rules()->encounter($risk, $catalog, $dice, 0, $waiting);
+            self::assertTrue($encounter->story, 'Decision 59.');
+            self::assertSame('story-3', $encounter->event?->id);
+            self::assertSame([[0, 1]], $dice->asked, 'Only which open event: no event roll and no share roll.');
+        }
+
+        // With nothing open, a waiting step changes nothing: the usual event roll.
+        $dice = new ScriptedDice(21, 23, 4, 0);
+        $fight = self::rules()->encounter(Risk::Patrol, $catalog, $dice, 0, new StoryChance([], 0, false, true));
+        self::assertFalse($fight->story);
+        self::assertSame('motor-rifleman', $fight->enemy?->id);
+    }
+
     public function testASideWithoutTheRoleFallsBackToAnyEnemyOfTheRole(): void
     {
         $catalog = Catalog::fromArrays(

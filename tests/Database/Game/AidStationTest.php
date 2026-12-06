@@ -437,6 +437,7 @@ final class AidStationTest extends AccountTestCase
             $dice,
             $this->logger,
             $this->stories($balance),
+            $this->boards($this->states(), $balance),
         );
 
         return new AidStation($this->db, $this->states(), $patrols, $this->logger);

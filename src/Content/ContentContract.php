@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Content;
 
 use FreeCountry\Account\Background;
+use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Story\StoryBook;
@@ -242,7 +243,7 @@ final class ContentContract
         }
         if ($story->bounties !== []) {
             $bounties = ['board' => []];
-            foreach ($story->bounties as $job) {
+            foreach (array_keys($story->bounties) as $job) {
                 $bounties[self::bountyList($job)] = ['count'];
             }
             $files[self::BOUNTIES] = $bounties + ['done' => []];
@@ -260,6 +261,35 @@ final class ContentContract
     public static function bountyList(string $job): string
     {
         return str_replace('-', '_', $job);
+    }
+
+    /**
+     * A job that asks for more than one needs {count} in every line, or the board would ask for one
+     * while it counts more. Checked against the counts in config/balance.php. Run it on a folder
+     * that passed problems().
+     *
+     * @return list<string>
+     */
+    public static function boardProblems(ContentLoader $content, BoardRules $board): array
+    {
+        $problems = [];
+        try {
+            foreach (array_keys($board->jobs()) as $job) {
+                if ($board->count($job) < 2) {
+                    continue;
+                }
+                $list = self::bountyList($job);
+                foreach ($content->dialogueLines(self::BOUNTIES, $list) as $line) {
+                    if (!str_contains($line, '{count}')) {
+                        $problems[] = sprintf('dialogue/%s.json "%s": the job asks for %d, so each line needs {count}. One says "%s".', self::BOUNTIES, $list, $board->count($job), $line);
+                    }
+                }
+            }
+        } catch (ContentException $exception) {
+            $problems[] = $exception->getMessage();
+        }
+
+        return $problems;
     }
 
     /**

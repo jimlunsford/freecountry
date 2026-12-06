@@ -6,6 +6,10 @@ namespace FreeCountry\Game\Simulation;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
+use FreeCountry\Clock\GameClock;
+use FreeCountry\Game\Board\BoardRules;
+use FreeCountry\Game\Board\JobKind;
+use FreeCountry\Game\Board\Tally;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\CombatRules;
@@ -59,6 +63,15 @@ use FreeCountry\Game\Story\StoryRules;
  * A career that reaches the top level before the last set is found plays on, to see how long City
  * Hall waits for it, but none of those days count toward anything else.
  *
+ * A career plays the safehouse board too (decisions 52 and 53), by the game's own board rules
+ * (BoardRules): each day's board comes from its game day, and the jobs count what the day does, as
+ * in the game. A job pays into carried supplies when it finishes, and the careers count the pay as
+ * earned. The careful player plays as before. When an open job asks for a move, they make it once a
+ * fight until the job is done: an aimed shot (Aim, then Attack) or a steady shot (Take cover, then
+ * Attack), each only at or above the low-health line, and a fight with no Bandage. They never use a
+ * second wind: the targets are measured without it. BoardResults works out from the full-board days
+ * how often one would come, and the lost days they would save, for information.
+ *
  * Each day starts at full health, after the 0400 reset. Supplies carry over from day to day: the
  * first day starts with the starting supplies and an empty stash. Careful means:
  *
@@ -94,6 +107,12 @@ final class DaySimulator
     public const BANDAGE_RESERVE = 2;
 
     /**
+     * The game day of the first career's first day. It picks the board, so any day will do. The
+     * career simulator starts each career after the first a day later than the one before.
+     */
+    public const FIRST_DAY = '2027-01-01';
+
+    /**
      * No fight lasts this long. It only stops a loop if the balance file ever breaks that.
      */
     private const ROUND_LIMIT = 1000;
@@ -102,7 +121,7 @@ final class DaySimulator
         'lost' => 0, 'patrols' => 0, 'fights' => 0, 'wins' => 0, 'events' => 0, 'xp' => 0, 'earned' => 0, 'heals' => 0,
         'healCost' => 0, 'bandages' => 0, 'bandageCost' => 0, 'suppliesLost' => 0, 'carriedAtEnd' => 0, 'stashGrowth' => 0,
         'rounds' => 0, 'firstMoves' => 0, 'aims' => 0, 'covers' => 0, 'coverFights' => 0, 'coverHealth' => 0,
-        'coversHurt' => 0, 'planned' => 0, 'plannedHurt' => 0,
+        'coversHurt' => 0, 'planned' => 0, 'plannedHurt' => 0, 'boardDays' => 0, 'fullBoards' => 0, 'bountyPay' => 0,
     ];
 
     /** @var array<string, FightPlan> Fight plans by fight numbers, worked out once each. */
@@ -123,6 +142,7 @@ final class DaySimulator
         private readonly int $startingSupplies,
         private readonly ShopRules $shop,
         private readonly ?StoryRules $story = null,
+        private readonly ?BoardRules $board = null,
     ) {
     }
 
@@ -145,6 +165,7 @@ final class DaySimulator
             $balance->int('economy.starting_supplies'),
             ShopRules::fromBalance($balance, $armory->rules()),
             StoryRules::fromBalance($balance, $catalog->story()),
+            BoardRules::fromBalance($balance, $catalog->story()),
         );
     }
 
@@ -182,6 +203,14 @@ final class DaySimulator
     public function story(): ?StoryRules
     {
         return $this->story;
+    }
+
+    /**
+     * The board rules a career plays by, or null for a simulator without the board.
+     */
+    public function board(): ?BoardRules
+    {
+        return $this->board;
     }
 
     /**
@@ -265,16 +294,24 @@ final class DaySimulator
      * With $drops, a win can drop gear as in the game: they wear a drop that beats what they wear
      * and sell the rest. Without, no drop falls, and they buy all their gear from Dutch (decision
      * 44). Either way it counts the drops they would find in each tier, by each win's chance, and
-     * the day they first wear each tier's weapon and armor and each kit level's kit.
+     * the day they first wear each tier's weapon and armor and each kit level's kit. Its first day is
+     * the game day $firstDay, which picks each day's board.
      */
-    public function career(PlayStyle $style, int $maxDays, ?Background $background = null, Sittings $sittings = Sittings::One, bool $drops = true): Career
-    {
+    public function career(
+        PlayStyle $style,
+        int $maxDays,
+        ?Background $background = null,
+        Sittings $sittings = Sittings::One,
+        bool $drops = true,
+        string $firstDay = self::FIRST_DAY,
+    ): Career {
         if ($maxDays < 1) {
             throw new \InvalidArgumentException('Play at least one day.');
         }
 
         $player = new SimulatedPlayer($this->players->stats(1, $background, $this->armory->dutchLoadout(1)), $this->startingSupplies);
         $player->findsDrops = $drops;
+        $player->firstDay = $this->board === null ? null : $firstDay;
         // Invasion night is done before the first patrol. It pays nothing.
         $player->story = $this->story === null ? null : PlayerStory::fresh(0)->with(nightDone: true);
         $this->noteGear($player);
@@ -307,6 +344,9 @@ final class DaySimulator
             $player->dropsSold,
             $totals['earned'] - $totals['healCost'] - $totals['bandageCost'] - $totals['suppliesLost'],
         );
+        if ($this->board !== null) {
+            $career = $career->withBoard($this->boardPace($totals));
+        }
         if ($this->story === null) {
             return $career;
         }
@@ -350,6 +390,9 @@ final class DaySimulator
         $secondSitting = $sittings->secondStartsAt($this->patrolsPerDay);
         $bonuses = $this->players->bonuses();
         $background = $player->stats->background;
+        if ($career) {
+            $this->newBoard($player, $totals);
+        }
 
         for ($patrol = 1; $patrol <= $this->patrolsPerDay; $patrol++) {
             $player->clock = $player->day - 1 + ($patrol - 1) / $this->patrolsPerDay;
@@ -377,6 +420,7 @@ final class DaySimulator
                     $player->carried += $changes->supplies;
                     $totals['earned'] += max(0, $changes->supplies);
                     $totals['suppliesLost'] += max(0, -$changes->supplies);
+                    $this->countJobs($player, Tally::event(), $totals);
                     continue;
                 }
                 $enemy = $this->catalog->enemy($choice->outcome->fight);
@@ -386,13 +430,18 @@ final class DaySimulator
             }
 
             $totals['fights']++;
-            $result = $this->fight($enemy, $player->stats->fighter($player->health, $player->carried), $totals);
+            $moves = $this->jobMoves($player);
+            $result = $this->fight($enemy, $player->stats->fighter($player->health, $player->carried), $totals, $moves['aim'], $moves['cover'], $moves['noBandage']);
             $player->health = $result->player->health;
             $player->carried = $result->player->supplies;
+            $tally = Tally::fight($result->fight, $enemy);
             if ($result->fight->status !== FightStatus::Won) {
                 $totals['lost']++;
                 $totals['suppliesLost'] += $player->carried;
                 $player->carried = 0;
+                // A loss takes what they carry, then the board pays, as in the game. The careful player
+                // never uses a second wind: the day ends here.
+                $this->countJobs($player, $tally, $totals);
                 $totals['stashGrowth'] += $player->stashed - $stashedBefore;
 
                 return;
@@ -404,6 +453,7 @@ final class DaySimulator
             $totals['earned'] += $reward->supplies;
             $player->carried += $reward->supplies;
             $player->xp += $reward->xp;
+            $this->countJobs($player, $tally, $totals);
             if ($career) {
                 $this->levelUp($player);
                 if ($player->findsDrops) {
@@ -416,7 +466,7 @@ final class DaySimulator
             $player->drops[$tier] = ($player->drops[$tier] ?? 0.0) + $this->armory->rules()->dropChance($risk);
         }
 
-        $this->keepReserve($player);
+        $this->countJobs($player, Tally::stash($this->keepReserve($player)), $totals);
         $totals['carriedAtEnd'] += $player->carried;
         $totals['stashGrowth'] += $player->stashed - $stashedBefore;
     }
@@ -637,14 +687,16 @@ final class DaySimulator
             $this->atHarlans($player, $totals);
             $this->atDutchs($player);
         }
-        $this->keepReserve($player);
+        $this->countJobs($player, Tally::stash($this->keepReserve($player)), $totals);
     }
 
     /**
      * Stash what is carried above the bandage reserve, or take out what it is short, as far as
      * the stash goes.
+     *
+     * @return int Supplies stashed, or taken out when below 0.
      */
-    private function keepReserve(SimulatedPlayer $player): void
+    private function keepReserve(SimulatedPlayer $player): int
     {
         $toStash = $player->carried - $this->reserve();
         if ($toStash < 0) {
@@ -653,14 +705,132 @@ final class DaySimulator
 
         $player->carried -= $toStash;
         $player->stashed += $toStash;
+
+        return $toStash;
     }
 
     /**
-     * One fight, played the careful way.
+     * The day's board, in a career: its jobs from the game day, nothing counted yet.
      *
      * @param array<string, int> $totals Added to.
      */
-    private function fight(Enemy $enemy, Fighter $player, array &$totals): MoveResult
+    private function newBoard(SimulatedPlayer $player, array &$totals): void
+    {
+        if ($this->board === null || $player->firstDay === null) {
+            return;
+        }
+
+        $player->jobs = $this->board->board(GameClock::addDays($player->firstDay, $player->day - 1));
+        $player->progress = [];
+        $player->done = [];
+        $totals['boardDays']++;
+        foreach ($player->jobs as $job) {
+            $totals['on:' . $job] = ($totals['on:' . $job] ?? 0) + 1;
+        }
+    }
+
+    /**
+     * Count what a patrol, a fight or a stash move did toward the day's open jobs, as the game does
+     * (Boards::count()): progress stays between 0 and the count, a job that reaches its count is
+     * done and pays into carried supplies, and the day's last job makes a full board.
+     *
+     * @param array<string, int> $totals Added to.
+     */
+    private function countJobs(SimulatedPlayer $player, Tally $tally, array &$totals): void
+    {
+        $board = $this->board;
+        if ($board === null || $player->jobs === [] || count($player->done) === count($player->jobs)) {
+            return;
+        }
+
+        foreach ($player->jobs as $job) {
+            if (isset($player->done[$job])) {
+                continue;
+            }
+            $gain = $board->job($job)->gain($tally);
+            if ($gain === 0) {
+                continue;
+            }
+            $count = $board->count($job);
+            $player->progress[$job] = max(0, min($count, ($player->progress[$job] ?? 0) + $gain));
+            if ($player->progress[$job] < $count) {
+                continue;
+            }
+            $player->done[$job] = true;
+            $pay = $board->pay($job);
+            $player->carried += $pay;
+            $totals['earned'] += $pay;
+            $totals['bountyPay'] += $pay;
+            $totals['done:' . $job] = ($totals['done:' . $job] ?? 0) + 1;
+        }
+
+        if (count($player->done) === count($player->jobs)) {
+            $totals['fullBoards']++;
+        }
+    }
+
+    /**
+     * The moves the day's open jobs ask for: an aimed shot, a steady shot, a fight with no Bandage.
+     *
+     * @return array{aim: bool, cover: bool, noBandage: bool}
+     */
+    private function jobMoves(SimulatedPlayer $player): array
+    {
+        $moves = ['aim' => false, 'cover' => false, 'noBandage' => false];
+        if ($this->board === null) {
+            return $moves;
+        }
+
+        foreach ($player->jobs as $id) {
+            if (isset($player->done[$id])) {
+                continue;
+            }
+            $job = $this->board->job($id);
+            if ($job->kind === JobKind::Hits && $job->setup === Setup::Aimed) {
+                $moves['aim'] = true;
+            } elseif ($job->kind === JobKind::Hits && $job->setup === Setup::Steady) {
+                $moves['cover'] = true;
+            } elseif ($job->kind === JobKind::Wins && $job->without === Move::Bandage) {
+                $moves['noBandage'] = true;
+            }
+        }
+
+        return $moves;
+    }
+
+    /**
+     * The career's board, from its totals.
+     *
+     * @param array<string, int> $totals
+     */
+    private function boardPace(array $totals): BoardPace
+    {
+        $onBoard = [];
+        $done = [];
+        foreach (array_keys($this->board?->jobs() ?? []) as $job) {
+            $onBoard[$job] = $totals['on:' . $job] ?? 0;
+            $done[$job] = $totals['done:' . $job] ?? 0;
+        }
+
+        return new BoardPace(
+            $onBoard,
+            $done,
+            $totals['boardDays'],
+            $totals['fullBoards'],
+            $totals['bountyPay'],
+            $totals['earned'] - $totals['bountyPay'],
+            $totals['lost'],
+        );
+    }
+
+    /**
+     * One fight, played the careful way. $aim and $cover: an open job asks for an aimed or a steady
+     * shot, so they set it up once, at or above the low-health line, and take the shot. $noBandage:
+     * an open job asks for a win with no Bandage, so they never bandage.
+     *
+     * @param array<string, int> $totals Added to.
+     */
+    private function fight(Enemy $enemy, Fighter $player, array &$totals, bool $aim = false, bool $cover = false, bool $noBandage = false): MoveResult
     {
         $rules = $this->combat->rules();
         $low = $rules->lowHealth($player->maxHealth);
@@ -669,6 +839,8 @@ final class DaySimulator
         $plan = $this->plan($player, $result->fight->enemy);
         $bandaged = false;
         $covered = false;
+        // The setup a job's move made, whose shot comes next.
+        $forced = null;
 
         while ($result->fight->isOpen()) {
             if ($result->fight->round >= self::ROUND_LIMIT) {
@@ -678,8 +850,17 @@ final class DaySimulator
             $now = $result->player;
             $setup = $result->fight->setup;
             // Once set up, they take the shot: a Bandage would lose the setup.
-            $bandage = $setup === Setup::None && !$bandaged && $now->health < $low && $now->supplies >= $rules->bandageCost;
-            $move = $bandage ? Move::Bandage : $plan->move($now->health, $result->fight->enemyHealth, $setup);
+            $bandage = !$noBandage && $setup === Setup::None && !$bandaged && $now->health < $low && $now->supplies >= $rules->bandageCost;
+            // A job's move, once a fight: set up its shot, then take it.
+            $jobMove = null;
+            if (!$bandage && $setup === Setup::None && $now->health >= $low && $aim) {
+                [$jobMove, $forced, $aim] = [Move::Aim, Setup::Aimed, false];
+            } elseif (!$bandage && $setup === Setup::None && $now->health >= $low && $cover) {
+                [$jobMove, $forced, $cover] = [Move::TakeCover, Setup::Steady, false];
+            } elseif (!$bandage && $forced !== null && $setup === $forced) {
+                [$jobMove, $forced] = [Move::Attack, null];
+            }
+            $move = $bandage ? Move::Bandage : ($jobMove ?? $plan->move($now->health, $result->fight->enemyHealth, $setup));
             $hurt = 2 * $now->health < $now->maxHealth;
             if (!$bandage) {
                 $totals['planned']++;

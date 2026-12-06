@@ -586,6 +586,7 @@ final class PatrolsTest extends AccountTestCase
             $this->dice,
             $this->logger,
             $this->stories($balance),
+            $this->boards($this->states($balance), $balance),
         );
     }
 
@@ -616,7 +617,7 @@ final class PatrolsTest extends AccountTestCase
     {
         $real = $this->balance();
         $settings = [];
-        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story'] as $section) {
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story', 'bounties', 'second_wind'] as $section) {
             $settings[$section] = $real->array($section);
         }
         $settings['levels']['xp'] = array_replace($real->array('levels.xp'), [2 => 10, 3 => 20]);

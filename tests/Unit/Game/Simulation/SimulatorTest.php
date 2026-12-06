@@ -6,6 +6,7 @@ namespace FreeCountry\Tests\Unit\Game\Simulation;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
+use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
@@ -31,9 +32,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Phase 2 and Phase 3 targets, held with fixed seeds and the numbers in config/balance.php. A
- * change to the balance file that moves the game off a target fails here. docs/decisions.md has
- * the targets and the margins.
+ * The Phase 2, Phase 3 and Phase 4 targets, held with fixed seeds and the numbers in
+ * config/balance.php. A change to the balance file that moves the game off a target fails here.
+ * docs/decisions.md has the targets and the margins.
  */
 final class SimulatorTest extends TestCase
 {
@@ -146,12 +147,25 @@ final class SimulatorTest extends TestCase
 
     /**
      * The careful player of decision 44 buys every piece from Dutch and finds no drops: the pace,
-     * the drop pace and Dutch's prices, on every risk, with Harlan's drops paid. And the story pace
-     * of decision 54: each set from the second is found before its level in nearly every career.
+     * the drop pace and Dutch's prices, on every risk, with Harlan's drops and the board's pay paid.
+     * The story pace of decision 54: each set from the second is found before its level in nearly
+     * every career. And the safehouse board of decisions 52, 53, 60 and 61, played without a second wind:
+     * each job done on 85% of its days and the whole board on 70%, but what is out of reach, and a
+     * small pay.
      */
-    public function testTheCareerPaceThePricePaceAndTheStoryPaceHoldOnEveryRisk(): void
+    public function testTheCareerPaceThePricePaceTheStoryPaceAndTheBoardHoldOnEveryRisk(): void
     {
         $careers = self::careers(false);
+        $board = BoardRules::fromBalance(self::balance(), self::catalog()->story());
+        foreach (Targets::board($careers, $board->windEvery) as $check) {
+            self::assertFalse($check->missed(), $check->target . ': ' . $check->result);
+        }
+        // Out of reach means at any count, so each such job asks for 1, the least a job can ask.
+        foreach (PlayStyle::cases() as $style) {
+            foreach (Targets::boardOutOfReach($style) as $job) {
+                self::assertSame(1, $board->count($job), $job . ' asks for 1.');
+            }
+        }
 
         foreach ([
             ...Targets::career($careers),
@@ -182,6 +196,20 @@ final class SimulatorTest extends TestCase
             self::assertCount(4, array_filter($career->weaponDay, static fn (float $day): bool => is_finite($day)));
             self::assertCount(4, array_filter($career->armorDay, static fn (float $day): bool => is_finite($day)));
             self::assertCount(5, array_filter($career->kitLag, static fn (float $lag): bool => is_finite($lag)));
+
+            // Every day has a board, each job is up about a day in four, and the jobs pay.
+            $results = $career->board;
+            self::assertNotNull($results);
+            self::assertSame(array_keys($board->jobs()), array_keys($results->onBoard));
+            $days = array_sum($results->onBoard) / $board->boardSize;
+            foreach ($results->onBoard as $job => $up) {
+                self::assertEqualsWithDelta($board->boardSize / count($board->jobs()), $up / $days, 0.03, $job);
+            }
+            self::assertGreaterThan(0.0, $results->payPerDay);
+            // When a job asks for a move, the careful player makes it once to finish it.
+            foreach (['aimed-shot', 'steady-shot', 'no-bandage'] as $job) {
+                self::assertGreaterThan(0.98, $results->rate($job), $career->style->label() . ': ' . $job);
+            }
         }
     }
 

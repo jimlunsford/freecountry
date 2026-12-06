@@ -25,6 +25,9 @@ use FreeCountry\Config\ConfigLoader;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Database\Database;
 use FreeCountry\Design\Palette;
+use FreeCountry\Game\Board\BoardRules;
+use FreeCountry\Game\Board\Boards;
+use FreeCountry\Game\Board\SecondWinds;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\Combat;
 use FreeCountry\Game\Combat\CombatRules;
@@ -64,6 +67,7 @@ use FreeCountry\Support\Flash;
 use FreeCountry\Support\Logger;
 use FreeCountry\View\Art;
 use FreeCountry\View\Assets;
+use FreeCountry\View\BoardText;
 use FreeCountry\View\View;
 
 /**
@@ -118,6 +122,8 @@ final class App
     private ?Stories $stories = null;
     private ?InvasionNight $invasionNight = null;
     private ?Briefings $briefings = null;
+    private ?Boards $boards = null;
+    private ?SecondWinds $secondWinds = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
@@ -406,6 +412,7 @@ final class App
             $this->dice(),
             $this->logger,
             $this->stories(),
+            $this->boards(),
         );
     }
 
@@ -448,6 +455,40 @@ final class App
     }
 
     /**
+     * The safehouse board: each player's jobs for the game day, what they pay, and the second winds
+     * a full board earns.
+     */
+    public function boards(): Boards
+    {
+        return $this->boards ??= new Boards(
+            $this->db(),
+            $this->playerStates(),
+            BoardRules::fromBalance($this->balance(), $this->catalog()->story()),
+            $this->logger,
+        );
+    }
+
+    /**
+     * The words on the board and the second wind, from the content folder.
+     */
+    public function boardText(): BoardText
+    {
+        return new BoardText(
+            $this->content(),
+            $this->boards()->rules(),
+            $this->catalog()->story()->secondWind ?? throw new \LogicException('config/story.php names no second wind file.'),
+        );
+    }
+
+    /**
+     * Using a second wind, while out until 0400 after a loss.
+     */
+    public function secondWinds(): SecondWinds
+    {
+        return $this->secondWinds ??= new SecondWinds($this->db(), $this->playerStates(), $this->patrols(), $this->boards(), $this->logger);
+    }
+
+    /**
      * The aid station: heals, paid from carried supplies, then the stash.
      */
     public function aidStation(): AidStation
@@ -460,7 +501,7 @@ final class App
      */
     public function stash(): Stash
     {
-        return $this->stash ??= new Stash($this->db(), $this->playerStates(), $this->patrols(), $this->logger);
+        return $this->stash ??= new Stash($this->db(), $this->playerStates(), $this->patrols(), $this->boards(), $this->logger);
     }
 
     /**

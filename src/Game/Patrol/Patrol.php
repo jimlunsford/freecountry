@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FreeCountry\Game\Patrol;
 
+use FreeCountry\Game\Board\BoardNews;
 use FreeCountry\Game\Combat\Fight;
 
 /**
@@ -22,6 +23,8 @@ final class Patrol
      * @param LevelUp|null $levelUp The level-up a win brought, for the banner.
      * @param Drop|null $drop The gear a win dropped, and what the player did with it.
      * @param bool $story True when the event is a story event, from config/story.php.
+     * @param BoardNews $board What the patrol did on the safehouse board: the jobs it finished, their
+     *     pay, and a second wind a full board gave.
      */
     public function __construct(
         public readonly int $playerId,
@@ -38,6 +41,7 @@ final class Patrol
         public readonly ?LevelUp $levelUp = null,
         public readonly ?Drop $drop = null,
         public readonly bool $story = false,
+        public readonly BoardNews $board = new BoardNews(),
     ) {
     }
 

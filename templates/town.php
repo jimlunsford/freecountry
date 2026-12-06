@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * The town: the player's day at a glance with Stash all under it, Harlan's orders and Starikov's
- * loudspeaker line for the game day, and the ways out: patrol, the aid station and Dutch's shop,
- * the scavenger.
+ * The town: the player's day at a glance with Stash all under it, the way to the safehouse board
+ * with how many of the day's jobs are done, Harlan's orders and Starikov's loudspeaker line for the
+ * game day, and the ways out: patrol, the aid station and Dutch's shop, the scavenger. While the
+ * player is out until 0400, the second wind's button, if they hold one.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
@@ -18,6 +19,12 @@ declare(strict_types=1);
  * @var array{speaker: string, standing: string, current: string|null, due: array{story: int, briefing: int, note: string|null}|null, bakalar: bool} $orders
  *     Harlan's panel. See partials/orders.php.
  * @var array{speaker: string, line: string} $broadcast Starikov's loudspeaker line for the game day.
+ * @var array{name: string, done: int, jobs: int} $board The safehouse board's name and how many of the
+ *     day's jobs are done. See partials/board-link.php.
+ * @var array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null $boardNews
+ *     What Stash all just did on the board, if anything. See partials/board-news.php.
+ * @var array{name: string, held: int, most: int, line: string|null, health: int, day: string, back: string}|null $wind
+ *     The second wind, while out until 0400. See partials/second-wind.php.
  * @var string $resetTime
  * @var string $resetZone
  * @var int $secondsLeft
@@ -27,6 +34,9 @@ declare(strict_types=1);
  */
 
 $bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
+if ($boardNews !== null) {
+    $bodyHtml .= $view->render('partials/board-news', $boardNews);
+}
 $bodyHtml .= $view->render('partials/status', [
     'state' => $state,
     'resetTime' => $resetTime,
@@ -34,12 +44,16 @@ $bodyHtml .= $view->render('partials/status', [
     'secondsLeft' => $secondsLeft,
 ]);
 $bodyHtml .= $view->render('partials/stash-all', ['state' => $state, 'blocked' => $stashBlocked]);
+$bodyHtml .= $view->render('partials/board-link', $board);
 
 if ($state->outUntilReset) {
     $bodyHtml .= $view->render('partials/notice', [
         'kind' => 'alert',
         'text' => sprintf('Out until %s %s. No patrols until the new day.', $resetTime, $resetZone),
     ]);
+}
+if ($wind !== null) {
+    $bodyHtml .= $view->render('partials/second-wind', $wind);
 }
 
 $bodyHtml .= $view->render('partials/orders', $orders);

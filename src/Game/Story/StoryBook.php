@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Game\Story;
 
 use FreeCountry\Content\ContentLoader;
+use FreeCountry\Game\Board\Job;
 use FreeCountry\Game\Combat\Move;
 use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Gear\Slot;
@@ -12,9 +13,9 @@ use FreeCountry\Game\PatrolEvent;
 
 /**
  * The story path's logic, by id, from config/story.php: the story events and their sets,
- * invasion night, the briefings, and the ids the boss runs, the boss gear, the bounties and the
- * second wind will use. The rules for the file are in its header. No story text: the words live
- * in the content folder under the same ids.
+ * invasion night, the briefings, the jobs on the safehouse board and the second wind's file, and
+ * the ids the boss runs and the boss gear will use. The rules for the file are in its header. No
+ * story text: the words live in the content folder under the same ids.
  *
  * Catalog loads it with the other logic files, and every problem is reported at once.
  */
@@ -43,7 +44,7 @@ final class StoryBook
      * @param list<string> $briefings The briefings' story files, in order.
      * @param array<string, BossRun> $runs The boss runs, in order.
      * @param array<string, Slot> $bossGear The boss gear's slots, by item id.
-     * @param list<string> $bounties The bounty job ids.
+     * @param array<string, Job> $bounties The jobs on the safehouse board, by id, in the file's order.
      */
     private function __construct(
         public readonly array $events,
@@ -91,7 +92,7 @@ final class StoryBook
         $bossGear = self::bossGearFrom($data['boss_gear'], $gearIds, $problems);
         $runs = self::runsFrom($data['runs'], $enemies, $bossGear, $problems);
         $closing = self::idFrom($data['closing'], 'closing', $problems);
-        $bounties = self::idsFrom($data['bounties'], 'bounties', $problems);
+        $bounties = self::bountiesFrom($data['bounties'], $problems);
         $secondWind = self::idFrom($data['second_wind'], 'second_wind', $problems);
 
         if ($sets !== [] && $briefings !== [] && count($sets) !== count($briefings) + 1) {
@@ -380,6 +381,36 @@ final class StoryBook
         }
 
         return $guards;
+    }
+
+    /**
+     * The jobs on the safehouse board, by id. Each needs its kind (see Job).
+     *
+     * @param list<string> $problems
+     * @return array<string, Job>
+     */
+    private static function bountiesFrom(mixed $data, array &$problems): array
+    {
+        if (!is_array($data) || $data === [] || array_is_list($data)) {
+            $problems[] = sprintf('%s: bounties must give each job, by id, its kind.', self::FILE);
+
+            return [];
+        }
+
+        $jobs = [];
+        foreach ($data as $id => $job) {
+            $id = (string) $id;
+            if (!self::isId($id)) {
+                $problems[] = sprintf('%s: bounties holds "%s", which is not an id.', self::FILE, $id);
+                continue;
+            }
+            $job = Job::from($id, $job, self::FILE, $problems);
+            if ($job !== null) {
+                $jobs[$id] = $job;
+            }
+        }
+
+        return $jobs;
     }
 
     /**

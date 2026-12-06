@@ -765,6 +765,7 @@ final class ShopTest extends AccountTestCase
             $this->dice,
             $this->logger,
             $this->stories($balance),
+            $this->boards($this->states(), $balance),
         );
     }
 

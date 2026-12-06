@@ -194,7 +194,7 @@ A line can hold a placeholder in braces, like `{dmg}`. The game fills it in when
 | `{hp}` | The player's health left. |
 | `{xp}` | XP won. |
 | `{supplies}` | Supplies won, or what Dutch pays for something sold. |
-| `{count}` | How many a bounty job asks for. |
+| `{count}` | How many a bounty job asks for. A job that asks for more than 1 needs it in every line, checked against the counts in config/balance.php. A job that asks for 1 may leave it out. |
 
 Any other name in braces is an error, in dialogue, story and events.
 

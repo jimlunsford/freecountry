@@ -28,6 +28,13 @@ declare(strict_types=1);
  * @var \FreeCountry\View\GearText $gearText
  * @var \FreeCountry\Game\Gear\GearItem $gearSample A drop the sample player could wear.
  * @var \FreeCountry\Game\Gear\Inventory $fullPack A small full pack, for the drop panel's full-pack sample.
+ * @var array{
+ *     board: array{name: string, line: string, jobs: list<array{line: string, progress: int, count: int, pay: int, done: bool}>, reset: string},
+ *     news: array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null,
+ *     link: array{name: string, done: int, jobs: int},
+ *     wind: array{name: string, held: int, most: int, line: string|null, health: int, day: string, back: string}|null,
+ *     winds: array{name: string, card: string, held: int, most: int, fullBoards: int, every: int},
+ * } $boardSamples The safehouse board and the second wind, for a made-up player.
  * @var string $resetTime
  * @var string $resetZone
  * @var int $secondsLeft
@@ -300,6 +307,24 @@ $greeting = $dialogue['lines']['greeting'][0] ?? '';
       'inventory' => $fullPack,
       'text' => $gearText,
   ]) ?>
+</section>
+
+<section class="sg-section" id="sg-board" aria-labelledby="sg-board-title">
+  <h2 id="sg-board-title">The board and the second wind</h2>
+  <p>The safehouse board: the day's line, then the three jobs, each with its progress, what it pays and a Done mark once it's finished. A gold edge, as for loot.</p>
+  <?= $view->render('partials/board', $boardSamples['board']) ?>
+  <p>On the town, the way to the board, with how many of the day's jobs are done.</p>
+  <?= $view->render('partials/board-link', $boardSamples['link']) ?>
+<?php if ($boardSamples['news'] !== null): ?>
+  <p>On the screen where a job finishes: the job, one of the done lines and its pay, then the second wind's line when a full board earned one.</p>
+  <?= $view->render('partials/board-news', $boardSamples['news']) ?>
+<?php endif ?>
+<?php if ($boardSamples['wind'] !== null): ?>
+  <p>The second wind, on the loss result, the aid station and the town while the player is out until 0400. Once one is used that day, the content's "already used" line takes the button's place. An olive edge, as for the player.</p>
+  <?= $view->render('partials/second-wind', $boardSamples['wind']) ?>
+<?php endif ?>
+  <p>In the safehouse, under the board: the second winds held, and how many full boards to the next.</p>
+  <?= $view->render('partials/second-winds-held', $boardSamples['winds']) ?>
 </section>
 
 <section class="sg-section" id="forms" aria-labelledby="forms-title">

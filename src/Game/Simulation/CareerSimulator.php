@@ -6,6 +6,7 @@ namespace FreeCountry\Game\Simulation;
 
 use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
+use FreeCountry\Clock\GameClock;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Dice;
 
@@ -13,10 +14,10 @@ use FreeCountry\Game\Dice;
  * The career simulator. A careful player plays day after day from level 1, each day as the day
  * simulator plays it, in one sitting. Their XP and levels grow as they go: a win that crosses a
  * mark levels them up on the spot, and the enemies grow with them. They buy their gear from Dutch,
- * wear the drops that beat it and sell the rest, and play the story path (DaySimulator::career()).
- * It reports the day they reach each level, the drops they would find in each tier, how soon after
- * each tier's level they wear its weapon and armor, and after each kit level its kit, and the story
- * pace, on average over many careers.
+ * wear the drops that beat it and sell the rest, and play the story path and the safehouse board
+ * (DaySimulator::career()). It reports the day they reach each level, the drops they would find in
+ * each tier, how soon after each tier's level they wear its weapon and armor, and after each kit
+ * level its kit, the story pace and the board, on average over many careers.
  */
 final class CareerSimulator
 {
@@ -46,9 +47,11 @@ final class CareerSimulator
             throw new \InvalidArgumentException('Play at least one career.');
         }
 
-        $list = [$this->days->career($style, $maxDays, $background, Sittings::One, $drops)];
+        // Each career starts a game day after the one before, so the careers meet the board's runs at
+        // every point.
+        $list = [$this->days->career($style, $maxDays, $background, Sittings::One, $drops, DaySimulator::FIRST_DAY)];
         for ($career = 1; $career < $careers; $career++) {
-            $list[] = $this->days->career($style, $maxDays, $background, Sittings::One, $drops);
+            $list[] = $this->days->career($style, $maxDays, $background, Sittings::One, $drops, GameClock::addDays(DaySimulator::FIRST_DAY, $career));
         }
 
         $gear = $this->days->armory()->rules();
