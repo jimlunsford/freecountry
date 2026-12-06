@@ -3451,10 +3451,11 @@ How each plays:
   numbers when it starts, as every fight does, so a reload never changes them. The boss table below
   shows the guards at the share.
   - Each run has a share of its own, and both came out at 86. Two points either way breaks a target on
-    both runs (2,000 runs a player, seed 1). At 84 the cop wins 63.5% of bakalar runs and 60.2% of
-    city-hall runs, over 60%. At 88 the careful player wins 40.4% and 41.9%, just inside 40%, and so
-    rarely that the days of trying come near their ceiling of 2.5. Without a share, at 100, the careful
-    player wins 10.6% and 16.4%.
+    both runs (seed 1, 2,000 runs and 200 careers a player). At 84 the cop wins 63.5% of bakalar runs
+    and 60.2% of city-hall runs, over 60%. At 88 the careful player wins 40.4% and 41.9%, just inside
+    40%, and the days of trying go over their ceiling of 2.5 on both runs: 2.66 for the Quiet player's
+    bakalar, and 2.62 and 2.58 for the Hunter's. Without a share, at 100, the careful player wins 10.6%
+    and 16.4%.
 - **66, the signature moves:** warned-strike warns on 45% of bakalar-boss's turns, up from 25%, and
   extra-guard's guard fires for 26 a round, up from 20. The rest is as before: the strike at 300% of a
   hit, cover blocking 80% of it, and the guard called under 50% of the boss's health, for 3 rounds. A
@@ -3848,12 +3849,16 @@ What moved with decision 66, against this pull request's first version, with bot
 - **Columbus is freed** on day 51.5 on Quiet, 27.1 on Patrol and 15.1 on Hunt, from 51.8, 27.1 and
   15.0, and the Hunter's time against Patrol's is 55.7%, from 55.4%.
 - **The careers' other numbers** moved a little each way, from their dice: the runs roll differently,
-  so every career after the first run does. Spent at Dutch's went from 53.9%, 65.2% and 55.2% to
-  53.4%, 65.0% and 54.9%, story sets in time for Patrol from 98.0% to 100.0% at the worst step, the
-  lowest board jobs from 95.8%, 91.8% and 87.9% to 95.1%, 90.2% and 87.5%, and the careers' days lost
-  from 9.7%, 19.2% and 43.6% to 9.1%, 18.8% and 42.7%.
-- **Nothing else moved.** The levels, fights, days, every level, freed Columbus, backgrounds and gear
-  come out the same, roll for roll: none of them plays a run.
+  so every career after the first run does. Every target they hold still holds. Among them, Patrol's
+  level 10 went from day 24.9 to 24.8, the Hunter against Patrol from 51.7% to 52.0%, and Quiet's XP
+  against Patrol from 50.0% to 49.6%. Spent at Dutch's went from 53.9%, 65.2% and 55.2% to 53.4%,
+  65.0% and 54.9%, and story sets in time for Patrol from 98.0% to 100.0% at the worst step. The
+  lowest board jobs went from 95.8%, 91.8% and 87.9% to 95.1%, 90.2% and 87.5%, and the full boards
+  from 95.6%, 92.8% and 74.1% to 95.8%, 91.7% and 74.4%. The careers' days lost went from 9.7%, 19.2%
+  and 43.6% to 9.1%, 18.8% and 42.7%.
+- **Nothing else moved.** Outside the runs and the careers, the level table, fights, days, every
+  level, freed Columbus, backgrounds and gear come out the same, roll for roll: none of them plays a
+  run.
 
 Every target.
 
