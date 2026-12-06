@@ -13,7 +13,7 @@ final class BoardNews
     /**
      * @param list<string> $finished The jobs finished, by id, in the board's order.
      * @param int $pay Supplies paid into carried supplies, every finished job's pay together.
-     * @param WindNews|null $wind What the full board did about a second wind, on a fifth full-board day.
+     * @param WindNews|null $wind What the full board did about a second wind, on a day that earns one.
      */
     public function __construct(
         public readonly array $finished = [],

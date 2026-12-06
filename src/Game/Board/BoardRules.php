@@ -14,8 +14,8 @@ use FreeCountry\Support\SettingsException;
  * - Three jobs go up at 0400 each game day, the same for everyone (BoardPick, decision 52). Each
  *   asks for its count, counted for that game day, and pays its pay once, into carried supplies, when
  *   it finishes. No XP.
- * - A day the player finishes every job on the board is a full-board day. Every fifth one gives a
- *   second wind, unless the player already holds the most they can (decision 53).
+ * - A day the player finishes every job on the board is a full-board day. Every tenth one gives a
+ *   second wind, unless the player already holds the most they can (decisions 53 and 61).
  * - A second wind, used while out until 0400 after a loss, puts the player back on their feet at
  *   half of full health and lifts the lock. One a day.
  *
@@ -127,7 +127,7 @@ final class BoardRules
     }
 
     /**
-     * True when the full-board day that makes the count $fullBoards gives a second wind: every fifth.
+     * True when the full-board day that makes the count $fullBoards gives a second wind: every tenth.
      */
     public function earnsWind(int $fullBoards): bool
     {

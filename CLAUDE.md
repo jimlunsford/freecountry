@@ -269,8 +269,8 @@ docs/                   Build plan, decisions, design, content format, the build
   first count deletes the days before. The guided fight never counts.
 - The second wind: `$app->secondWinds()`. Used only while out until 0400 after a loss, one a game day:
   half of full health, and the lock lifts. It locks the day, then the patrol, then the board, and its
-  form carries the game day and the second winds the page showed. Every fifth full-board day gives one,
-  and `Boards::windFromBoss()` is the hook a boss win calls. A player holds two at most.
+  form carries the game day and the second winds the page showed. Every tenth full-board day gives one
+  (decision 61), and `Boards::windFromBoss()` is the hook a boss win calls. A player holds two at most.
 - Balance: after changing a number in config/balance.php, run `bin/simulate`. The simulators play a
   careful player in Dutch's weapon and armor for their level and the best kit (`CarefulGear`, decision
   44), who picks Attack, Aim or Take cover by a fight plan (`FightPlan`, decision 46), and the careers

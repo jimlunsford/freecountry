@@ -32,15 +32,17 @@ final class BoardRulesTest extends TestCase
             self::assertGreaterThanOrEqual(1, $rules->count($job), $job);
             self::assertGreaterThan(0, $rules->pay($job), $job . ' pays supplies.');
         }
-        self::assertSame([2, 2, 3], [$rules->count('events'), $rules->count('russia-wins'), $rules->count('wins')]);
+        // Decision 60: events, russia-wins and corredor-wins read at a count of 1.
+        self::assertSame([1, 1, 1, 3], [$rules->count('events'), $rules->count('russia-wins'), $rules->count('corredor-wins'), $rules->count('wins')]);
     }
 
-    public function testEveryFifthFullBoardGivesASecondWindAtHalfOfFullHealth(): void
+    public function testEveryTenthFullBoardGivesASecondWindAtHalfOfFullHealth(): void
     {
         $rules = self::rules();
 
-        self::assertSame([5, 2, 50], [$rules->windEvery, $rules->windsHeld, $rules->windHealthPercent]);
-        self::assertSame([false, false, false, false, true, false, true], array_map($rules->earnsWind(...), [0, 1, 2, 4, 5, 6, 10]));
+        // Decision 61: every tenth, not every fifth.
+        self::assertSame([10, 2, 50], [$rules->windEvery, $rules->windsHeld, $rules->windHealthPercent]);
+        self::assertSame([false, false, false, false, false, true, false, true], array_map($rules->earnsWind(...), [0, 1, 5, 9, 11, 10, 19, 20]));
         self::assertSame([70, 50, 1], [$rules->windHealth(140), $rules->windHealth(101), $rules->windHealth(1)]);
     }
 

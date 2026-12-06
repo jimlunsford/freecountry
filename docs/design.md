@@ -198,7 +198,7 @@ All of them are on the style guide page.
   Left, and a line says what happened.
 - **Board** (templates/partials/board.php). In the safehouse, under the stash forms, with a gold edge
   on the left: the board's name, the day's line, then the three jobs, each with its line, its progress
-  ("1 of 2"), what it pays and a Done badge once it's finished. A last line says how many are done and
+  ("1 of 3"), what it pays and a Done badge once it's finished. A last line says how many are done and
   when new jobs come: "1 of 3 done today. New jobs at 0400 EST."
 - **Board news** (templates/partials/board-news.php). On the screen where a job finishes: the patrol's
   result, or the town or the safehouse after a stash move. The same gold edge, each job finished with

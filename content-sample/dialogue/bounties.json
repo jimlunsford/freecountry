@@ -13,16 +13,16 @@
       "Placeholder job (scouts), {count} times."
     ],
     "russia_wins": [
-      "Placeholder job (russia-wins), {count} times."
+      "Placeholder job (russia-wins)."
     ],
     "corredor_wins": [
-      "Placeholder job (corredor-wins), {count} times."
+      "Placeholder job (corredor-wins)."
     ],
     "wins": [
       "Placeholder job (wins), {count} times."
     ],
     "events": [
-      "Placeholder job (events), {count} times."
+      "Placeholder job (events)."
     ],
     "no_bandage": [
       "Placeholder job (no-bandage)."

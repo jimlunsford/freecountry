@@ -10,7 +10,7 @@ namespace FreeCountry\Game\Board;
  */
 enum WindNews: string
 {
-    /** The fifth full-board day gave a second wind: "earned_board". */
+    /** A full-board day gave a second wind, as every tenth does: "earned_board". */
     case FromBoard = 'board';
 
     /** A boss win gave a second wind: "earned_boss". Phase 4, prompt 3 wins them. */

@@ -95,15 +95,17 @@ final class BoardsTest extends AccountTestCase
     {
         $this->store()->setBoard($this->playerId, ['riflemen', 'wins', 'russia-wins'], $this->now);
 
+        // A win over a Russian rifleman finishes two jobs that ask for 1, and each pays.
         $won = $this->winRifleman();
-        self::assertSame(['riflemen'], $won->board->finished);
-        self::assertSame(10, $won->board->pay);
+        self::assertSame(['riflemen', 'russia-wins'], $won->board->finished);
+        self::assertSame(20, $won->board->pay);
         self::assertNull($won->board->wind);
         self::assertSame(['riflemen' => 1, 'russia-wins' => 1, 'wins' => 1], $this->progress());
-        self::assertSame(['riflemen'], $this->board()->done);
-        self::assertSame(50 + $won->changes->supplies + 10, $this->state()->supplies, 'The pay lands in carried supplies.');
+        self::assertEqualsCanonicalizing(['riflemen', 'russia-wins'], $this->board()->done);
+        self::assertSame(50 + $won->changes->supplies + 20, $this->state()->supplies, 'The pay lands in carried supplies.');
         self::assertSame(15, $won->changes->xp, 'No XP from the board: the win\'s alone.');
         self::assertStringContainsString('"job":"riflemen","pay":10', $this->log());
+        self::assertStringContainsString('"job":"russia-wins","pay":10', $this->log());
 
         // A double tap: the same move again changes nothing.
         $supplies = $this->state()->supplies;
@@ -111,14 +113,22 @@ final class BoardsTest extends AccountTestCase
         self::assertSame(['riflemen' => 1, 'russia-wins' => 1, 'wins' => 1], $this->progress());
         self::assertSame($supplies, $this->state()->supplies);
 
-        // The second win finishes russia-wins. Riflemen is done, and pays no more.
+        // The second win counts toward wins alone. The jobs that are done pay no more.
         $second = $this->winRifleman(1);
-        self::assertSame(['russia-wins'], $second->board->finished);
-        self::assertSame(['riflemen' => 1, 'russia-wins' => 2, 'wins' => 2], $this->progress());
-        self::assertSame($supplies + $second->changes->supplies + 10, $this->state()->supplies);
+        self::assertSame([], $second->board->finished);
+        self::assertSame(0, $second->board->pay);
+        self::assertSame(['riflemen' => 1, 'russia-wins' => 1, 'wins' => 2], $this->progress());
+        self::assertSame($supplies + $second->changes->supplies, $this->state()->supplies);
+
+        // The third finishes wins.
+        $supplies = $this->state()->supplies;
+        $third = $this->winRifleman(2);
+        self::assertSame(['wins'], $third->board->finished);
+        self::assertSame(['riflemen' => 1, 'russia-wins' => 1, 'wins' => 3], $this->progress());
+        self::assertSame($supplies + $third->changes->supplies + 10, $this->state()->supplies);
         $stored = $this->patrols()->latest($this->playerId);
         self::assertNotNull($stored);
-        self::assertSame(['russia-wins'], $stored->board->finished, 'The result keeps what the patrol did on the board.');
+        self::assertSame(['wins'], $stored->board->finished, 'The result keeps what the patrol did on the board.');
     }
 
     public function testALossCountsItsHitsButNoWinAndTheJobsPayAfterItTakesCarriedSupplies(): void
@@ -160,6 +170,7 @@ final class BoardsTest extends AccountTestCase
         $this->startEvent('neighbor');
         $done = $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now);
         self::assertSame(PatrolStatus::Done, $done->status);
+        self::assertSame(['events'], $done->board->finished, 'One event finishes the job.');
         self::assertSame(['events' => 1], $this->progress());
         $this->assertPatrolRefused(Refusal::ChoiceStale, fn () => $this->patrols()->choose($this->playerId, 1, 'move-on', $this->now));
         self::assertSame(['events' => 1], $this->progress(), 'A resent choice counts nothing.');
@@ -173,7 +184,7 @@ final class BoardsTest extends AccountTestCase
         $won = $this->patrols()->move($this->playerId, 2, 0, Move::FightItOut, $this->now);
 
         self::assertSame(PatrolStatus::Won, $won->status);
-        self::assertSame(['scouts'], $won->board->finished);
+        self::assertSame(['scouts', 'corredor-wins'], $won->board->finished, 'A win over El Corredor\'s scout.');
         self::assertSame(['corredor-wins' => 1, 'events' => 1, 'scouts' => 1], $this->progress());
     }
 
@@ -250,26 +261,29 @@ final class BoardsTest extends AccountTestCase
 
     // Full boards and second winds ----------------------------------------------------------------
 
-    public function testEveryFifthFullBoardGivesASecondWindAndHoldingTwoGivesNothing(): void
+    public function testEveryTenthFullBoardGivesASecondWindAndHoldingTwoGivesNothing(): void
     {
         $boards = $this->store();
-        $boards->setFullBoards($this->playerId, 3, $this->now);
-        $this->finishBoard(['riflemen', 'scouts', 'wins']);
-        self::assertSame([4, 0], [$this->board()->fullBoards, $this->board()->secondWinds]);
+        $boards->setFullBoards($this->playerId, 4, $this->now);
+        self::assertNull($this->finishBoard(['riflemen', 'scouts', 'wins']), 'The fifth gives none (decision 61).');
+        self::assertSame([5, 0], [$this->board()->fullBoards, $this->board()->secondWinds]);
+        $boards->setFullBoards($this->playerId, 8, $this->now);
+        $this->finishBoard(['russia-wins', 'corredor-wins', 'no-fall-back']);
+        self::assertSame([9, 0], [$this->board()->fullBoards, $this->board()->secondWinds]);
 
-        // The fifth: a second wind, with the board's line.
+        // The tenth: a second wind, with the board's line.
         $news = $this->finishBoard(['events', 'stash', 'aimed-shot']);
         self::assertSame(WindNews::FromBoard, $news);
-        self::assertSame([5, 1], [$this->board()->fullBoards, $this->board()->secondWinds]);
-        self::assertStringContainsString('"full_boards":5,"second_wind":"board","second_winds":1', $this->log());
+        self::assertSame([10, 1], [$this->board()->fullBoards, $this->board()->secondWinds]);
+        self::assertStringContainsString('"full_boards":10,"second_wind":"board","second_winds":1', $this->log());
 
-        // Holding two, the tenth gives nothing, and the count goes on.
+        // Holding two, the twentieth gives nothing, and the count goes on.
         self::assertSame(WindNews::FromBoard, $boards->giveWindAs($this->playerId, WindNews::FromBoard, $this->now));
-        $boards->setFullBoards($this->playerId, 9, $this->now);
+        $boards->setFullBoards($this->playerId, 19, $this->now);
         self::assertSame(WindNews::HoldingTwo, $this->finishBoard(['no-bandage', 'steady-shot', 'other-wins']));
-        self::assertSame([10, 2], [$this->board()->fullBoards, $this->board()->secondWinds]);
-        self::assertNull($this->finishBoard(['riflemen', 'scouts', 'corredor-wins']), 'The eleventh gives none.');
-        self::assertSame(11, $this->board()->fullBoards);
+        self::assertSame([20, 2], [$this->board()->fullBoards, $this->board()->secondWinds]);
+        self::assertNull($this->finishBoard(['riflemen', 'scouts', 'corredor-wins']), 'The twenty-first gives none.');
+        self::assertSame(21, $this->board()->fullBoards);
     }
 
     public function testABossWinGivesASecondWindWithItsOwnNews(): void

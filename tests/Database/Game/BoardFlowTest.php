@@ -68,7 +68,7 @@ final class BoardFlowTest extends AccountTestCase
             'Placeholder second wind line (card).',
             '<dt class="label">Held</dt><dd class="readout">0 of 2</dd>',
             '<dt class="label">Full boards</dt><dd class="readout">0</dd>',
-            'Every 5 full boards give one. 5 more to the next.',
+            'Every 10 full boards give one. 10 more to the next.',
         ] as $expected) {
             self::assertStringContainsString($expected, $safehouse);
         }
@@ -167,10 +167,10 @@ final class BoardFlowTest extends AccountTestCase
             [['tool' => 'board-set', 'job1' => 'riflemen', 'job2' => 'riflemen', 'job3' => 'wins'], 'Pick 3 different jobs.', null],
             [['tool' => 'job-finish', 'value' => 'riflemen'], 'Finished riflemen. It paid 10 supplies into what you carry. 1 of 3 done today.', 'Placeholder job (riflemen), 1 times.'],
             [['tool' => 'job-finish', 'value' => 'events'], '"events" is not on your board today.', null],
-            [['tool' => 'full-boards', 'value' => '4'], 'Full-board days set to 4. The next full board is day 5, and day 5 gives a second wind.', null],
+            [['tool' => 'full-boards', 'value' => '9'], 'Full-board days set to 9. The next full board is day 10, and day 10 gives a second wind.', null],
             [['tool' => 'full-boards', 'value' => 'x'], 'Enter a whole number.', null],
             [['tool' => 'job-finish', 'value' => 'scouts'], 'Finished scouts.', null],
-            [['tool' => 'job-finish', 'value' => 'wins'], 'Finished wins. It paid 10 supplies into what you carry. 3 of 3 done today. A full board: 5 full-board days so far.', 'Placeholder second wind line (earned_board).'],
+            [['tool' => 'job-finish', 'value' => 'wins'], 'Finished wins. It paid 10 supplies into what you carry. 3 of 3 done today. A full board: 10 full-board days so far.', 'Placeholder second wind line (earned_board).'],
             [['tool' => 'wind-boss'], 'A second wind, as from a boss. You hold 2.', 'Placeholder second wind line (earned_boss).'],
             [['tool' => 'wind-board'], 'You hold 2 already, the most, so nothing came.', 'Placeholder second wind line (holding_two).'],
             [['tool' => 'wind-clear'], 'Used today is cleared. You hold 2 second winds.', null],
@@ -184,7 +184,7 @@ final class BoardFlowTest extends AccountTestCase
             }
         }
 
-        self::assertSame([5, 2], [$this->board()->fullBoards, $this->board()->secondWinds]);
+        self::assertSame([10, 2], [$this->board()->fullBoards, $this->board()->secondWinds]);
         self::assertSame(80, $this->state()->supplies, 'Each job paid 10.');
         self::assertSame(12, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
     }

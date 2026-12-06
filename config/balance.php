@@ -387,22 +387,23 @@ return [
     // everyone, from the jobs in config/story.php. Each job asks for its count, counted for that game
     // day, and pays its pay, in supplies, once, into carried supplies when it finishes. No XP: XP stays
     // with fights. A job whose lines have no {count} must ask for 1, and bin/content-check holds the
-    // rest to it. The lines for russia-wins, corredor-wins, wins, events and no-fall-back count fights
-    // or patrols in the plural, so those counts start at 2. Each count is the smallest its lines allow,
-    // but wins and no-fall-back at 3, the most that still finish on 85% of days on every risk, and the
-    // stash at 100, a little over half what a careful Quiet player keeps a day. Events, and four more
-    // jobs on Hunt, can't get there at any count the lines allow (docs/decisions.md, Phase 4, prompt 2).
-    // Every job pays the same small sum: for three jobs, about 8% of what a Quiet day earns besides, 5%
-    // of a Patrol day's and 2% of a Hunt day's.
+    // rest to it. Each count is the smallest its lines allow, but for three jobs. The lines for wins
+    // and no-fall-back count fights in the plural, and they ask for 3, which leaves room over 85% of
+    // days on every risk. The stash asks for 100, a little over half what a careful Quiet player keeps
+    // a day.
+    // Since decision 60, events, russia-wins and corredor-wins have lines that read at 1. On Hunt,
+    // riflemen, scouts and events can't finish on 85% of days at any count (docs/decisions.md, Phase 4,
+    // prompt 2). Every job pays the same small sum: for three jobs, about 8% of what a Quiet day earns
+    // besides, 5% of a Patrol day's and 2.5% of a Hunt day's.
     'bounties' => [
         'board_size' => 3,
         'jobs' => [
             'riflemen' => ['count' => 1, 'pay' => 10],
             'scouts' => ['count' => 1, 'pay' => 10],
-            'russia-wins' => ['count' => 2, 'pay' => 10],
-            'corredor-wins' => ['count' => 2, 'pay' => 10],
+            'russia-wins' => ['count' => 1, 'pay' => 10],
+            'corredor-wins' => ['count' => 1, 'pay' => 10],
             'wins' => ['count' => 3, 'pay' => 10],
-            'events' => ['count' => 2, 'pay' => 10],
+            'events' => ['count' => 1, 'pay' => 10],
             'no-bandage' => ['count' => 1, 'pay' => 10],
             'aimed-shot' => ['count' => 1, 'pay' => 10],
             'steady-shot' => ['count' => 1, 'pay' => 10],
@@ -414,12 +415,12 @@ return [
 
     // The second wind (decision 53). Used while out until 0400 after a loss, it puts the player back on
     // their feet at this percent of full health and lifts the lock. Carried supplies stay lost. One a
-    // game day. Every full_boards-th day the player finishes every job on the board gives one, and
-    // Phase 4, prompt 3 gives one for each boss win. A player holds at most most_held. The balance
-    // targets are measured without it.
+    // game day. Every full_boards-th day the player finishes every job on the board gives one, every
+    // tenth since decision 61, and Phase 4, prompt 3 gives one for each boss win. A player holds at
+    // most most_held. The balance targets are measured without it.
     'second_wind' => [
         'health_percent' => 50,
         'most_held' => 2,
-        'full_boards' => 5,
+        'full_boards' => 10,
     ],
 ];

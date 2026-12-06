@@ -143,8 +143,8 @@ final class Targets
     public const BOARD_JOB_DONE = 0.85;
 
     /**
-     * The whole board is done on about this share of days or more, on every risk, so a second wind
-     * comes about once a week (decision 53).
+     * The whole board is done on about this share of days or more, on every risk (decision 52). With a
+     * second wind every tenth full board (decision 61), one comes every two weeks or so.
      */
     public const FULL_BOARD = 0.70;
 
@@ -152,19 +152,16 @@ final class Targets
     public const BOARD_PAY_SHARE = 0.10;
 
     /**
-     * The jobs a careful player can't finish on BOARD_JOB_DONE of their days at any count their
-     * lines allow, by play style. Events' lines count patrols in the plural, so it asks for 2, and a
-     * hunter is out for the day after a loss on about 2 days in 5, with few scouts and riflemen in
-     * Hunt's fights. docs/decisions.md (Phase 4, prompt 2) has the numbers and what would change them.
+     * The jobs a careful player can't finish on BOARD_JOB_DONE of their days at any count, by play
+     * style: each already asks for 1. A hunter is out for the day after a loss on about 2 days in 5,
+     * often early, and Hunt has few scouts and riflemen in its fights and the fewest events.
+     * docs/decisions.md (Phase 4, prompt 2) has the numbers.
      */
     public const BOARD_OUT_OF_REACH = [
-        'quiet' => ['events'],
-        'patrol' => ['events'],
-        'hunter' => ['riflemen', 'scouts', 'russia-wins', 'corredor-wins', 'events'],
+        'quiet' => [],
+        'patrol' => [],
+        'hunter' => ['riflemen', 'scouts', 'events'],
     ];
-
-    /** The play styles whose full board can't reach FULL_BOARD, for the jobs above. */
-    public const FULL_BOARD_OUT_OF_REACH = ['hunter'];
 
     /**
      * The jobs out of reach for a play style, from BOARD_OUT_OF_REACH.
@@ -174,14 +171,6 @@ final class Targets
     public static function boardOutOfReach(PlayStyle $style): array
     {
         return self::BOARD_OUT_OF_REACH[$style->value];
-    }
-
-    /**
-     * True when a play style's full board is out of reach, from FULL_BOARD_OUT_OF_REACH.
-     */
-    public static function fullBoardOutOfReach(PlayStyle $style): bool
-    {
-        return in_array($style->value, self::FULL_BOARD_OUT_OF_REACH, true);
     }
 
     public static function rounds(RiskFights $risk, int $level = 1): TargetCheck
@@ -508,10 +497,10 @@ final class Targets
     }
 
     /**
-     * The safehouse board (decisions 52 and 53), on every risk: each job is done on most of the days
-     * it is up, the whole board on about 70% of days or more, so a second wind comes about once a
-     * week, and the jobs pay a small sum against a day's supplies. A job or a full board in
-     * BOARD_OUT_OF_REACH or FULL_BOARD_OUT_OF_REACH is checked on its own, as out of reach.
+     * The safehouse board (decisions 52, 53 and 61), on every risk: each job is done on most of the
+     * days it is up, the whole board on about 70% of days or more, so a second wind comes every two
+     * weeks or so, and the jobs pay a small sum against a day's supplies. A job in BOARD_OUT_OF_REACH
+     * is checked on its own, as out of reach.
      *
      * @param array<string, CareerResults> $careers Keyed by play style, played with the board.
      * @param int $windEvery Every this many full boards give a second wind.
@@ -537,7 +526,7 @@ final class Targets
             if ($short !== []) {
                 $checks[] = new TargetCheck(
                     'Board jobs out of reach, ' . $style->label(),
-                    $goal . ', at any count their lines allow',
+                    $goal . ', at any count',
                     implode(', ', array_map(static fn (string $job, float $rate): string => sprintf('%s %s', $job, self::percent($rate)), array_keys($outOfReach), $outOfReach)),
                     $outOfReach !== [] && min($outOfReach) >= self::BOARD_JOB_DONE,
                     true,
@@ -545,10 +534,9 @@ final class Targets
             }
             $checks[] = new TargetCheck(
                 'Full board, ' . $style->label(),
-                sprintf('About %s of days or more, so a second wind about once a week', self::percent(self::FULL_BOARD)),
+                sprintf('About %s of days or more, so a second wind every %s days or sooner', self::percent(self::FULL_BOARD), self::number($windEvery / self::FULL_BOARD, 1)),
                 sprintf('%s, a second wind every %s days', self::percent($board->fullRate), self::number($board->daysBetweenWinds($windEvery), 1)),
                 $board->fullRate >= self::FULL_BOARD,
-                self::fullBoardOutOfReach($style),
             );
             $checks[] = new TargetCheck(
                 'Board pay, ' . $style->label(),

@@ -69,7 +69,7 @@ final class Boards
     /**
      * Count what an action did toward the day's jobs, for the player's game day. A job that reaches
      * its count is done and pays, once, into carried supplies, and the day's last job makes a full
-     * board, every fifth of which gives a second wind. Call it inside the action's transaction, with
+     * board, every tenth of which gives a second wind. Call it inside the action's transaction, with
      * the player's day from PlayerStates::lock(), then save the state it returns.
      *
      * @return array{PlayerState, BoardNews} The state with the pay in carried supplies, and what the
@@ -319,7 +319,7 @@ final class Boards
     }
 
     /**
-     * A full-board day: count it, and every fifth gives a second wind.
+     * A full-board day: count it, and every tenth gives a second wind.
      *
      * @return array{PlayerBoard, WindNews|null}
      */

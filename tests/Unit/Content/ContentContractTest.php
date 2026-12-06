@@ -260,9 +260,17 @@ final class ContentContractTest extends TestCase
             'A job that asks for 1 needs no {count}.',
         );
 
-        // The game's own counts, on the sample content.
+        // The game's own counts, on the sample content. Since decision 60, events, russia-wins and
+        // corredor-wins ask for 1, so their lines may leave out {count}, and the sample's do.
         $game = BoardRules::fromBalance(Balance::load(self::CONFIG . '/balance.php'), Catalog::load(self::CONFIG)->story());
-        self::assertSame([], ContentContract::boardProblems(new ContentLoader(self::SAMPLE), $game));
+        $sample = new ContentLoader(self::SAMPLE);
+        self::assertSame([], ContentContract::boardProblems($sample, $game));
+        foreach (['events', 'russia-wins', 'corredor-wins'] as $job) {
+            self::assertSame(1, $game->count($job), $job);
+            foreach ($sample->dialogueLines(ContentContract::BOUNTIES, ContentContract::bountyList($job)) as $line) {
+                self::assertStringNotContainsString('{count}', $line, $job);
+            }
+        }
     }
 
     public function testTheLogicNamesThe24EnemiesAndTheBatchsGear(): void

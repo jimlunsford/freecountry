@@ -12,7 +12,7 @@ namespace FreeCountry\Game\Simulation;
  *
  * The second wind's numbers are the pace once a player plays every day, worked out from the rates:
  * a career is too short to show it. A Hunter's reaches level 10 in about two weeks, and the first
- * second wind takes five full boards.
+ * second wind takes ten full boards (second_wind.full_boards).
  */
 final class BoardResults
 {

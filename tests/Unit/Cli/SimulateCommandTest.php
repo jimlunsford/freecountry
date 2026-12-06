@@ -84,7 +84,7 @@ final class SimulateCommandTest extends TestCase
             '| Job | Count | Pays | Done, Quiet player | Done, Patrol player | Done, Hunter |',
             '| riflemen | 1 | 10 | ',
             '| stash | 100 | 10 | ',
-            'The whole board, and the second wind. Every 5 full boards give one, and a player holds 2 at most.',
+            'The whole board, and the second wind. Every 10 full boards give one, and a player holds 2 at most.',
             '| Player | Full board | Second wind every | Pay a day | Of earned | Lost days a week | Second winds a week | Saved |',
             '| Hunter | ',
             '## Gear',
@@ -128,17 +128,20 @@ final class SimulateCommandTest extends TestCase
             '| Backgrounds, days lost, Hunter | Fewest to most, at most 7.0 points | ',
             '| Story sets in time, Quiet player | Each set from the second found before its level, nearly every career (at least 95.0%) | ',
             '| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | ',
-            '| Board jobs, Quiet player | Each job done on at least 85.0% of the days it is up, but events | ',
-            '| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count their lines allow | riflemen ',
-            '| Full board, Patrol player | About 70.0% of days or more, so a second wind about once a week | ',
+            '| Board jobs, Quiet player | Each job done on at least 85.0% of the days it is up | ',
+            '| Board jobs, Hunter | Each job done on at least 85.0% of the days it is up, but riflemen, scouts, events | ',
+            '| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count | riflemen ',
+            '| Full board, Patrol player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | ',
             '| Board pay, Hunter | Small: at most 10.0% of what a day earns besides | ',
         ] as $expected) {
             self::assertStringContainsString($expected, $out);
         }
         self::assertSame(2, substr_count($out, '| Quiet player | Quiet every time | '), 'One row in each sitting pattern.');
+        self::assertStringNotContainsString('| Board jobs out of reach, Quiet player', $out, 'Every Quiet job is in reach (decision 60).');
+        self::assertStringNotContainsString('| Board jobs out of reach, Patrol player', $out, 'Every Patrol job is in reach.');
         self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Days lost, '), 'At level 1 and at every level, in one sitting.');
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| No level harder than level 1, '), 'One for each player.');
-        self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Board jobs out of reach, '), 'Events on every risk, and more on Hunt.');
+        self::assertSame(1, substr_count(self::section($out, '## Targets'), '| Board jobs out of reach, '), 'Only the Hunter, since decision 60.');
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Full board, '), 'One for each player.');
         self::assertStringContainsString("Out of reach: no number the game's content allows gets there.", $out, 'Scouts on Hunt, at least.');
         $levelOne = explode('### Level 5', self::section($out, '## Gear'))[0];

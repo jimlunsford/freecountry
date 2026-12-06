@@ -149,7 +149,7 @@ final class SimulatorTest extends TestCase
      * The careful player of decision 44 buys every piece from Dutch and finds no drops: the pace,
      * the drop pace and Dutch's prices, on every risk, with Harlan's drops and the board's pay paid.
      * The story pace of decision 54: each set from the second is found before its level in nearly
-     * every career. And the safehouse board of decisions 52 and 53, played without a second wind:
+     * every career. And the safehouse board of decisions 52, 53, 60 and 61, played without a second wind:
      * each job done on 85% of its days and the whole board on 70%, but what is out of reach, and a
      * small pay.
      */
@@ -160,15 +160,10 @@ final class SimulatorTest extends TestCase
         foreach (Targets::board($careers, $board->windEvery) as $check) {
             self::assertFalse($check->missed(), $check->target . ': ' . $check->result);
         }
-        // Out of reach means at any count the job's lines allow, so each such job asks for the least
-        // they do: 1, or 2 for the jobs whose lines count fights or patrols in the plural.
-        $least = ['riflemen' => 1, 'scouts' => 1, 'russia-wins' => 2, 'corredor-wins' => 2, 'events' => 2];
+        // Out of reach means at any count, so each such job asks for 1, the least a job can ask.
         foreach (PlayStyle::cases() as $style) {
             foreach (Targets::boardOutOfReach($style) as $job) {
-                self::assertSame($least[$job] ?? 0, $board->count($job), $job . ' asks for the least its lines allow.');
-            }
-            if (Targets::fullBoardOutOfReach($style)) {
-                self::assertNotSame([], Targets::boardOutOfReach($style), 'A full board is out of reach only for jobs that are.');
+                self::assertSame(1, $board->count($job), $job . ' asks for 1.');
             }
         }
 
