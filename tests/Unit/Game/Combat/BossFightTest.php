@@ -26,8 +26,9 @@ use FreeCountry\Tests\Support\ScriptedDice;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The boss fights' signature moves (decision 50), Fall back off in a run, and the holdouts after
- * City Hall (decision 63), with scripted dice. The rules are CombatRulesTest::small():
+ * The boss fights' signature moves (decision 50), Fall back off in a run, a run's guards at its guard
+ * share (decision 66), and the holdouts after City Hall (decisions 63 and 65), with scripted dice.
+ * The rules are CombatRulesTest::small():
  *
  *   The player: health 100, Attack 10, Defense 5. The boss: health 40, Attack 8, Defense 0.
  *   The player hits 90 percent of the time, for 10 at a swing of 100 and 12 at 120.
@@ -67,13 +68,36 @@ final class BossFightTest extends TestCase
     public function testAGuardFightInARunHasFallBackOff(): void
     {
         $combat = new Combat(CombatRulesTest::small(), new ScriptedDice(1234));
-        $fight = $combat->start(self::grunt(), self::player(), self::AT, true);
+        $fight = $combat->startGuard(self::grunt(), self::player(), self::AT, 100);
 
         self::assertTrue($fight->noFallBack);
         self::assertNull($fight->boss);
+        self::assertFalse($fight->holdout);
         self::assertFalse($combat->allows($fight, Move::FallBack, self::player()));
         self::assertTrue($combat->allows($fight, Move::Bandage, self::player(60, 20)), 'Bandages work.');
         self::assertTrue(Fight::fromJson($fight->toJson())->noFallBack, 'Kept with the fight.');
+    }
+
+    /**
+     * Decision 66: a run's guards fight at the run's guard share of their grown health and Attack.
+     * Defense stays, and the share is kept with the fight, so a balance change never changes a guard
+     * that is already in a fight.
+     */
+    public function testAGuardHasTheRunsShareOfTheGrownEnemysHealthAndAttack(): void
+    {
+        $combat = new Combat(CombatRulesTest::small([2 => new EnemyGrowth(125, 125), 3 => new EnemyGrowth(150, 150)]), new ScriptedDice(1234, 1234));
+        $player = new Fighter(100, 100, 0, 10, 5, 3);
+        $guard = $combat->startGuard(self::grunt(), $player, self::AT, 85);
+
+        // Grown to level 3 first: health 30 and Attack 12. Then 85 percent of each, rounded, halves up.
+        self::assertSame([26, 10, 0], [$guard->enemy->health, $guard->enemy->attack, $guard->enemy->defense]);
+        self::assertSame(26, $guard->enemyHealth);
+        self::assertTrue($guard->noFallBack);
+        self::assertFalse($guard->holdout, 'A guard is no holdout.');
+        self::assertSame($guard->enemy->toArray(), Fight::fromJson($guard->toJson())->enemy->toArray(), 'Kept with the fight.');
+
+        $full = $combat->startGuard(self::grunt(), $player, self::AT, 100);
+        self::assertSame([30, 12, 0], [$full->enemy->health, $full->enemy->attack, $full->enemy->defense], 'At 100 percent, the grown numbers.');
     }
 
     public function testTheBossWarnsInPlaceOfItsAttackAndStrikesOnItsNextTurn(): void
@@ -226,7 +250,7 @@ final class BossFightTest extends TestCase
     {
         $combat = new Combat(CombatRulesTest::small([2 => new EnemyGrowth(125, 125), 3 => new EnemyGrowth(150, 150)]), new ScriptedDice(1234, 1234));
         $player = new Fighter(100, 100, 0, 10, 5, 3);
-        $holdout = $combat->start(self::grunt(), $player, self::AT, false, new Holdouts(67, 88));
+        $holdout = $combat->start(self::grunt(), $player, self::AT, new Holdouts(67, 88));
 
         // Grown to level 3 first: health 30 and Attack 12. Then 67 percent of each. Defense stays.
         self::assertTrue($holdout->holdout);

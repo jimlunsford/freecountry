@@ -20,6 +20,23 @@ final class EnemyStats
     }
 
     /**
+     * These numbers at $fightPercent of their health and Attack, and $payPercent of their XP and
+     * supplies: a holdout's (Holdouts) or a boss run's guard's (decision 66). Defense stays, as it
+     * does when enemies grow. Each number is rounded to the nearest whole number, halves up, and
+     * health is at least 1.
+     */
+    public function share(int $fightPercent, int $payPercent = 100): self
+    {
+        return new self(
+            max(1, self::percentOf($this->health, $fightPercent)),
+            self::percentOf($this->attack, $fightPercent),
+            $this->defense,
+            self::percentOf($this->xp, $payPercent),
+            self::percentOf($this->supplies, $payPercent),
+        );
+    }
+
+    /**
      * @return array{health: int, attack: int, defense: int, xp: int, supplies: int}
      */
     public function toArray(): array
@@ -31,5 +48,10 @@ final class EnemyStats
             'xp' => $this->xp,
             'supplies' => $this->supplies,
         ];
+    }
+
+    private static function percentOf(int $amount, int $percent): int
+    {
+        return intdiv(2 * $amount * $percent + 100, 200);
     }
 }

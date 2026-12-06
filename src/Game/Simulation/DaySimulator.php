@@ -96,7 +96,8 @@ use FreeCountry\Game\Story\StoryRules;
  * - They never fall back.
  * - At an event they take any choice, each as likely as the next.
  *
- * run() can play freed Columbus too: every patrol fight is a holdout (Holdouts, decision 63).
+ * run() can play freed Columbus too: every patrol fight is a holdout (Holdouts, decisions 63 and
+ * 65).
  *
  * A loss takes what they carry. The stash is safe. A background's bonus counts wherever the game
  * counts it: in fights, at the aid station, on a win's supplies, in events and at Dutch's. So does
@@ -1002,7 +1003,7 @@ final class DaySimulator
     {
         $rules = $this->combat->rules();
         $low = $rules->lowHealth($player->maxHealth);
-        $result = new MoveResult($this->combat->start($enemy, $player, 0, false, $holdouts), $player);
+        $result = new MoveResult($this->combat->start($enemy, $player, 0, $holdouts), $player);
         $totals['firstMoves'] += $result->fight->firstMove ? 1 : 0;
         $plan = $this->plan($player, $result->fight->enemy);
         $bandaged = false;

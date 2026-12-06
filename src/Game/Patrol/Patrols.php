@@ -52,8 +52,8 @@ use FreeCountry\Support\Time;
  * patrol's serial, and an open story event as "done" with no choice. fromRow() reads it back.
  *
  * Once City Hall is beaten, Columbus is free for the player, and every enemy a patrol meets is a
- * holdout (Holdouts, decision 63): weaker, and paying less. The fight is stored as a holdout's, with
- * its numbers, so the release before plays it and pays it as it stands.
+ * holdout (Holdouts, decisions 63 and 65): weaker, and paying less. The fight is stored as a
+ * holdout's, with its numbers, so the release before plays it and pays it as it stands.
  *
  * A boss run (BossRuns) uses a patrol too. No patrol starts while one is open, or while a boss
  * win's gear waits for room in the pack.
@@ -175,7 +175,7 @@ final class Patrols
             $radio = $state->stats->loadout->kitBonus(KitKind::Radio);
             $chance = $this->stories->rules()->chance($story, $state->level);
             $encounter = $this->rules->encounter($risk, $this->catalog, $this->dice, $radio, $chance);
-            $fight = $encounter->enemy === null ? null : $this->combat->start($encounter->enemy, $this->fighter($state), $now->getTimestamp(), false, $this->holdouts($story));
+            $fight = $encounter->enemy === null ? null : $this->combat->start($encounter->enemy, $this->fighter($state), $now->getTimestamp(), $this->holdouts($story));
             $patrol = new Patrol(
                 $playerId,
                 $serial + 1,
@@ -225,7 +225,7 @@ final class Patrols
             }
 
             if ($result->outcome->fight !== null) {
-                $fight = $this->combat->start($this->catalog->enemy($result->outcome->fight), $this->fighter($state), $now->getTimestamp(), false, $this->holdouts($story));
+                $fight = $this->combat->start($this->catalog->enemy($result->outcome->fight), $this->fighter($state), $now->getTimestamp(), $this->holdouts($story));
                 $next = $this->with($patrol, PatrolStatus::Fight, $now, choiceId: $choiceId, sometimes: $result->sometimes, fight: $fight);
                 // Stores the health that came back on its own, which the fight starts with.
                 $this->states->save($state, $now);

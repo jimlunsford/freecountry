@@ -32,8 +32,8 @@ final class Fight
      *     The cop's bonus, rolled when the fight starts and kept with it, so a reload never
      *     rolls again.
      * @param bool $noFallBack True in a boss run's fights: Fall back is off (decision 49).
-     * @param bool $holdout True for a holdout after City Hall (decision 63): the enemy came at the
-     *     holdouts' share of its numbers, and a win pays their share.
+     * @param bool $holdout True for a holdout after City Hall (decisions 63 and 65): the enemy came at
+     *     the holdouts' share of its numbers, and a win pays their share.
      * @param BossTurns|null $boss A boss's signature move and where it stands. Null for every
      *     other fight.
      */

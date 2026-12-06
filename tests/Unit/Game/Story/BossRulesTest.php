@@ -13,8 +13,8 @@ use FreeCountry\Support\SettingsException;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The boss runs' numbers from config/balance.php (decisions 50, 62 and 63): each boss by its id in
- * config/story.php, each signature move, and the holdouts' shares.
+ * The boss runs' numbers from config/balance.php (decisions 50, 62, 63, 65 and 66): each boss by its
+ * id in config/story.php, each run's guard share, each signature move, and the holdouts' shares.
  */
 final class BossRulesTest extends TestCase
 {
@@ -36,6 +36,7 @@ final class BossRulesTest extends TestCase
                 $run->id,
             );
             self::assertSame($run->signature, $rules->signature($run)->move);
+            self::assertSame($balance->int('runs.' . $run->id . '.guard_percent'), $rules->guardPercent($run), $run->id);
         }
 
         self::assertSame(SignatureMove::WarnedStrike, $book->runs['bakalar']->signature);
@@ -59,7 +60,7 @@ final class BossRulesTest extends TestCase
     public function testBossNumbersThatDontWorkAreRefused(): void
     {
         $rules = BossRules::fromBalance(new Balance(self::data()), self::book());
-        self::assertSame([90, 67], [$rules->boss(self::book()->runs['bakalar'])->health, $rules->holdouts->fightPercent], 'The numbers below work.');
+        self::assertSame([62, 67, 85, 90], [$rules->boss(self::book()->runs['bakalar'])->health, $rules->holdouts->fightPercent, $rules->guardPercent(self::book()->runs['bakalar']), $rules->guardPercent(self::book()->runs['city-hall'])], 'The numbers below work.');
 
         $cases = [];
         $data = self::data();
@@ -80,6 +81,18 @@ final class BossRulesTest extends TestCase
         $data = self::data();
         $data['bosses']['kaiser'] = ['health' => 1, 'attack' => 1, 'defense' => 1, 'win_xp' => 1, 'win_supplies' => 1];
         $cases['bosses.kaiser: config/story.php has no run with the boss kaiser.'] = $data;
+        $data = self::data();
+        $data['runs']['bakalar']['guard_percent'] = 0;
+        $cases['runs.bakalar.guard_percent is 0. It must be 1 to 100.'] = $data;
+        $data = self::data();
+        $data['runs']['city-hall']['guard_percent'] = 101;
+        $cases['runs.city-hall.guard_percent is 101. It must be 1 to 100.'] = $data;
+        $data = self::data();
+        $data['runs']['kaiser'] = ['guard_percent' => 80];
+        $cases['runs.kaiser: config/story.php has no run kaiser.'] = $data;
+        $data = self::data();
+        unset($data['runs']['city-hall']);
+        $cases['Missing balance setting "runs.city-hall.guard_percent".'] = $data;
 
         foreach ($cases as $expected => $numbers) {
             try {
@@ -96,6 +109,7 @@ final class BossRulesTest extends TestCase
      *
      * @return array{
      *     bosses: array<string, array{health: int, attack: int, defense: int, win_xp: int, win_supplies: int}>,
+     *     runs: array<string, array{guard_percent: int}>,
      *     signatures: array{warned-strike: array{warn_percent: int, strike_percent: int, cover_block_percent: int}, extra-guard: array{below_percent: int, guard_damage: int, guard_rounds: int}},
      *     holdouts: array{fight_percent: int, pay_percent: int},
      * }
@@ -104,12 +118,16 @@ final class BossRulesTest extends TestCase
     {
         return [
             'bosses' => [
-                'bakalar-boss' => ['health' => 90, 'attack' => 30, 'defense' => 6, 'win_xp' => 200, 'win_supplies' => 560],
-                'city-hall-boss' => ['health' => 90, 'attack' => 30, 'defense' => 6, 'win_xp' => 200, 'win_supplies' => 555],
+                'bakalar-boss' => ['health' => 62, 'attack' => 54, 'defense' => 5, 'win_xp' => 200, 'win_supplies' => 560],
+                'city-hall-boss' => ['health' => 130, 'attack' => 26, 'defense' => 7, 'win_xp' => 200, 'win_supplies' => 555],
+            ],
+            'runs' => [
+                'bakalar' => ['guard_percent' => 85],
+                'city-hall' => ['guard_percent' => 90],
             ],
             'signatures' => [
-                'warned-strike' => ['warn_percent' => 25, 'strike_percent' => 300, 'cover_block_percent' => 80],
-                'extra-guard' => ['below_percent' => 50, 'guard_damage' => 20, 'guard_rounds' => 3],
+                'warned-strike' => ['warn_percent' => 45, 'strike_percent' => 300, 'cover_block_percent' => 80],
+                'extra-guard' => ['below_percent' => 50, 'guard_damage' => 26, 'guard_rounds' => 3],
             ],
             'holdouts' => ['fight_percent' => 67, 'pay_percent' => 88],
         ];

@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace FreeCountry\Game\Simulation;
 
+use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\EnemyStats;
+use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Patrol\PatrolRules;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\Shop\ShopRules;
+use FreeCountry\Game\Story\BossRules;
+use FreeCountry\Game\Story\BossRun;
+use FreeCountry\Game\Story\StoryRules;
 
 /**
  * The targets in docs/decisions.md, and the margins the tests hold them to: Phase 2's at level 1,
@@ -187,15 +194,35 @@ final class Targets
 
     /**
      * Against holdouts, a careful player loses clearly fewer days than at level 10 before City Hall
-     * (decision 63): at most this share of them, on every risk.
+     * (decisions 63 and 65): at most this share of them, on every risk.
      */
     public const HOLDOUT_DAYS_LOST_SHARE = 0.5;
 
     /**
      * And a freed day's XP and earned supplies land within this share of a day at level 10 before
-     * City Hall, on every risk (decision 63).
+     * City Hall, on every risk (decisions 63 and 65).
      */
     public const HOLDOUT_PAY_SPREAD = 0.10;
+
+    /**
+     * Each boss has numbers of its own (decision 66). This run's boss hits harder than either of its
+     * guards: its Attack is over each guard's, grown to the run's level.
+     */
+    public const HARD_HITTER_RUN = 'bakalar';
+
+    /**
+     * This run's boss has more health than any other enemy in Columbus, the other bosses and every
+     * enemy grown to the top level included, and hits softer than either of its guards: its Attack is
+     * under each guard's, grown to the run's level and at the run's guard share. Its threat is the
+     * guard it calls.
+     */
+    public const TOUGHEST_RUN = 'city-hall';
+
+    /**
+     * A careful player who ignores the warnings wins clearly fewer runs of a boss that warns: at most
+     * this share of the careful player's wins (decision 66).
+     */
+    public const IGNORES_WARNINGS_SHARE = 0.5;
 
     /**
      * The jobs out of reach for a play style, from BOARD_OUT_OF_REACH.
@@ -622,6 +649,113 @@ final class Targets
     }
 
     /**
+     * A careful player who ignores the warnings wins clearly fewer runs of each boss that warns
+     * (decision 66): at most IGNORES_WARNINGS_SHARE of the careful player's wins.
+     *
+     * @param array<string, non-empty-list<RunResults>> $byRun The careful player's runs, keyed by
+     *     run id, with no background first, as for runs().
+     * @param array<string, RunResults> $ignores The same player ignoring the warnings, keyed by run
+     *     id: only the runs whose boss warns.
+     * @return list<TargetCheck>
+     */
+    public static function warnings(array $byRun, array $ignores): array
+    {
+        $checks = [];
+        foreach ($ignores as $run => $ignored) {
+            $careful = ($byRun[$run] ?? throw new \InvalidArgumentException(sprintf('The warning target needs the careful player\'s runs of %s.', $run)))[0];
+            $checks[] = new TargetCheck(
+                'Ignores the warnings, ' . $run,
+                sprintf('Clearly fewer wins than the careful player (at most %s as many)', self::percent(self::IGNORES_WARNINGS_SHARE)),
+                sprintf('%s, against %s', self::percent($ignored->winRate()), self::percent($careful->winRate())),
+                $ignored->winRate() <= self::IGNORES_WARNINGS_SHARE * $careful->winRate(),
+            );
+        }
+
+        return $checks;
+    }
+
+    /**
+     * Each boss's own numbers (decision 66), from the balance file. HARD_HITTER_RUN's boss hits
+     * harder than either of its guards, grown to the run's level. TOUGHEST_RUN's boss has more
+     * health than any other enemy in Columbus, the other bosses and every enemy grown to the top
+     * level included, and hits softer than either of its guards, grown to the run's level and at the
+     * run's guard share. And no two bosses share a number: their health, Attack and Defense each
+     * differ.
+     *
+     * @return list<TargetCheck>
+     */
+    public static function bosses(StoryRules $story, BossRules $bosses, CombatRules $combat, Catalog $catalog, int $topLevel): array
+    {
+        $runs = $story->book()->runs;
+        $hard = $runs[self::HARD_HITTER_RUN] ?? throw new \InvalidArgumentException(sprintf('The boss targets need the run %s.', self::HARD_HITTER_RUN));
+        $tough = $runs[self::TOUGHEST_RUN] ?? throw new \InvalidArgumentException(sprintf('The boss targets need the run %s.', self::TOUGHEST_RUN));
+
+        $hardBoss = $bosses->boss($hard);
+        $hardGuards = array_map(static fn (EnemyStats $guard): int => $guard->attack, self::guards($hard, $story, $combat, $catalog));
+        $toughBoss = $bosses->boss($tough);
+        $toughShare = $bosses->guardPercent($tough);
+        $toughGuards = array_map(static fn (EnemyStats $guard): int => $guard->share($toughShare)->attack, self::guards($tough, $story, $combat, $catalog));
+
+        $mostEnemy = max(array_map(static fn (Enemy $enemy): int => $combat->enemy($enemy->role, $topLevel)->health, $catalog->enemies()));
+        $others = [];
+        foreach ($runs as $run) {
+            if ($run->boss !== $tough->boss) {
+                $others[$run->boss] = $bosses->boss($run)->health;
+            }
+        }
+
+        $numbers = array_values(array_map(static fn (BossRun $run): EnemyStats => $bosses->boss($run), $runs));
+        $differ = true;
+        foreach ($numbers as $i => $one) {
+            foreach (array_slice($numbers, $i + 1) as $other) {
+                $differ = $differ && $one->health !== $other->health && $one->attack !== $other->attack && $one->defense !== $other->defense;
+            }
+        }
+
+        return [
+            new TargetCheck(
+                sprintf('Boss numbers, %s Attack', $hard->boss),
+                sprintf('Higher than either guard\'s, grown to level %d', $story->runLevel($hard)),
+                sprintf('%d, against %s', $hardBoss->attack, implode(' and ', $hardGuards)),
+                $hardGuards !== [] && $hardBoss->attack > max($hardGuards),
+            ),
+            new TargetCheck(
+                sprintf('Boss numbers, %s health', $tough->boss),
+                sprintf('More than any other enemy, %s and every enemy at level %d included', implode(' and ', array_keys($others)), $topLevel),
+                sprintf('%d, against %d at most at level %d and %s', $toughBoss->health, $mostEnemy, $topLevel, implode(' and ', array_map(static fn (string $id, int $health): string => sprintf('%d for %s', $health, $id), array_keys($others), $others))),
+                $toughBoss->health > $mostEnemy && ($others === [] || $toughBoss->health > max($others)),
+            ),
+            new TargetCheck(
+                sprintf('Boss numbers, %s Attack', $tough->boss),
+                sprintf('Lower than either guard\'s, grown to level %d, at the run\'s guard share of %d%%', $story->runLevel($tough), $toughShare),
+                sprintf('%d, against %s', $toughBoss->attack, implode(' and ', $toughGuards)),
+                $toughGuards !== [] && $toughBoss->attack < min($toughGuards),
+            ),
+            new TargetCheck(
+                'Boss numbers, each its own',
+                'No two bosses share a number: health, Attack and Defense each differ',
+                sprintf(
+                    'Health %s, Attack %s, Defense %s',
+                    implode(' and ', array_map(static fn (EnemyStats $boss): int => $boss->health, $numbers)),
+                    implode(' and ', array_map(static fn (EnemyStats $boss): int => $boss->attack, $numbers)),
+                    implode(' and ', array_map(static fn (EnemyStats $boss): int => $boss->defense, $numbers)),
+                ),
+                $differ,
+            ),
+        ];
+    }
+
+    /**
+     * The run's guards, grown to the run's level as on patrol, before the run's guard share.
+     *
+     * @return list<EnemyStats>
+     */
+    private static function guards(BossRun $run, StoryRules $story, CombatRules $combat, Catalog $catalog): array
+    {
+        return array_map(static fn (string $id): EnemyStats => $combat->enemy($catalog->enemy($id)->role, $story->runLevel($run)), $run->guards);
+    }
+
+    /**
      * The boss runs in the careers: each boss takes about 2 days of trying on average, on every risk,
      * and Columbus is freed in about a month on Patrol, about two months on Quiet, and in about half
      * Patrol's time on Hunt.
@@ -678,9 +812,9 @@ final class Targets
     }
 
     /**
-     * Freed Columbus (decision 63): against holdouts, a careful player at level 10 loses clearly
-     * fewer days than before City Hall, and a day's XP and earned supplies land within 10% of a day
-     * before, on every risk.
+     * Freed Columbus (decisions 63 and 65): against holdouts, a careful player at level 10 loses
+     * clearly fewer days than before City Hall, and a day's XP and earned supplies land within 10% of
+     * a day before, on every risk.
      *
      * @param array<string, DayResults> $before Level 10 before City Hall, keyed by play style.
      * @param array<string, DayResults> $after Level 10 against holdouts, keyed by play style.

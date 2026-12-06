@@ -8,6 +8,9 @@ use FreeCountry\Account\Background;
 use FreeCountry\Balance\Balance;
 use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
+use FreeCountry\Game\Combat\CombatRules;
+use FreeCountry\Game\Combat\EnemyStats;
+use FreeCountry\Game\Enemy;
 use FreeCountry\Game\Faction;
 use FreeCountry\Game\Gear\Armory;
 use FreeCountry\Game\Gear\GearRules;
@@ -29,7 +32,9 @@ use FreeCountry\Game\Simulation\PlayStyle;
 use FreeCountry\Game\Simulation\RunPlay;
 use FreeCountry\Game\Simulation\RunSimulator;
 use FreeCountry\Game\Simulation\Sittings;
+use FreeCountry\Game\Simulation\TargetCheck;
 use FreeCountry\Game\Simulation\Targets;
+use FreeCountry\Game\Story\BossRules;
 use FreeCountry\Game\Story\StoryRules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -232,14 +237,15 @@ final class SimulatorTest extends TestCase
     }
 
     /**
-     * The boss runs of decision 48, played whole as bin/simulate plays them: each won 40% to 60% of
-     * the time by a careful player at the boss's level, with no background and with each. The
-     * strike matters, so ignoring the warnings loses most runs, and a level under wins less.
+     * The boss runs of decisions 48 and 66, played whole as bin/simulate plays them: each won 40% to
+     * 60% of the time by a careful player at the boss's level, with no background and with each. The
+     * strike matters, so ignoring the warnings wins clearly fewer runs, and a level under wins less.
      */
     public function testEachBossRunIsWonAboutHalfTheTimeWithNoBackgroundAndWithEach(): void
     {
         $simulator = static fn (): RunSimulator => RunSimulator::fromBalance(self::balance(), self::catalog(), RandomDice::seeded(1));
         $byRun = [];
+        $ignores = [];
         foreach ($simulator()->runs() as $run) {
             $careful = $simulator()->many($run, self::RUNS);
             $byRun[$run->id] = [$careful];
@@ -247,21 +253,68 @@ final class SimulatorTest extends TestCase
                 $byRun[$run->id][] = $simulator()->many($run, self::RUNS, $background);
             }
             self::assertSame(0.0, $careful->lostRate(0), $run->id . ': the first guard is no wall.');
+            self::assertGreaterThan($careful->lostRate(1), $careful->lostRate(2), $run->id . ': the boss, not the guards, ends most runs.');
             self::assertLessThan($careful->winRate() - 0.03, $simulator()->many($run, self::RUNS, null, -1)->winRate(), $run->id . ': a level under wins less.');
             if (RunPlay::IgnoresWarnings->meets($run->signature)) {
-                self::assertLessThan($careful->winRate() / 2, $simulator()->many($run, self::RUNS, null, 0, RunPlay::IgnoresWarnings)->winRate(), $run->id . ': the strike matters.');
+                $ignores[$run->id] = $simulator()->many($run, self::RUNS, null, 0, RunPlay::IgnoresWarnings);
             }
         }
 
-        foreach (Targets::runs($byRun) as $check) {
+        self::assertSame([Targets::HARD_HITTER_RUN], array_keys($ignores), 'The boss that warns.');
+        $checks = [...Targets::runs($byRun), ...Targets::warnings($byRun, $ignores)];
+        self::assertCount(3, $checks);
+        foreach ($checks as $check) {
             self::assertTrue($check->holds, $check->target . ': ' . $check->result);
         }
     }
 
     /**
-     * Freed Columbus (decision 63), as bin/simulate plays it: at the top level, against holdouts and
-     * in both pieces of boss gear, a careful player loses clearly fewer days than before City Hall,
-     * and a day's XP and supplies land within 10% of a day before, on every risk.
+     * Decision 66: each boss has numbers of its own. bakalar-boss hits harder than either of its
+     * guards at level 8, city-hall-boss has more health than any other enemy in Columbus and hits
+     * softer than either of its guards at level 10, and no two bosses share a number.
+     */
+    public function testEachBossHasNumbersOfItsOwn(): void
+    {
+        $level = PlayerRules::fromBalance(self::balance())->levels()->maxLevel;
+        $checks = self::bossChecks(self::balance(), $level);
+        self::assertSame(['Boss numbers, bakalar-boss Attack', 'Boss numbers, city-hall-boss health', 'Boss numbers, city-hall-boss Attack', 'Boss numbers, each its own'], array_map(static fn (TargetCheck $check): string => $check->target, $checks));
+        foreach ($checks as $check) {
+            self::assertTrue($check->holds, $check->target . ': ' . $check->result);
+        }
+
+        $holds = static fn (Balance $balance): array => array_map(static fn (TargetCheck $check): bool => $check->holds, self::bossChecks($balance, $level));
+
+        // The numbers both bosses shared before miss three of the four. Its Attack of 30 was already
+        // under city-hall-boss's guards'.
+        $shared = ['health' => 90, 'attack' => 30, 'defense' => 6];
+        self::assertSame([false, false, true, false], $holds(self::withBosses(['bakalar-boss' => $shared, 'city-hall-boss' => $shared])));
+
+        // Equal is neither higher nor lower: the strongest guard's Attack, grown to level 8, the
+        // weakest guard's at level 10 and the run's share, and the most health of any enemy at level 10.
+        $combat = CombatRules::fromBalance(self::balance());
+        $story = StoryRules::fromBalance(self::balance(), self::catalog()->story());
+        $runs = self::catalog()->story()->runs;
+        $share = BossRules::fromBalance(self::balance(), self::catalog()->story())->guardPercent($runs['city-hall']);
+        $attacks = static fn (string $run, int $percent): array => array_map(static fn (string $id): int => $combat->enemy(self::catalog()->enemy($id)->role, $story->runLevel($runs[$run]))->share($percent)->attack, $runs[$run]->guards);
+        $strongest = $attacks('bakalar', 100);
+        $weakest = $attacks('city-hall', $share);
+        self::assertNotEmpty($strongest);
+        self::assertNotEmpty($weakest);
+        $most = max(array_map(static fn (Enemy $enemy): int => $combat->enemy($enemy->role, $level)->health, self::catalog()->enemies()));
+        self::assertSame([false, false, false, true], $holds(self::withBosses([
+            'bakalar-boss' => ['attack' => max($strongest)],
+            'city-hall-boss' => ['attack' => min($weakest), 'health' => $most],
+        ])));
+        self::assertSame([true, true, true, true], $holds(self::withBosses([
+            'bakalar-boss' => ['attack' => max($strongest) + 1],
+            'city-hall-boss' => ['attack' => min($weakest) - 1, 'health' => $most + 1],
+        ])), 'One over or under is enough.');
+    }
+
+    /**
+     * Freed Columbus (decisions 63 and 65), as bin/simulate plays it: at the top level, against
+     * holdouts and in both pieces of boss gear, a careful player loses clearly fewer days than before
+     * City Hall, and a day's XP and supplies land within 10% of a day before, on every risk.
      */
     public function testInFreedColumbusADayEarnsAboutWhatItDidBeforeWithFarFewerDaysLost(): void
     {
@@ -570,6 +623,46 @@ final class SimulatorTest extends TestCase
     private static function catalog(): Catalog
     {
         return Catalog::load(self::ROOT . '/config');
+    }
+
+    /**
+     * The boss number targets (decision 66) for these numbers.
+     *
+     * @return list<TargetCheck>
+     */
+    private static function bossChecks(Balance $balance, int $level): array
+    {
+        $catalog = self::catalog();
+
+        return Targets::bosses(
+            StoryRules::fromBalance($balance, $catalog->story()),
+            BossRules::fromBalance($balance, $catalog->story()),
+            CombatRules::fromBalance($balance),
+            $catalog,
+            $level,
+        );
+    }
+
+    /**
+     * The balance file with some of the bosses' numbers changed: by boss id, each number by its name
+     * in the bosses section.
+     *
+     * @param array<string, array<string, int>> $bosses
+     */
+    private static function withBosses(array $bosses): Balance
+    {
+        $data = require self::ROOT . '/config/balance.php';
+        self::assertIsArray($data);
+        $all = $data['bosses'];
+        self::assertIsArray($all);
+        foreach ($bosses as $id => $numbers) {
+            $boss = $all[$id];
+            self::assertIsArray($boss);
+            $all[$id] = array_replace($boss, $numbers);
+        }
+        $data['bosses'] = $all;
+
+        return new Balance($data);
     }
 
     private static function balance(): Balance

@@ -41,11 +41,11 @@ use FreeCountry\Support\Time;
  * is out until 0400, or with no patrols or health left.
  *
  * A run is a row of steps (BossRun): its cards, one a screen, with each fight right after the card it
- * follows. The guards are their enemies grown to the player's level, as on patrol. The boss has its
- * own numbers (BossRules) and its signature move. Health carries from fight to fight, Bandages work
- * and cost supplies, Fall back is off and Fight it out works. Every finished fight counts on the
- * safehouse board. Natural healing adds nothing while a run is open, and the aid station, the stash,
- * gear and the shop wait for it (PlayerState::$runOpen).
+ * follows. The guards are their enemies grown to the player's level, as on patrol, at the run's guard
+ * share (decision 66). The boss has its own numbers (BossRules) and its signature move. Health
+ * carries from fight to fight, Bandages work and cost supplies, Fall back is off and Fight it out
+ * works. Every finished fight counts on the safehouse board. Natural healing adds nothing while a
+ * run is open, and the aid station, the stash, gear and the shop wait for it (PlayerState::$runOpen).
  *
  * A run ends only in a win or a loss. A loss anywhere is the usual loss: health to 0, carried supplies
  * gone, out until 0400. The next try starts from the first card. The boss going down is the win, in
@@ -488,8 +488,9 @@ final class BossRuns
     }
 
     /**
-     * A fight of the run, at its start: a guard grown to the player's level, as on patrol, or the
-     * boss with its own numbers and its signature move. Fall back is off in both.
+     * A fight of the run, at its start: a guard grown to the player's level, as on patrol, at the
+     * run's guard share of its health and Attack (decision 66), or the boss with its own numbers and
+     * its signature move. Fall back is off in both.
      */
     private function startFight(BossRun $run, int $fight, PlayerState $state, bool $force, \DateTimeImmutable $now): Fight
     {
@@ -497,7 +498,7 @@ final class BossRuns
             return $this->combat->startBoss($run->boss, $this->bosses->boss($run), $this->bosses->signature($run), $state->fighter(), $now->getTimestamp(), $force);
         }
 
-        return $this->combat->start($this->catalog->enemy($run->enemyOf($fight)), $state->fighter(), $now->getTimestamp(), true);
+        return $this->combat->startGuard($this->catalog->enemy($run->enemyOf($fight)), $state->fighter(), $now->getTimestamp(), $this->bosses->guardPercent($run));
     }
 
     /**

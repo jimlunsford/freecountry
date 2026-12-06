@@ -3368,11 +3368,12 @@ second winds held, with the sample content.
 ## Phase 4, prompt 3: the bosses
 
 The Bakalar and City Hall runs, their signature moves, the boss gear, the win scenes, the town after
-each boss, and freed Columbus. They follow decisions 47 to 51, 53, 54, 56 and 59 to 61, and three new
-ones, 62 to 64. The words came in prompt 1: each run's cards and win cards, each boss's lines, the
-loss lines, the boss gear, the after-bakalar loudspeaker set, the closing card, town-freed,
-orders-freed and holdout. Content format 4 holds them all, so the content repo needed nothing. This
-repo names the runs by id and says what they do by rule. The story stays in the content repo.
+each boss, and freed Columbus. They follow decisions 47 to 51, 53, 54, 56 and 59 to 61, and five new
+ones: 62 to 64, and 65 and 66 after the review. The words came in prompt 1: each run's cards and win
+cards, each boss's lines, the loss lines, the boss gear, the after-bakalar loudspeaker set, the
+closing card, town-freed, orders-freed and holdout. Content format 4 holds them all, so the content
+repo needed nothing. This repo names the runs by id and says what they do by rule. The story stays in
+the content repo.
 
 ### Decisions 62 to 64 (Dec 6, 2026)
 
@@ -3381,7 +3382,7 @@ repo names the runs by id and says what they do by rule. The story stays in the 
   their own, and a loss anywhere in the run pays nothing.
 - **Decision 63, holdouts after City Hall:** they fight at about two-thirds of their numbers and pay
   about two-thirds. A careful player loses fewer fights, so a day in freed Columbus earns about what a
-  Patrol day did before City Hall.
+  Patrol day did before City Hall. Decision 65 amends the pay: holdouts pay 88%, not two-thirds.
 - **Decision 64, boss gear:** it can't be sold to Dutch or left behind. If the pack is full, the win
   waits until the player wears it or makes room.
 
@@ -3394,20 +3395,81 @@ How each plays:
   kit). The hunter's share of supplies applies, as on any win. A win that crosses a mark levels up,
   with the banner. A guard win pays nothing: no XP, no supplies, no drop. A loss is the usual loss.
   With these numbers every target still holds (the results below), so the win wasn't tuned down.
-- **63, and where it bends:** holdouts.fight_percent is 67, about two-thirds, as decided. But
-  holdouts.pay_percent is 88, not two-thirds. At 67% pay a day in freed Columbus earns 68.9% to 83.7%
-  of a day before City Hall, on every risk, outside the 10% the decision's own goal and section 8 ask
-  for. Fewer losses give back at most the days that ended early, 5.8% of a careful Quiet player's days
-  at level 10 and 34.6% of a Hunter's, and a lost day has already played some patrols. That can't make
-  up a third of the pay. At 88% every risk lands within 10% (the tables below), so the goal won over
-  the number. The margin is small on both sides: the Quiet player's XP lands 0.3 points inside 10%
-  under, and the Hunter's supplies 0.3 points inside 10% over. Two points either way breaks one side:
-  at 86 the Quiet player's XP comes to 88.5% of a day before, and at 90 the Hunter's to 112.6%. Jim can
-  set pay_percent to 67 if two-thirds pay matters more: bin/simulate then shows the holdout pay
-  targets as missed.
+- **63, and decision 65:** holdouts.fight_percent is 67, about two-thirds, as decided.
+  holdouts.pay_percent is 88, not two-thirds: decision 65 amends decision 63's pay. At 67% pay a day in
+  freed Columbus earns 68.9% to 83.7% of a day before City Hall, on every risk, outside the 10% the
+  decision's own goal and section 8 ask for. Fewer losses give back at most the days that ended early,
+  5.8% of a careful Quiet player's days at level 10 and 34.6% of a Hunter's, and a lost day has already
+  played some patrols. That can't make up a third of the pay. At 88% every risk lands within 10% (the
+  tables below), so the goal won over the number. The margin is small on both sides: the Quiet
+  player's XP lands 0.3 points inside 10% under, and the Hunter's supplies 0.3 points inside 10% over.
+  Two points either way breaks one side: at 86 the Quiet player's XP comes to 88.5% of a day before,
+  and at 90 the Hunter's to 112.6%.
 - **64:** Dutch's shop doesn't list boss gear, and a sale of it is refused (ShopRefusal::BossGear). The
   gear screen shows no Leave for it, and a leave is refused (GearRefusal::BossGear). Taking it off into
   the pack works, as for any gear. A full pack: see the win, below.
+
+### Decisions 65 and 66 (Dec 6, 2026)
+
+Jim decided both after the review, before the merge.
+
+- **Decision 65, holdouts pay 88%:** keep holdouts.pay_percent at 88 and fight_percent at 67. It amends
+  decision 63's two-thirds pay: a freed day earns within 10% of a day before City Hall, on every risk.
+- **Decision 66, each boss gets numbers of its own:** both bosses were 90, 30, 6: health, Attack and
+  Defense. bakalar-boss's Attack is higher than either of its guards' Attack, grown to level 8.
+  city-hall-boss has more health than any other enemy in Columbus, bakalar-boss and every enemy grown
+  to level 10 included, and Attack lower than either of its guards' Attack, grown to level 10. Its
+  threat stays the guard it calls. The two bosses' numbers differ. Each run eases its guards as needed,
+  with a named share per run in config/balance.php, not by changing the enemies' own numbers, so each
+  run is still won 40% to 60% of the time, with no background and with each. The signature moves can
+  be retuned. A player who ignores the warnings still wins clearly fewer bakalar runs. bin/simulate
+  checks the rules as targets.
+
+How each plays:
+
+- **65:** the numbers were already 67 and 88, so only the docs changed. Wherever they give decision 63's
+  pay, they now say that decision 65 amends it to 88%. The holdout targets are as they were: on every
+  risk, at most half the days lost of a day before City Hall, and XP and supplies a day within 10% of
+  it.
+- **66, the bosses:** bakalar-boss is 62, 54, 5 and city-hall-boss 130, 26, 7, in the bosses section of
+  config/balance.php. What a win pays is as before.
+  - bakalar-boss hits for 54, over its guards' 38 (dog-team) and 50 (vdv-paratrooper), grown to level
+    8. Against the careful player at level 8 it hits 95% of the time, for about 28, so its warned
+    strike, 300% of a hit, comes to about half the player's full health when it is taken in the open.
+  - city-hall-boss has 130 health, against 79 at most for any enemy grown to level 10 (vdv-paratrooper)
+    and 62 for bakalar-boss. It hits for 26, under its guards' 48 (enforcer) and 63 (vdv-paratrooper),
+    grown to level 10, and under 41 and 54 at the run's guard share. Against the careful player at
+    level 10 it hits about 89% of the time, for about 13. The guard it calls fires for 26 a round, a hit
+    that can't miss and that cover doesn't stop, about twice a boss's hit, so the guard stays its
+    threat.
+  - Health 62 and 130, Attack 54 and 26, Defense 5 and 7: each number differs.
+- **66, the guard share:** the runs section of config/balance.php gives each run its guard_percent, 86
+  for bakalar and 86 for city-hall. A run's guards are their roles' numbers grown to the player's level,
+  as on patrol, at that share of their health and Attack (BossRules::guardPercent(), and
+  EnemyStats::share(), which the holdouts use too). Defense stays, as it does when enemies grow, and
+  the guards pay nothing, as before. The enemies on patrol don't change. A fight stores its enemy's
+  numbers when it starts, as every fight does, so a reload never changes them. The boss table below
+  shows the guards at the share.
+  - Each run has a share of its own, and both came out at 86. Two points either way breaks a target on
+    both runs (2,000 runs a player, seed 1). At 84 the cop wins 63.5% of bakalar runs and 60.2% of
+    city-hall runs, over 60%. At 88 the careful player wins 40.4% and 41.9%, just inside 40%, and so
+    rarely that the days of trying come near their ceiling of 2.5. Without a share, at 100, the careful
+    player wins 10.6% and 16.4%.
+- **66, the signature moves:** warned-strike warns on 45% of bakalar-boss's turns, up from 25%, and
+  extra-guard's guard fires for 26 a round, up from 20. The rest is as before: the strike at 300% of a
+  hit, cover blocking 80% of it, and the guard called under 50% of the boss's health, for 3 rounds. A
+  warned round is a turn bakalar-boss doesn't hit, so with its Attack this high, the warnings help a
+  player who answers them and break one who doesn't: the careful player wins 47.6% of bakalar runs, and
+  one who ignores the warnings 3.9%.
+- **66, the targets:** bin/simulate checks five new ones, each with its numbers: bakalar-boss's Attack
+  over both guards', grown to level 8; city-hall-boss's health over every other enemy's, grown to level
+  10, and over bakalar-boss's; city-hall-boss's Attack under both guards', grown to level 10, at the
+  run's share, which is the stricter test; the two bosses' health, Attack and Defense each different;
+  and the player who ignores the warnings winning at most half as many bakalar runs as the careful
+  player. The run win targets, 40% to 60% with no background and with each, hold the guard share.
+- **Migration 0019 is as it was.** The share is a balance number, and a run's fight already stores its
+  enemy's numbers. Nothing new is stored. A run left open under the first version of this pull request
+  keeps the numbers of the fight it is in, and its next fight starts with the new ones.
 
 ### Opening a run
 
@@ -3438,9 +3500,10 @@ How each plays:
   story/<run>.json and set fights_after to [2, 4, 5]. bin/content-check checks the numbers either way.
 - **Starting uses one patrol,** at any time of day (decision 50). The run screen is /run: a card, a
   fight on the real fight screen, or a fight's result with Next.
-- **The fights:** the two guards by their enemy ids, grown to the player's level as on patrol, then the
-  boss as bakalar-boss or city-hall-boss, with its own numbers (BossRules), not grown, and its lines
-  from dialogue/<boss>.json. A boss isn't in config/enemies.php.
+- **The fights:** the two guards by their enemy ids, grown to the player's level as on patrol, at the
+  run's guard share of their health and Attack (decision 66), then the boss as bakalar-boss or
+  city-hall-boss, with its own numbers (BossRules), not grown, and its lines from
+  dialogue/<boss>.json. A boss isn't in config/enemies.php.
 - **Health carries from fight to fight** (decision 49). Bandages work and cost supplies. Fall back is
   off in every fight of a run: the button shows "No falling back in a run", and a move of it is
   refused. Fight it out works.
@@ -3464,7 +3527,7 @@ How each plays:
 
 The numbers are in the signatures section of config/balance.php, by the move's name.
 
-- **warned-strike (bakalar-boss):** on warn_percent, 25%, of the boss's turns it warns, in place of its
+- **warned-strike (bakalar-boss):** on warn_percent, 45%, of the boss's turns it warns, in place of its
   attack. On its next turn it strikes: a hit that can't miss, at strike_percent, 300%, of a hit's
   damage. Take cover on that round blocks cover_block_percent, 80%, of it, in place of cover's usual
   Defense. The strike shows the boss's in-cover line or in-the-open line.
@@ -3473,14 +3536,15 @@ The numbers are in the signatures section of config/balance.php, by the move's n
   that is coming" while a strike is coming.
 - **extra-guard (city-hall-boss):** the first time the boss is under below_percent, 50%, of its full
   health on its turn, it calls a guard, with the call line, in place of its attack. Once a fight. For
-  guard_rounds, 3, the guard fires after the boss each round, with the guard's line: guard_damage, 20,
+  guard_rounds, 3, the guard fires after the boss each round, with the guard's line: guard_damage, 26,
   a hit that can't miss and that cover doesn't stop, less the firefighter's share. Then it leaves,
   with the leaving line. It can't be targeted, and a fight that ends stops it.
 - **The rolls:** the warning's chance is the move's only roll. The strike rolls only its swing. The
   call and the guard's shots roll nothing.
-- **Tuning:** the bosses' numbers and the moves' were set together with bin/simulate, so each run is
-  won about half the time (decision 48) and the strike matters: a careful player who ignores the
-  warnings wins Bakalar 13.3% of the time, against 47.5%.
+- **Tuning:** the bosses' numbers, the runs' guard shares and the moves' numbers were set together
+  with bin/simulate, so each run is won about half the time (decision 48) and the strike matters: a
+  careful player who ignores the warnings wins bakalar 3.9% of the time, against 47.6%. Decision 66
+  retuned them: warn_percent was 25 and guard_damage 20.
 
 ### The careful player's fight plan
 
@@ -3489,9 +3553,9 @@ both moves:
 
 - **Take cover on a warned round,** always. Cover blocks 80% of a 300% hit, so it beats any shot.
 - **Bandage earlier while the guard fires** doesn't pay. A careful player who bandages at a higher
-  line while the guard is in the fight wins City Hall 46.6% of the time, against 46.4%, inside the
-  dice's spread, and spends more bandages (2.28 against 2.17 a run). So the plan keeps its usual
-  bandage line, and the simulators report the earlier line as a player of its own.
+  line while the guard is in the fight wins City Hall 46.1% of the time, against 47.3%, and spends
+  more bandages (1.92 against 1.44 a run). So the plan keeps its usual bandage line, and the
+  simulators report the earlier line as a player of its own.
 
 ### Winning and losing
 
@@ -3523,7 +3587,7 @@ Each player's town follows that player's story.
   same way. The standing orders come from orders-freed, rotating at 0400. The current order goes away.
   The art is scene-town-freed. The closing card's label shows as a button that's off, marked "Soon", as
   unbuilt buttons are. No boss button.
-- **Holdouts on patrol** (decisions 56 and 63): every patrol fight after City Hall is a holdout, the
+- **Holdouts on patrol** (decisions 56, 63 and 65): every patrol fight after City Hall is a holdout, the
   same enemy at 67% of its health and Attack, grown to the level first, with one of the holdout contact
   lines, {enemy} filled in and capitalized as in the log. A win pays 88% of the enemy's XP and supplies
   at the risk. Events, story events, the board and the second wind work as before, and XP counts on
@@ -3618,7 +3682,9 @@ A rollback keeps working, with no run open and with one open:
   48); each boss about 2 days of trying, 1.5 to 2.5 on average, on every risk; Columbus freed around
   day 24 to 36 on Patrol, day 45 to 75 on Quiet, and in 40% to 60% of Patrol's time on Hunt; and in
   freed Columbus, on every risk, at most half the days lost of a day before, and XP and supplies a day
-  within 10% of a day before.
+  within 10% of a day before (decisions 63 and 65). Decision 66 added five: the four rules on the
+  bosses' numbers, and the player who ignores the warnings winning at most half as many bakalar runs
+  as the careful player.
 - **The simulator tests play 200 careers a player,** as many as bin/simulate, up from 60, so the run
   pace they check is the one bin/simulate reports. Days of trying are a coin flip a day, and 60 careers
   left too much spread: the first 60 Quiet careers took 2.60 days for City Hall, where 600 took 2.12.
@@ -3627,16 +3693,16 @@ A rollback keeps working, with no run open and with one open:
 ### Results
 
 From `bin/simulate` (seed 1, 2,000 runs of each boss run a player, 3,000 days a player at each level
-and before and after City Hall, 200 careers a player). 71 of the 72 targets hold. The other is the
+and before and after City Hall, 200 careers a player). 76 of the 77 targets hold. The other is the
 Hunter's three board jobs out of reach (decision 60), and none is missed.
 
-The bosses. A run's two guards are their roles' numbers grown to the run's level, as on patrol. Numbers
-are health, Attack and Defense.
+The bosses. A run's two guards are their roles' numbers grown to the run's level, as on patrol, at the
+run's guard share of their health and Attack (decision 66). Numbers are health, Attack and Defense.
 
-| Run | Level | Guards | Boss | Win: XP, supplies | Signature move | Boss gear |
-| --- | ---: | --- | --- | ---: | --- | --- |
-| bakalar | 8 | dog-team 61, 38, 4; vdv-paratrooper 69, 50, 5 | bakalar-boss 90, 30, 6 | 200, 560 | warned-strike | bakalar-weapon: +12 Attack, level 8 |
-| city-hall | 10 | enforcer 70, 48, 4; vdv-paratrooper 79, 63, 5 | city-hall-boss 90, 30, 6 | 200, 555 | extra-guard | city-hall-armor: +9 Defense, level 10 |
+| Run | Level | Guard share | Guards | Boss | Win: XP, supplies | Signature move | Boss gear |
+| --- | ---: | ---: | --- | --- | ---: | --- | --- |
+| bakalar | 8 | 86% | dog-team 52, 33, 4; vdv-paratrooper 59, 43, 5 | bakalar-boss 62, 54, 5 | 200, 560 | warned-strike | bakalar-weapon: +12 Attack, level 8 |
+| city-hall | 10 | 86% | enforcer 60, 41, 4; vdv-paratrooper 68, 54, 5 | city-hall-boss 130, 26, 7 | 200, 555 | extra-guard | city-hall-armor: +9 Defense, level 10 |
 
 The runs, 2,000 of each a player. Lost to is the share of all runs lost in each fight. Health left is
 after a win, in percent of full health. Bandages and Rounds are a run's, on average. The mechanic's,
@@ -3645,34 +3711,36 @@ for roll.
 
 | Run | Player | Level | Won | Lost to: guard 1, guard 2, boss | Health left | Bandages | Rounds |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| bakalar | Careful | 8 | 47.5% | 0.0%, 21.2%, 31.4% | 17 | 3.92 | 18.4 |
-| bakalar | Careful, mechanic | 8 | 47.5% | 0.0%, 21.2%, 31.4% | 17 | 3.92 | 18.4 |
-| bakalar | Careful, nurse | 8 | 47.5% | 0.0%, 21.2%, 31.4% | 17 | 3.92 | 18.4 |
-| bakalar | Careful, hunter | 8 | 47.5% | 0.0%, 21.2%, 31.4% | 17 | 3.92 | 18.4 |
-| bakalar | Careful, cop | 8 | 57.9% | 0.0%, 15.7%, 26.5% | 18 | 4.01 | 19.2 |
-| bakalar | Careful, veteran | 8 | 54.7% | 0.0%, 15.4%, 30.0% | 17 | 4.08 | 18.9 |
-| bakalar | Careful, farmer | 8 | 54.1% | 0.0%, 17.8%, 28.2% | 16 | 4.10 | 19.0 |
-| bakalar | Careful, firefighter | 8 | 57.8% | 0.0%, 14.9%, 27.4% | 17 | 4.23 | 19.4 |
-| bakalar | Ignores the warnings | 8 | 13.3% | 0.0%, 20.8%, 65.9% | 12 | 3.68 | 15.6 |
-| bakalar | Careful, a level under | 7 | 26.7% | 0.0%, 21.6%, 51.8% | 12 | 3.67 | 17.4 |
-| city-hall | Careful | 10 | 46.4% | 0.0%, 11.8%, 41.9% | 13 | 2.17 | 13.0 |
-| city-hall | Careful, mechanic | 10 | 46.4% | 0.0%, 11.8%, 41.9% | 13 | 2.17 | 13.0 |
-| city-hall | Careful, nurse | 10 | 46.4% | 0.0%, 11.8%, 41.9% | 13 | 2.17 | 13.0 |
-| city-hall | Careful, hunter | 10 | 46.4% | 0.0%, 11.8%, 41.9% | 13 | 2.17 | 13.0 |
-| city-hall | Careful, cop | 10 | 56.9% | 0.0%, 11.5%, 31.6% | 16 | 1.90 | 12.9 |
-| city-hall | Careful, veteran | 10 | 46.4% | 0.0%, 13.2%, 40.5% | 14 | 2.16 | 12.8 |
-| city-hall | Careful, farmer | 10 | 50.1% | 0.0%, 11.4%, 38.5% | 14 | 2.19 | 13.1 |
-| city-hall | Careful, firefighter | 10 | 52.0% | 0.0%, 10.7%, 37.4% | 14 | 2.16 | 13.1 |
-| city-hall | Bandages earlier while the guard fires | 10 | 46.6% | 0.1%, 12.4%, 41.0% | 12 | 2.28 | 13.1 |
-| city-hall | Careful, a level under | 9 | 42.0% | 0.0%, 12.0%, 46.1% | 13 | 2.09 | 12.8 |
+| bakalar | Careful | 8 | 47.6% | 0.0%, 0.3%, 52.2% | 13 | 1.48 | 14.5 |
+| bakalar | Careful, mechanic | 8 | 47.6% | 0.0%, 0.3%, 52.2% | 13 | 1.48 | 14.5 |
+| bakalar | Careful, nurse | 8 | 47.6% | 0.0%, 0.3%, 52.2% | 13 | 1.48 | 14.5 |
+| bakalar | Careful, hunter | 8 | 47.6% | 0.0%, 0.3%, 52.2% | 13 | 1.48 | 14.5 |
+| bakalar | Careful, cop | 8 | 57.9% | 0.0%, 0.2%, 42.0% | 16 | 1.35 | 14.5 |
+| bakalar | Careful, veteran | 8 | 51.6% | 0.0%, 0.3%, 48.2% | 14 | 1.43 | 14.5 |
+| bakalar | Careful, farmer | 8 | 51.6% | 0.0%, 0.2%, 48.3% | 13 | 1.51 | 14.7 |
+| bakalar | Careful, firefighter | 8 | 52.0% | 0.0%, 0.2%, 47.9% | 14 | 1.45 | 14.7 |
+| bakalar | Ignores the warnings | 8 | 3.9% | 0.0%, 0.1%, 96.0% | 21 | 1.29 | 11.4 |
+| bakalar | Careful, a level under | 7 | 30.0% | 0.0%, 0.6%, 69.5% | 11 | 1.43 | 14.0 |
+| city-hall | Careful | 10 | 47.3% | 0.0%, 1.0%, 51.8% | 15 | 1.44 | 13.7 |
+| city-hall | Careful, mechanic | 10 | 47.3% | 0.0%, 1.0%, 51.8% | 15 | 1.44 | 13.7 |
+| city-hall | Careful, nurse | 10 | 47.3% | 0.0%, 1.0%, 51.8% | 15 | 1.44 | 13.7 |
+| city-hall | Careful, hunter | 10 | 47.3% | 0.0%, 1.0%, 51.8% | 15 | 1.44 | 13.7 |
+| city-hall | Careful, cop | 10 | 55.3% | 0.0%, 0.7%, 44.1% | 18 | 1.20 | 13.6 |
+| city-hall | Careful, veteran | 10 | 49.4% | 0.0%, 0.7%, 50.0% | 15 | 1.40 | 13.6 |
+| city-hall | Careful, farmer | 10 | 53.2% | 0.0%, 0.6%, 46.3% | 15 | 1.38 | 13.8 |
+| city-hall | Careful, firefighter | 10 | 54.9% | 0.0%, 0.7%, 44.5% | 15 | 1.38 | 13.8 |
+| city-hall | Bandages earlier while the guard fires | 10 | 46.1% | 0.0%, 0.9%, 53.1% | 12 | 1.92 | 14.2 |
+| city-hall | Careful, a level under | 9 | 26.0% | 0.0%, 1.0%, 73.1% | 14 | 1.42 | 13.4 |
 
-The first guard never wins: a careful player at the boss's level beats it every time, and the run's
-real tests are the second guard and the boss. City Hall a level under still wins 42.0%: the run's level
-is 10, and level 9 brings Dutch's tier 5 gear and Bakalar's weapon too.
+The first guard never wins and the second hardly ever: at the run's guard share, a careful player at
+the boss's level beats them nearly every time, and the guards' real cost is the health they take into
+the boss fight. The boss ends nearly every lost run. A level under wins clearly less on both runs,
+30.0% and 26.0%.
 
 Freed Columbus: 3,000 days a player at level 10, in one sitting. Before, the player wears Dutch's gear
 for the level and the best kit, with Bakalar's weapon. Freed, they wear City Hall's armor too, and every
-patrol fight is a holdout. Supplies are what a day earned.
+patrol fight is a holdout, at 67% of its health and Attack, paying 88% (decisions 63 and 65). Supplies
+are what a day earned.
 
 | Player | Days lost: before, freed | XP a day: before, freed | Change | Supplies a day: before, freed | Change |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -3686,78 +3754,106 @@ Opening to win the days from the run opening to its win, each on average and at 
 
 | Player | Run | Tried: average, slow | Opening to win: average, slow | Won |
 | --- | --- | ---: | ---: | ---: |
-| Quiet player | bakalar | 2.18, 4 | 1.65, 3.60 | 39.0 |
-| Quiet player | city-hall | 2.43, 5 | 1.88, 4.13 | 51.8 |
-| Patrol player | bakalar | 2.29, 5 | 1.75, 4.07 | 20.4 |
-| Patrol player | city-hall | 2.16, 4 | 1.63, 3.80 | 27.1 |
-| Hunter | bakalar | 1.96, 4 | 1.50, 3.73 | 11.3 |
-| Hunter | city-hall | 2.10, 4 | 1.59, 3.53 | 15.0 |
+| Quiet player | bakalar | 2.24, 4 | 1.71, 3.87 | 39.1 |
+| Quiet player | city-hall | 2.08, 4 | 1.54, 3.73 | 51.5 |
+| Patrol player | bakalar | 2.14, 4 | 1.56, 3.67 | 20.3 |
+| Patrol player | city-hall | 2.28, 5 | 1.76, 4.07 | 27.1 |
+| Hunter | bakalar | 2.15, 4 | 1.65, 3.73 | 11.3 |
+| Hunter | city-hall | 2.13, 4 | 1.67, 3.93 | 15.1 |
 
-Columbus is freed on day 51.8 on Quiet, 27.1 on Patrol and 15.0 on Hunt, 55.4% of Patrol's time.
+Columbus is freed on day 51.5 on Quiet, 27.1 on Patrol and 15.1 on Hunt, 55.7% of Patrol's time.
 
 Careers without drops, 200 a player: XP a day, days lost, and the day each level is reached. Days lost
 now count the lost runs.
 
 | Player | XP a day | Days lost | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 | Level 8 | Level 9 | Level 10 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Quiet player | 98 | 9.7% | 1.6 | 4.8 | 11.0 | 17.3 | 23.5 | 30.2 | 36.8 | 42.6 | 49.4 |
-| Patrol player | 197 | 19.2% | 1.1 | 2.6 | 5.7 | 8.6 | 11.7 | 14.9 | 18.2 | 21.7 | 24.9 |
-| Hunter | 391 | 43.6% | 1.1 | 1.5 | 3.1 | 4.7 | 6.1 | 7.7 | 9.3 | 11.4 | 12.9 |
+| Quiet player | 98 | 9.1% | 1.6 | 4.8 | 11.1 | 17.2 | 23.5 | 30.1 | 36.8 | 42.7 | 49.4 |
+| Patrol player | 198 | 18.8% | 1.2 | 2.7 | 5.7 | 8.8 | 11.8 | 14.9 | 18.2 | 21.6 | 24.8 |
+| Hunter | 391 | 42.7% | 1.1 | 1.5 | 3.1 | 4.7 | 6.1 | 7.5 | 9.1 | 11.4 | 12.9 |
 
 Supplies, a career, with Harlan's drops, the board's pay and the boss wins counted as earned.
 
 | Player | Kept a day | Kept | Spent at Dutch's | Dutch paid | Items bought | Spent |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Quiet player | 182 | 8,994 | 5,550 | 1,305 | 12.0 | 53.9% |
-| Patrol player | 289 | 7,203 | 5,550 | 1,305 | 12.0 | 65.2% |
-| Hunter | 679 | 8,749 | 5,550 | 1,305 | 12.0 | 55.2% |
-| Patrol player, mechanic | 288 | 7,194 | 4,995 | 1,438 | 12.0 | 57.9% |
+| Quiet player | 184 | 9,090 | 5,550 | 1,305 | 12.0 | 53.4% |
+| Patrol player | 292 | 7,231 | 5,550 | 1,305 | 12.0 | 65.0% |
+| Hunter | 683 | 8,803 | 5,550 | 1,305 | 12.0 | 54.9% |
+| Patrol player, mechanic | 290 | 7,266 | 4,995 | 1,438 | 12.0 | 57.4% |
 
 The board's jobs, in the careers. Done is the share of the days a job was up that it was done, leaving
-out the days of a lost run: Quiet 2.2 a career, Patrol 2.3 and Hunt 2.0.
+out the days of a lost run: Quiet 2.2 a career, Patrol 2.1 and Hunt 2.2.
 
 | Job | Count | Pays | Done, Quiet player | Done, Patrol player | Done, Hunter |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| riflemen | 1 | 10 | 96.1% | 98.3% | 79.9% |
-| scouts | 1 | 10 | 99.3% | 91.9% | 57.7% |
-| russia-wins | 1 | 10 | 97.8% | 95.8% | 90.8% |
-| corredor-wins | 1 | 10 | 97.7% | 96.6% | 89.1% |
-| wins | 3 | 10 | 98.7% | 96.7% | 90.1% |
-| events | 1 | 10 | 95.8% | 91.8% | 75.8% |
-| no-bandage | 1 | 10 | 99.9% | 100.0% | 99.1% |
-| aimed-shot | 1 | 10 | 100.0% | 100.0% | 99.6% |
-| steady-shot | 1 | 10 | 100.0% | 100.0% | 99.8% |
-| no-fall-back | 3 | 10 | 98.4% | 96.6% | 87.9% |
-| stash | 100 | 10 | 97.6% | 97.0% | 98.6% |
-| other-wins | 1 | 10 | 97.0% | 96.2% | 89.1% |
+| riflemen | 1 | 10 | 95.1% | 96.6% | 81.5% |
+| scouts | 1 | 10 | 99.4% | 91.7% | 55.2% |
+| russia-wins | 1 | 10 | 98.1% | 95.9% | 90.3% |
+| corredor-wins | 1 | 10 | 98.5% | 97.1% | 91.7% |
+| wins | 3 | 10 | 99.0% | 96.3% | 91.8% |
+| events | 1 | 10 | 96.1% | 90.2% | 75.3% |
+| no-bandage | 1 | 10 | 99.9% | 99.9% | 99.8% |
+| aimed-shot | 1 | 10 | 100.0% | 99.9% | 99.5% |
+| steady-shot | 1 | 10 | 99.9% | 100.0% | 100.0% |
+| no-fall-back | 3 | 10 | 99.2% | 97.0% | 90.3% |
+| stash | 100 | 10 | 97.4% | 97.2% | 99.0% |
+| other-wins | 1 | 10 | 96.9% | 95.7% | 87.5% |
 
 The whole board, and the second wind, as in prompt 2's table.
 
 | Player | Full board | Second wind every | Pay a day | Of earned | Lost days a week | Second winds a week | Saved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Quiet player | 95.6% | 10.5 days | 29.5 | 8.1% | 0.53 | 0.67 | 100.0% |
-| Patrol player | 92.8% | 10.8 days | 29.0 | 5.1% | 1.04 | 0.65 | 62.5% |
-| Hunter | 74.1% | 13.5 days | 26.5 | 2.5% | 2.77 | 0.52 | 18.7% |
+| Quiet player | 95.8% | 10.4 days | 29.5 | 8.1% | 0.47 | 0.67 | 100.0% |
+| Patrol player | 91.7% | 10.9 days | 28.9 | 5.1% | 1.06 | 0.64 | 60.8% |
+| Hunter | 74.4% | 13.4 days | 26.5 | 2.5% | 2.69 | 0.52 | 19.4% |
 
 The days, every level, the backgrounds and the gear play no runs, so they come out as in prompt 2.
 
 What moved since prompt 2, and why:
 
-- **The level pace barely moved:** Patrol's level 10 from day 24.8 to 24.9, Quiet's from 50.4 to 49.4,
-  the Hunter against Patrol from 49.6% to 51.7%, and Quiet's XP against Patrol from 48.6% to 50.0%.
-  The careers share their dice, so once the first career plays a run, every career after it rolls
-  differently from day 1. These moves are that, and every one is well inside its target.
-- **Spent at Dutch's fell,** from 62.8%, 76.5% and 63.7% to 53.9%, 65.2% and 55.2% (the mechanic's from
-  67.5% to 57.9%), still at least 50%. Bakalar's weapon takes the place of Dutch's tier 5 weapon, so a
+- **The level pace barely moved:** Patrol's level 10 stayed on day 24.8, Quiet's went from 50.4 to
+  49.4, the Hunter against Patrol from 49.6% to 52.0%, and Quiet's XP against Patrol from 48.6% to
+  49.6%. The careers share their dice, so once the first career plays a run, every career after it
+  rolls differently from day 1. These moves are that, and every one is well inside its target.
+- **Spent at Dutch's fell,** from 62.8%, 76.5% and 63.7% to 53.4%, 65.0% and 54.9% (the mechanic's from
+  67.5% to 57.4%), still at least 50%. Bakalar's weapon takes the place of Dutch's tier 5 weapon, so a
   career buys 12 items for 5,550 supplies, not 13 for 6,400, and the boss wins add to what it keeps.
-  Quiet's 53.9% is the closest to its floor of the targets that moved.
-- **Story sets in time for Patrol** went from 100.0% to 98.0% at the worst step (at least 95%), and
-  the drops a little, each from the careers' dice.
-- **The board** moved a little each way. The Hunter's lowest job in reach went from 90.3% to 87.9%
-  (no-fall-back), at least 85%.
-- **Days lost in the careers rose,** from 7.4%, 15.7% and 38.9% to 9.7%, 19.2% and 43.6%, because a
+  Quiet's 53.4% is the closest to its floor of the targets that moved.
+- **The drops and the captured piece** moved a little, each from the careers' dice: the Patrol
+  player's drops a tier from 1.09 to 1.04, the Hunter's from 3.02 to 2.89, and the captured piece from
+  3.5 to 11.9 days of savings to 3.4 to 11.7.
+- **The board** moved a little each way. The Hunter's lowest job in reach went from 90.3% to 87.5%
+  (other-wins), at least 85%.
+- **Days lost in the careers rose,** from 7.4%, 15.7% and 38.9% to 9.1%, 18.8% and 42.7%, because a
   lost run is a lost day. No target reads them: the days lost targets come from the day simulator,
   which is as before.
+
+What moved with decision 66, against this pull request's first version, with both bosses at 90, 30,
+6 and the guards at their full numbers:
+
+- **The runs are won where they were,** and lost in the boss fight now. The careful player wins 47.6%
+  of bakalar runs, from 47.5%, and 47.3% of city-hall runs, from 46.4%. By background, bakalar runs
+  are won 47.6% to 57.9%, from 47.5% to 57.9%, and city-hall runs 47.3% to 55.3%, from 46.4% to 56.9%.
+  The second guard ended 21.2% of bakalar runs and 11.8% of city-hall runs. Now it ends 0.3% and 1.0%,
+  and the boss ends the rest of the lost runs: 52.2% and 51.8% of all runs, from 31.4% and 41.9%.
+- **Ignoring the warnings costs more:** 3.9% of bakalar runs won, from 13.3%. bakalar-boss now hits
+  harder, and warns on 45% of its turns, from 25%.
+- **A level under** wins 30.0% of bakalar runs, from 26.7%, and 26.0% of city-hall runs, from 42.0%.
+  The guards grow with the player's level and the bosses don't, and the boss decides more of each run
+  now.
+- **Fewer bandages:** 1.48 a bakalar run, from 3.92, and 1.44 a city-hall run, from 2.17. bakalar runs
+  are shorter, 14.5 rounds from 18.4, and city-hall runs a little longer, 13.7 from 13.0.
+- **The days of trying a boss** are 2.08 to 2.28 on every risk, from 1.96 to 2.43. The Quiet player's
+  city-hall, at 2.43, was the closest to the 2.5 ceiling, and is now 2.08.
+- **Columbus is freed** on day 51.5 on Quiet, 27.1 on Patrol and 15.1 on Hunt, from 51.8, 27.1 and
+  15.0, and the Hunter's time against Patrol's is 55.7%, from 55.4%.
+- **The careers' other numbers** moved a little each way, from their dice: the runs roll differently,
+  so every career after the first run does. Spent at Dutch's went from 53.9%, 65.2% and 55.2% to
+  53.4%, 65.0% and 54.9%, story sets in time for Patrol from 98.0% to 100.0% at the worst step, the
+  lowest board jobs from 95.8%, 91.8% and 87.9% to 95.1%, 90.2% and 87.5%, and the careers' days lost
+  from 9.7%, 19.2% and 43.6% to 9.1%, 18.8% and 42.7%.
+- **Nothing else moved.** The levels, fights, days, every level, freed Columbus, backgrounds and gear
+  come out the same, roll for roll: none of them plays a run.
 
 Every target.
 
@@ -3778,54 +3874,59 @@ Every target.
 | No level harder than level 1, Patrol player | At most 19.7% (level 1 plus 2 points) | Highest 17.0% (level 10) | Yes |
 | Days lost, Hunter, every level | 36.0% to 60.0%, and 40.0% to 60.0% at level 1 | 39.0% (level 10) to 43.2% (level 1) | Yes |
 | No level harder than level 1, Hunter | At most 45.2% (level 1 plus 2 points) | Highest 41.6% (level 2) | Yes |
-| Boss run won, bakalar | 40.0% to 60.0%, with no background and with each | 47.5%, 47.5% to 57.9% by background | Yes |
-| Boss run won, city-hall | 40.0% to 60.0%, with no background and with each | 46.4%, 46.4% to 56.9% by background | Yes |
+| Boss numbers, bakalar-boss Attack | Higher than either guard's, grown to level 8 | 54, against 38 and 50 | Yes |
+| Boss numbers, city-hall-boss health | More than any other enemy, bakalar-boss and every enemy at level 10 included | 130, against 79 at most at level 10 and 62 for bakalar-boss | Yes |
+| Boss numbers, city-hall-boss Attack | Lower than either guard's, grown to level 10, at the run's guard share of 86% | 26, against 41 and 54 | Yes |
+| Boss numbers, each its own | No two bosses share a number: health, Attack and Defense each differ | Health 62 and 130, Attack 54 and 26, Defense 5 and 7 | Yes |
+| Boss run won, bakalar | 40.0% to 60.0%, with no background and with each | 47.6%, 47.6% to 57.9% by background | Yes |
+| Boss run won, city-hall | 40.0% to 60.0%, with no background and with each | 47.3%, 47.3% to 55.3% by background | Yes |
+| Ignores the warnings, bakalar | Clearly fewer wins than the careful player (at most 50.0% as many) | 3.9%, against 47.6% | Yes |
 | Holdouts, days lost, Quiet player | Clearly fewer than before City Hall (at most 50.0% as many) | 0.0%, against 5.8% | Yes |
 | Holdouts, XP and supplies a day, Quiet player | Within 10.0% of a day before City Hall | XP 90.3%, supplies 90.9% | Yes |
 | Holdouts, days lost, Patrol player | Clearly fewer than before City Hall (at most 50.0% as many) | 0.0%, against 14.8% | Yes |
 | Holdouts, XP and supplies a day, Patrol player | Within 10.0% of a day before City Hall | XP 96.4%, supplies 96.2% | Yes |
 | Holdouts, days lost, Hunter | Clearly fewer than before City Hall (at most 50.0% as many) | 0.1%, against 34.6% | Yes |
 | Holdouts, XP and supplies a day, Hunter | Within 10.0% of a day before City Hall | XP 109.2%, supplies 109.7% | Yes |
-| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.1 | Yes |
+| Patrol player, level 2 | Day 1 (at most 1.3) | day 1.2 | Yes |
 | Patrol player, level 4 | By day 7 | day 5.7 | Yes |
-| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.9 | Yes |
-| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 51.7% | Yes |
-| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 50.0% | Yes |
+| Patrol player, level 10 | Around day 25 (22 to 28) | day 24.8 | Yes |
+| Hunter, level 10, against Patrol | About half the time (40.0% to 60.0%) | 52.0% | Yes |
+| Quiet player, XP a day against Patrol | About half (45.0% to 55.0%) | 49.6% | Yes |
 | Quiet player, level 10 | About 2 months (day 45 to 75) | day 49.4 | Yes |
 | Dutch's weapon and armor, Quiet player | Around the level's day (at most 2 days after) | 0.1 days at most (tier 2 armor) | Yes |
 | Best kit, Quiet player | Within a few days of its level (at most 3) | 1.2 days at most (level 1) | Yes |
-| Spent at Dutch's, Quiet player | At least 50.0% of what they keep and sell | 53.9% | Yes |
-| Dutch's weapon and armor, Patrol player | Around the level's day (at most 2 days after) | 0.3 days at most (tier 2 armor) | Yes |
+| Spent at Dutch's, Quiet player | At least 50.0% of what they keep and sell | 53.4% | Yes |
+| Dutch's weapon and armor, Patrol player | Around the level's day (at most 2 days after) | 0.4 days at most (tier 2 armor) | Yes |
 | Best kit, Patrol player | Within a few days of its level (at most 3) | 1.1 days at most (level 1) | Yes |
-| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | 65.2% | Yes |
-| Dutch's weapon and armor, Hunter | Around the level's day (at most 2 days after) | 0.0 days at most (tier 2 armor) | Yes |
+| Spent at Dutch's, Patrol player | At least 50.0% of what they keep and sell | 65.0% | Yes |
+| Dutch's weapon and armor, Hunter | Around the level's day (at most 2 days after) | 0.0 days at most (tier 2 weapon) | Yes |
 | Best kit, Hunter | Within a few days of its level (at most 3) | 1.1 days at most (level 1) | Yes |
-| Spent at Dutch's, Hunter | At least 50.0% of what they keep and sell | 55.2% | Yes |
-| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | 3.5 to 11.8 days | Yes |
+| Spent at Dutch's, Hunter | At least 50.0% of what they keep and sell | 54.9% | Yes |
+| The captured piece, in days of Patrol savings | A real saving goal (at least 3 days at every tier from 2) | 3.4 to 11.7 days | Yes |
 | Drops a tier, Patrol player | About 1 (0.7 to 1.4) | 1.04 | Yes |
 | Drops a day, Patrol player | One every 5 days or so (0.15 to 0.25) | 0.199 (one every 5.0 days) | Yes |
-| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 2.88 | Yes |
+| Drops a tier, Hunter | About 3 (2.2 to 4.0) | 2.89 | Yes |
 | Drops a tier, Quiet player | Almost none (at most 0.5) | 0.23 | Yes |
 | Story sets in time, Quiet player | Each set from the second found before its level, nearly every career (at least 95.0%) | 100.0% at the worst step | Yes |
-| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | 98.0% at the worst step | Yes |
-| Days trying, bakalar, Quiet player | About 2 on average (1.5 to 2.5) | 2.18 | Yes |
-| Days trying, city-hall, Quiet player | About 2 on average (1.5 to 2.5) | 2.43 | Yes |
-| Days trying, bakalar, Patrol player | About 2 on average (1.5 to 2.5) | 2.29 | Yes |
-| Days trying, city-hall, Patrol player | About 2 on average (1.5 to 2.5) | 2.16 | Yes |
-| Days trying, bakalar, Hunter | About 2 on average (1.5 to 2.5) | 1.96 | Yes |
-| Days trying, city-hall, Hunter | About 2 on average (1.5 to 2.5) | 2.10 | Yes |
+| Story sets in time, Patrol player | Each set from the second found before its level, nearly every career (at least 95.0%) | 100.0% at the worst step | Yes |
+| Days trying, bakalar, Quiet player | About 2 on average (1.5 to 2.5) | 2.24 | Yes |
+| Days trying, city-hall, Quiet player | About 2 on average (1.5 to 2.5) | 2.08 | Yes |
+| Days trying, bakalar, Patrol player | About 2 on average (1.5 to 2.5) | 2.14 | Yes |
+| Days trying, city-hall, Patrol player | About 2 on average (1.5 to 2.5) | 2.28 | Yes |
+| Days trying, bakalar, Hunter | About 2 on average (1.5 to 2.5) | 2.15 | Yes |
+| Days trying, city-hall, Hunter | About 2 on average (1.5 to 2.5) | 2.13 | Yes |
 | Columbus freed, Patrol player | About a month (day 24 to 36) | day 27.1 | Yes |
-| Columbus freed, Quiet player | About 2 months (day 45 to 75) | day 51.8 | Yes |
-| Columbus freed, Hunter, against Patrol | About half the time (40.0% to 60.0%) | 55.4% | Yes |
-| Board jobs, Quiet player | Each job done on at least 85.0% of the days it is up | 95.8% at the lowest (events) | Yes |
-| Full board, Quiet player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 95.6%, a second wind every 10.5 days | Yes |
+| Columbus freed, Quiet player | About 2 months (day 45 to 75) | day 51.5 | Yes |
+| Columbus freed, Hunter, against Patrol | About half the time (40.0% to 60.0%) | 55.7% | Yes |
+| Board jobs, Quiet player | Each job done on at least 85.0% of the days it is up | 95.1% at the lowest (riflemen) | Yes |
+| Full board, Quiet player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 95.8%, a second wind every 10.4 days | Yes |
 | Board pay, Quiet player | Small: at most 10.0% of what a day earns besides | 29.5 a day, 8.1% | Yes |
-| Board jobs, Patrol player | Each job done on at least 85.0% of the days it is up | 91.8% at the lowest (events) | Yes |
-| Full board, Patrol player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 92.8%, a second wind every 10.8 days | Yes |
-| Board pay, Patrol player | Small: at most 10.0% of what a day earns besides | 29.0 a day, 5.1% | Yes |
-| Board jobs, Hunter | Each job done on at least 85.0% of the days it is up, but riflemen, scouts, events | 87.9% at the lowest (no-fall-back) | Yes |
-| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count | riflemen 79.9%, scouts 57.7%, events 75.8% | Out of reach |
-| Full board, Hunter | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 74.1%, a second wind every 13.5 days | Yes |
+| Board jobs, Patrol player | Each job done on at least 85.0% of the days it is up | 90.2% at the lowest (events) | Yes |
+| Full board, Patrol player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 91.7%, a second wind every 10.9 days | Yes |
+| Board pay, Patrol player | Small: at most 10.0% of what a day earns besides | 28.9 a day, 5.1% | Yes |
+| Board jobs, Hunter | Each job done on at least 85.0% of the days it is up, but riflemen, scouts, events | 87.5% at the lowest (other-wins) | Yes |
+| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count | riflemen 81.5%, scouts 55.2%, events 75.3% | Out of reach |
+| Full board, Hunter | About 70.0% of days or more, so a second wind every 14.3 days or sooner | 74.4%, a second wind every 13.4 days | Yes |
 | Board pay, Hunter | Small: at most 10.0% of what a day earns besides | 26.5 a day, 2.5% | Yes |
 | Backgrounds, days lost, Quiet player | Fewest to most, at most 3.0 points | 0.8 points | Yes |
 | Backgrounds, XP a day, Quiet player | Most at most 8.0% over least | 0.6% | Yes |
@@ -3889,14 +3990,17 @@ On a phone, with content-sample/ and its placeholder lines, for a nurse:
   the threat color, Take cover's "Blocks most of the strike that is coming" and Fall back's "No falling
   back in a run".
 - docs/screenshots/run-won-phone.png: the Bakalar win: its XP and supplies, the second wind's line, and
-  the boss gear, packed, with its art and its Boss gear badge. The log shows two strikes taken in the
-  open: Fight it out doesn't take cover.
+  the boss gear, packed, with its art and its Boss gear badge. The log shows a strike taken in cover,
+  for 19, and one taken in the open after Fight it out, which doesn't take cover, for 80.
 - docs/screenshots/boss-guard-phone.png: City Hall's boss fight with the guard in it: "A guard fires too,
   for 2 more rounds. You can't target the guard.", and the call and the guard's shot in the log.
 - docs/screenshots/town-freed-phone.png: freed Columbus: a freed standing order, the closing card's label
   as a button marked "Soon", "Around town" and the freed town's art.
 - docs/screenshots/gear-boss-phone.png: the gear screen with Bakalar's weapon in the pack: its art, its
   Boss gear badge, Wear, and Leave marked "Boss gear stays".
+
+boss-warning-phone.png, run-won-phone.png and boss-guard-phone.png were retaken with decision 66's
+numbers. The other four show none of the numbers that changed.
 
 The style guide shows a boss's warning in the sample combat log, and a piece of boss gear with its art,
 its badge and its Leave off.
@@ -3909,24 +4013,27 @@ its badge and its Leave off.
   takes a little less; the extra guard comes once, under the line, fires for its rounds, leaves, hits
   a firefighter a little less, and stops when the player is down; the dev tools' "signature next"; a
   boss fight survives the trip through the database, and a patrol fight stores none of the runs'
-  fields, so the release before reads it; a broken stored boss is refused; a holdout has its share of
-  the grown enemy's health and Attack and pays its share; and the new log lines.
+  fields, so the release before reads it; a broken stored boss is refused; a guard has the run's guard
+  share of the grown enemy's health and Attack, kept with the fight; a holdout has its share of the
+  grown enemy's health and Attack and pays its share; and the new log lines.
 - **The numbers** (BossRulesTest, ArmoryTest, ShopRulesTest, CatalogTest, StoryRulesTest): each run gets
-  its boss numbers and signature move from the balance file, and numbers that don't work are refused,
-  each with its reason; the boss gear's numbers and slots, never in Dutch's shop or captured piece;
+  its boss numbers, its guard share and its signature move from the balance file, and numbers that
+  don't work are refused, each with its reason, like a guard share outside 1 to 100, a share for a run
+  config/story.php doesn't have, or a run with no share; the boss gear's numbers and slots, never in
+  Dutch's shop or captured piece;
   fights_after checked against each run's cards; and what each run waits on, one button at a time.
 - **The database** (BossRunsTest): Bakalar opens with the level 8 briefing; City Hall waits for its
   level, Bakalar and the last set; a run uses one patrol and plays its cards, then its fights, in
-  order; health carries and Bandages work; Fall back is off; the town, gear, shop, patrols and
-  briefings wait for an open run; natural healing adds nothing while it's open; a resent form, a
-  double tap or a second tab changes nothing; a run waits for an open fight or event and needs a
-  patrol, health and the day; a loss is the usual loss, and the next try starts from the first card;
-  the Bakalar win pays once and opens the last set; a second boss wind at two says so, and the City
-  Hall win frees Columbus for that player only; a full pack holds the boss gear until there's room;
-  boss gear can't be sold or left; every fight of a run counts on the board; a cop may move first, and
-  a hunter gets their share of the win; the warned strike and the extra guard in a run; the dev tools;
-  every patrol fight after City Hall is a holdout that pays its share; and deleting a player deletes
-  their run.
+  order, the guards at the run's guard share; health carries and Bandages work; Fall back is off; the
+  town, gear, shop, patrols and briefings wait for an open run; natural healing adds nothing while
+  it's open; a resent form, a double tap or a second tab changes nothing; a run waits for an open
+  fight or event and needs a patrol, health and the day; a loss is the usual loss, and the next try
+  starts from the first card; the Bakalar win pays once and opens the last set; a second boss wind at
+  two says so, and the City Hall win frees Columbus for that player only; a full pack holds the boss
+  gear until there's room; boss gear can't be sold or left; every fight of a run counts on the board;
+  a cop may move first, and a hunter gets their share of the win; the warned strike and the extra
+  guard in a run; the dev tools; every patrol fight after City Hall is a holdout that pays its share;
+  and deleting a player deletes their run.
 - **Through whole requests** (RunFlowTest): the Bakalar run from the town's button through its cards,
   fights and results to the win cards; a loss shows the run's loss line and the next try starts from
   the first card; a full pack shows the boss gear panel and the win waits for room; the City Hall win
@@ -3939,6 +4046,9 @@ its badge and its Leave off.
   three looks.
 - **Deleting a player** (PlayerCommandTest): the run row goes with them, counted.
 - **The simulators** (SimulatorTest, SimulateCommandTest): each run won 40% to 60% with no background
-  and with each, the first guard no wall, a level under winning less and ignoring the warnings losing
-  most runs; the freed Columbus targets on every risk; the run pace in 200 careers; and bin/simulate's
-  new section, tables and target rows.
+  and with each, the first guard no wall, the boss ending more runs than the second guard, a level
+  under winning less, and the player who ignores the warnings winning at most half as many bakalar
+  runs; the four rules on the bosses' numbers, holding with the balance file's, three of them missing
+  with both bosses at 90, 30, 6, each missing at its edge and holding one past it; the freed Columbus
+  targets on every risk; the run pace in 200 careers; and bin/simulate's new section, tables and
+  target rows, the guard share among them.

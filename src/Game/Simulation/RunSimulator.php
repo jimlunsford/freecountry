@@ -28,9 +28,9 @@ use FreeCountry\Game\Story\StoryRules;
 
 /**
  * The run simulator: a careful player plays a whole boss run (decisions 48 and 49), its two guards
- * and then its boss, back to back, by the game's own fight code. Health carries from fight to
- * fight, Bandages work and cost supplies, Fall back is off, and there is no aid station between
- * fights. A loss in any fight ends the run.
+ * at the run's guard share (decision 66) and then its boss, back to back, by the game's own fight
+ * code. Health carries from fight to fight, Bandages work and cost supplies, Fall back is off, and
+ * there is no aid station between fights. A loss in any fight ends the run.
  *
  * The careful player plays each fight as on patrol (see DaySimulator): the fight plan (FightPlan,
  * decision 46) picks Attack, Aim or Take cover against the fight's numbers, and they Bandage under
@@ -183,7 +183,7 @@ final class RunSimulator
                 $start = $this->combat->startBoss($run->boss, $this->bosses->boss($run), $this->bosses->signature($run), $fighter, 0);
             } else {
                 $enemy = $this->catalog->enemy($run->enemyOf($fight));
-                $start = $this->combat->start($enemy, $fighter, 0, true);
+                $start = $this->combat->startGuard($enemy, $fighter, 0, $this->bosses->guardPercent($run));
             }
 
             $result = $this->fight(new MoveResult($start, $fighter), $play, $bandages);

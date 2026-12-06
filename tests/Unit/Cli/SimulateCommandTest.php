@@ -60,10 +60,10 @@ final class SimulateCommandTest extends TestCase
             '| Level | Health | Attack | Defense | Days lost: Q, P, H | XP a day: Q, P, H |',
             '| 5 | 140 | 9 | 7 | ',
             '## Boss runs',
-            '| Run | Level | Guards | Boss | Win: XP, supplies | Signature move | Boss gear |',
-            '| bakalar | 8 | dog-team 61, 38, 4; vdv-paratrooper 69, 50, 5 | bakalar-boss 90, 30, 6 | 200, 560 | warned-strike | bakalar-weapon: +12 Attack, level 8 |',
-            '| city-hall | 10 | enforcer 70, 48, 4; vdv-paratrooper 79, 63, 5 | city-hall-boss 90, 30, 6 | 200, 555 | extra-guard | city-hall-armor: +9 Defense, level 10 |',
-            'warned-strike: on 25% of the boss\'s turns it warns, in place of its attack,',
+            '| Run | Level | Guard share | Guards | Boss | Win: XP, supplies | Signature move | Boss gear |',
+            '| bakalar | 8 | 86% | dog-team 52, 33, 4; vdv-paratrooper 59, 43, 5 | bakalar-boss 62, 54, 5 | 200, 560 | warned-strike | bakalar-weapon: +12 Attack, level 8 |',
+            '| city-hall | 10 | 86% | enforcer 60, 41, 4; vdv-paratrooper 68, 54, 5 | city-hall-boss 130, 26, 7 | 200, 555 | extra-guard | city-hall-armor: +9 Defense, level 10 |',
+            'warned-strike: on 45% of the boss\'s turns it warns, in place of its attack,',
             'extra-guard: the first time the boss is under 50% of its full health on its turn, it calls a guard, once a fight.',
             '100 runs of each boss run per player, each from full health,',
             '| Run | Player | Level | Won | Lost to: guard 1, guard 2, boss | Health left | Bandages | Rounds |',
@@ -156,8 +156,13 @@ final class SimulateCommandTest extends TestCase
             '| Board jobs out of reach, Hunter | Each job done on at least 85.0% of the days it is up, at any count | riflemen ',
             '| Full board, Patrol player | About 70.0% of days or more, so a second wind every 14.3 days or sooner | ',
             '| Board pay, Hunter | Small: at most 10.0% of what a day earns besides | ',
+            '| Boss numbers, bakalar-boss Attack | Higher than either guard\'s, grown to level 8 | 54, against 38 and 50 | Yes |',
+            '| Boss numbers, city-hall-boss health | More than any other enemy, bakalar-boss and every enemy at level 10 included | 130, against 79 at most at level 10 and 62 for bakalar-boss | Yes |',
+            '| Boss numbers, city-hall-boss Attack | Lower than either guard\'s, grown to level 10, at the run\'s guard share of 86% | 26, against 41 and 54 | Yes |',
+            '| Boss numbers, each its own | No two bosses share a number: health, Attack and Defense each differ | Health 62 and 130, Attack 54 and 26, Defense 5 and 7 | Yes |',
             '| Boss run won, bakalar | 40.0% to 60.0%, with no background and with each | ',
             '| Boss run won, city-hall | 40.0% to 60.0%, with no background and with each | ',
+            '| Ignores the warnings, bakalar | Clearly fewer wins than the careful player (at most 50.0% as many) | ',
             '| Holdouts, days lost, Quiet player | Clearly fewer than before City Hall (at most 50.0% as many) | ',
             '| Holdouts, XP and supplies a day, Hunter | Within 10.0% of a day before City Hall | ',
             '| Days trying, bakalar, Quiet player | About 2 on average (1.5 to 2.5) | ',
@@ -177,6 +182,8 @@ final class SimulateCommandTest extends TestCase
         self::assertSame(3, substr_count(self::section($out, '## Targets'), '| Full board, '), 'One for each player.');
         self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Holdouts, '), 'Two for each player.');
         self::assertSame(6, substr_count(self::section($out, '## Targets'), '| Days trying, '), 'Each boss, for each player.');
+        self::assertSame(4, substr_count(self::section($out, '## Targets'), '| Boss numbers, '), 'Decision 66: three rules on the numbers, one in two parts.');
+        self::assertSame(1, substr_count(self::section($out, '## Targets'), '| Ignores the warnings, '), 'Only the boss that warns.');
         self::assertSame(2, substr_count(self::section($out, '## Boss runs'), '| Careful, mechanic | '), 'Each run, with each background.');
         self::assertStringContainsString("Out of reach: no number the game's content allows gets there.", $out, 'Scouts on Hunt, at least.');
         $levelOne = explode('### Level 5', self::section($out, '## Gear'))[0];

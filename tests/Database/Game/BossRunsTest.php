@@ -143,14 +143,17 @@ final class BossRunsTest extends AccountTestCase
         self::assertSame([1, null], [$run->step, $run->fight]);
         self::assertSame(2, $boss->cardAt($run->step));
 
-        // The first guard, grown to the player's level as on patrol, with Fall back off.
+        // The first guard, grown to the player's level as on patrol, at the run's guard share of its
+        // health and Attack (decision 66), with Fall back off.
         $this->dice->then(self::SEED);
         $run = $this->next($run);
         $fight = $run->fight;
         self::assertNotNull($fight);
         self::assertSame([2, 'dog-team', self::SEED], [$run->step, $fight->enemyId, $fight->seed]);
-        $grown = $this->combatRules()->enemy(Role::Specialist, 8);
-        self::assertSame([$grown->health, $grown->attack], [$fight->enemy->health, $fight->enemy->attack]);
+        $share = $this->bossRules()->guardPercent($boss);
+        self::assertLessThan(100, $share, 'The balance file eases the guards.');
+        $guard = $this->combatRules()->enemy(Role::Specialist, 8)->share($share);
+        self::assertSame([$guard->health, $guard->attack, $guard->defense], [$fight->enemy->health, $fight->enemy->attack, $fight->enemy->defense]);
         self::assertTrue($fight->noFallBack);
         self::assertNull($fight->boss);
         $this->assertRunRefused(RunRefusal::RunStale, fn () => $this->next($run), 'No Next while the fight is open.');

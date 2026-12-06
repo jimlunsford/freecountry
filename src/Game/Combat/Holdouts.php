@@ -8,7 +8,7 @@ use FreeCountry\Balance\Balance;
 use FreeCountry\Support\SettingsException;
 
 /**
- * Holdouts after City Hall (decisions 56 and 63): a freed player's patrol fights meet the same
+ * Holdouts after City Hall (decisions 56, 63 and 65): a freed player's patrol fights meet the same
  * enemies, grown to their level as always, at fight_percent of their health and Attack, and a win
  * pays pay_percent of the enemy's XP and supplies at the patrol's risk. Defense stays, as it does
  * when enemies grow. From the holdouts section of config/balance.php. Each number is rounded to the
@@ -42,17 +42,6 @@ final class Holdouts
      */
     public function weaken(EnemyStats $stats): EnemyStats
     {
-        return new EnemyStats(
-            max(1, self::percentOf($stats->health, $this->fightPercent)),
-            self::percentOf($stats->attack, $this->fightPercent),
-            $stats->defense,
-            self::percentOf($stats->xp, $this->payPercent),
-            self::percentOf($stats->supplies, $this->payPercent),
-        );
-    }
-
-    private static function percentOf(int $amount, int $percent): int
-    {
-        return intdiv(2 * $amount * $percent + 100, 200);
+        return $stats->share($this->fightPercent, $this->payPercent);
     }
 }

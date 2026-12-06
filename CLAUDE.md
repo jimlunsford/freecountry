@@ -281,15 +281,17 @@ docs/                   Build plan, decisions, design, content format, the build
 - The boss runs: `$app->bossRuns()`, at /run. Bakalar opens with the last briefing, City Hall at level 10
   once Bakalar is beaten and the last set is found (`StoryRules::runWaits()`), and the town shows one
   boss button at a time. A run uses a patrol. Its steps are its cards and its three fights: two guards,
-  then the boss, each fight after the card config/story.php's fights_after names. Health carries, Fall
-  back is off, and while a run is open nothing heals: no natural healing, and the aid station, stash,
-  gear, shop, patrols and briefings refuse. A run ends only in a win or a loss. A loss is the usual
-  loss. The win pays once, in the move that ends the boss: the boss's XP and supplies, the boss gear
-  (which waits while the pack is full), a second wind and the boss's flag. Each player's run is one
-  row of player_runs, and every run form carries its serial, and a move its round. Every action locks
-  the day, then the patrol, the run, the story and the board. The bosses' numbers, the signature moves
-  and the holdouts' shares are in the bosses, signatures and holdouts sections of config/balance.php
-  (`BossRules`). Boss gear never sells and is never left behind.
+  then the boss, each fight after the card config/story.php's fights_after names. The guards are
+  their roles grown to the player's level at the run's guard share of their health and Attack, and
+  each boss has numbers of its own (decision 66). Health carries, Fall back is off, and while a run is
+  open nothing heals: no natural healing, and the aid station, stash, gear, shop, patrols and
+  briefings refuse. A run ends only in a win or a loss. A loss is the usual loss. The win pays once,
+  in the move that ends the boss: the boss's XP and supplies, the boss gear (which waits while the
+  pack is full), a second wind and the boss's flag. Each player's run is one row of player_runs, and
+  every run form carries its serial, and a move its round. Every action locks the day, then the
+  patrol, the run, the story and the board. The bosses' numbers, the runs' guard shares, the
+  signature moves and the holdouts' shares are in the bosses, runs, signatures and holdouts sections
+  of config/balance.php (`BossRules`). Boss gear never sells and is never left behind.
 - After City Hall, Columbus is free for that player: the town's own lines, the freed standing orders
   and art, the closing card's label as a button that's off, and every patrol fight a holdout, weaker
   and paying less (`Holdouts`).

@@ -71,17 +71,26 @@ final class Combat
     /**
      * A new fight with the enemy at full health, grown to the player's level, and its contact line
      * in the log. The fight keeps the enemy's numbers from the start, and whether the player moves
-     * first. A boss run's guard fight has Fall back off, and a holdout comes at the holdouts' share
-     * of its numbers.
+     * first. A holdout comes at the holdouts' share of its numbers.
      */
-    public function start(Enemy $enemy, Fighter $player, int $at, bool $noFallBack = false, ?Holdouts $holdouts = null): Fight
+    public function start(Enemy $enemy, Fighter $player, int $at, ?Holdouts $holdouts = null): Fight
     {
         $stats = $this->rules->enemy($enemy->role, $player->level);
         if ($holdouts !== null) {
             $stats = $holdouts->weaken($stats);
         }
 
-        return $this->open($enemy->id, $stats, $player, $at, $noFallBack, $holdouts !== null, null);
+        return $this->open($enemy->id, $stats, $player, $at, false, $holdouts !== null, null);
+    }
+
+    /**
+     * A boss run's guard fight: the enemy grown to the player's level, as on patrol, at the run's
+     * guard share of its health and Attack, $percent (decision 66, BossRules::guardPercent()), with
+     * Fall back off (decision 49).
+     */
+    public function startGuard(Enemy $enemy, Fighter $player, int $at, int $percent): Fight
+    {
+        return $this->open($enemy->id, $this->rules->enemy($enemy->role, $player->level)->share($percent), $player, $at, true, false, null);
     }
 
     /**

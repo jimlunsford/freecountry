@@ -221,7 +221,7 @@ final class PatrolFlowTest extends AccountTestCase
         // The real balance file, with level 2 at 5 XP and level 3 at 10, so the win's 15 XP crosses both.
         $real = Balance::load(self::ROOT . '/config/balance.php');
         $settings = [];
-        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story', 'bosses', 'signatures', 'holdouts', 'bounties', 'second_wind'] as $section) {
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story', 'bosses', 'runs', 'signatures', 'holdouts', 'bounties', 'second_wind'] as $section) {
             $settings[$section] = $real->array($section);
         }
         $settings['levels']['xp'] = array_replace($real->array('levels.xp'), [2 => 5, 3 => 10]);

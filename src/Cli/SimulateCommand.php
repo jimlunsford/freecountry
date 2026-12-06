@@ -456,11 +456,11 @@ final class SimulateCommand
     }
 
     /**
-     * The bosses, then each boss run played whole by the run simulator (decisions 48 and 49), $count
-     * times for each player: the careful player with no background and with each, the one who
-     * plays the signature move the other way, and the careful player a level under. Then freed
-     * Columbus: $days days at the top level against holdouts, next to the same days before City
-     * Hall (decision 63).
+     * The bosses, with their own numbers (decision 66), then each boss run played whole by the run
+     * simulator (decisions 48 and 49), $count times for each player: the careful player with no
+     * background and with each, the one who plays the signature move the other way, and the careful
+     * player a level under. Then freed Columbus: $days days at the top level against holdouts, next
+     * to the same days before City Hall (decisions 63 and 65).
      *
      * @return list<TargetCheck>
      */
@@ -478,16 +478,16 @@ final class SimulateCommand
             return $item === null ? $id : sprintf('%s: %s, level %d', $id, $item->slot === Slot::Weapon ? sprintf('%+d Attack', $item->attack) : sprintf('%+d Defense', $item->defense), $item->level);
         };
 
-        $this->write($this->out, "\n## Boss runs\n\nThe bosses (decision 48). A run's two guards are their roles' numbers grown to the run's level, as on patrol, and pay nothing.\n"
-            . "A boss keeps its own numbers. Only a win pays (decision 62): the boss's XP and supplies, the boss gear and a second wind. Numbers are\n"
-            . "health, Attack and Defense.\n\n");
+        $this->write($this->out, "\n## Boss runs\n\nThe bosses (decisions 48 and 66). A run's two guards are their roles' numbers grown to the run's level, as on patrol, at the run's\n"
+            . "guard share of their health and Attack, and pay nothing. A boss keeps its own numbers. Only a win pays (decision 62): the boss's XP and\n"
+            . "supplies, the boss gear and a second wind. Numbers are health, Attack and Defense.\n\n");
         $this->write($this->out, self::table(
-            ['Run', 'Level', 'Guards', 'Boss', 'Win: XP, supplies', 'Signature move', 'Boss gear'],
+            ['Run', 'Level', 'Guard share', 'Guards', 'Boss', 'Win: XP, supplies', 'Signature move', 'Boss gear'],
             array_map(static function (BossRun $run) use ($story, $bosses, $combat, $catalog, $gearText): array {
                 $level = $story->runLevel($run);
                 $boss = $bosses->boss($run);
-                $guards = array_map(static function (string $id) use ($combat, $catalog, $level): string {
-                    $enemy = $combat->enemy($catalog->enemy($id)->role, $level);
+                $guards = array_map(static function (string $id) use ($combat, $catalog, $level, $bosses, $run): string {
+                    $enemy = $combat->enemy($catalog->enemy($id)->role, $level)->share($bosses->guardPercent($run));
 
                     return sprintf('%s %d, %d, %d', $id, $enemy->health, $enemy->attack, $enemy->defense);
                 }, $run->guards);
@@ -495,6 +495,7 @@ final class SimulateCommand
                 return [
                     $run->id,
                     (string) $level,
+                    sprintf('%d%%', $bosses->guardPercent($run)),
                     implode('; ', $guards),
                     sprintf('%s %d, %d, %d', $run->boss, $boss->health, $boss->attack, $boss->defense),
                     sprintf('%d, %d', $boss->xp, $boss->supplies),
@@ -502,7 +503,7 @@ final class SimulateCommand
                     $gearText($run->gear),
                 ];
             }, $runs->runs()),
-            ['left', 'right', 'left', 'left', 'right', 'left', 'left'],
+            ['left', 'right', 'right', 'left', 'left', 'right', 'left', 'left'],
         ));
 
         $moves = [];
@@ -538,6 +539,7 @@ final class SimulateCommand
             RunSimulator::BANDAGES,
         ));
         $careful = [];
+        $ignores = [];
         $rows = [];
         foreach ($runs->runs() as $run) {
             $players = [[RunPlay::Careful, null, 0]];
@@ -555,6 +557,9 @@ final class SimulateCommand
                 $result = $simulator()->many($run, $count, $background, $offset, $play);
                 if ($play === RunPlay::Careful && $offset === 0) {
                     $careful[$run->id][] = $result;
+                }
+                if ($play === RunPlay::IgnoresWarnings) {
+                    $ignores[$run->id] = $result;
                 }
                 $maxHealth = $runs->stats($run, $background, $offset)->maxHealth;
                 $rows[] = [
@@ -593,7 +598,7 @@ final class SimulateCommand
             $now[$style->value] = DaySimulator::fromBalance($balance, $catalog, RandomDice::seeded($seed))->run($style, $days, Sittings::One, $level, null, $after, true);
         }
         $this->write($this->out, sprintf(
-            "\n### Freed Columbus\n\n%s days per player at level %d, in one sitting, played as in Every level, before City Hall and in freed Columbus (decision 63).\n"
+            "\n### Freed Columbus\n\n%s days per player at level %d, in one sitting, played as in Every level, before City Hall and in freed Columbus (decisions 63 and 65).\n"
             . "Before, the player wears Dutch's weapon and armor for the level and the best kit, with %s's gear where it beats Dutch's. In freed Columbus\n"
             . "they wear %s's gear too, and every patrol fight is a holdout: the same enemies at %d%% of their health and Attack, paying %d%% of what\n"
             . "they pay at the risk. Supplies are what a day earned. Change is freed Columbus against before.\n\n",
@@ -623,7 +628,12 @@ final class SimulateCommand
             ['left', 'right', 'right', 'right', 'right', 'right'],
         ));
 
-        return [...Targets::runs($careful), ...Targets::holdouts($was, $now)];
+        return [
+            ...Targets::bosses($story, $bosses, $combat, $catalog, $level),
+            ...Targets::runs($careful),
+            ...Targets::warnings($careful, $ignores),
+            ...Targets::holdouts($was, $now),
+        ];
     }
 
     /**

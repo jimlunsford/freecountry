@@ -80,7 +80,7 @@ final class SimulatedPlayer
     /** @var array<string, int> The days each boss run was tried, keyed by run id. */
     public array $runTries = [];
 
-    /** True once Columbus is freed: every patrol fight is a holdout (decision 63). */
+    /** True once Columbus is freed: every patrol fight is a holdout (decisions 63 and 65). */
     public bool $freed = false;
 
     /** True when the day being played started with a boss run, won or lost. */
