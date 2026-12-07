@@ -33,6 +33,17 @@ final class GameClockTest extends TestCase
         self::assertSame($zone, self::clock()->zoneLabel($moment));
     }
 
+    public function testWhenShowsTheTimeTodayAndTheDateOnOtherDaysInGameTime(): void
+    {
+        $now = self::utc('2026-12-04 15:00:00');
+        $clock = self::clock();
+
+        self::assertSame('0001', $clock->when(self::utc('2026-12-04 05:01:00'), $now), 'Today, by the calendar in game time.');
+        self::assertSame('Dec 3, 2359', $clock->when(self::utc('2026-12-04 04:59:00'), $now), 'Yesterday in game time, though today in UTC.');
+        self::assertSame('Jan 2, 0930', $clock->when(self::utc('2026-01-02 14:30:00'), $now), 'Earlier this year.');
+        self::assertSame('Dec 31, 2025, 1900', $clock->when(self::utc('2026-01-01 00:00:00'), $now), 'Another year.');
+    }
+
     public function testNowComesFromTheInjectedClockInGameTime(): void
     {
         $clock = new GameClock(

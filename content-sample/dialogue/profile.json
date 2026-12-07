@@ -1,0 +1,28 @@
+{
+  "id": "profile",
+  "note": "Placeholder. The real lines are in the private content repo. A player's profile, for Phase 5, prompt 2. Phase 5, prompt 1 shows follow and following. Each placeholder goes only in its own line. Each list holds one line.",
+  "speaker": "Sample profile",
+  "lines": {
+    "name_title": [
+      "{name}, {title} (sample)"
+    ],
+    "level_background": [
+      "Placeholder profile line (level_background): {level}, {background}."
+    ],
+    "enlisted": [
+      "Placeholder profile line (enlisted): {date}."
+    ],
+    "record": [
+      "Placeholder profile line (record): {wins} and {losses}."
+    ],
+    "freed": [
+      "Placeholder profile line (freed): {days}."
+    ],
+    "follow": [
+      "Sample follow"
+    ],
+    "following": [
+      "Sample following"
+    ]
+  }
+}

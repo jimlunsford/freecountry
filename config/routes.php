@@ -6,12 +6,14 @@ use FreeCountry\App;
 use FreeCountry\Content\ContentLoader;
 use FreeCountry\Controller\AidStationController;
 use FreeCountry\Controller\BriefingController;
+use FreeCountry\Controller\DevNetController;
 use FreeCountry\Controller\DevToolsController;
 use FreeCountry\Controller\EnlistController;
 use FreeCountry\Controller\GearController;
 use FreeCountry\Controller\HomeController;
 use FreeCountry\Controller\InvasionNightController;
 use FreeCountry\Controller\LoginController;
+use FreeCountry\Controller\NetController;
 use FreeCountry\Controller\NightGate;
 use FreeCountry\Controller\PageController;
 use FreeCountry\Controller\PatrolController;
@@ -29,6 +31,7 @@ use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Http\Router;
 use FreeCountry\View\GearText;
+use FreeCountry\View\NetText;
 use FreeCountry\View\PatrolText;
 use FreeCountry\View\RunText;
 use FreeCountry\View\StoryText;
@@ -288,6 +291,28 @@ return static function (Router $router, App $app): void {
     $router->post('/safehouse/stash', $afterNight(static fn (Request $request): Response => $safehouse()->stashSome($request)));
     $router->post('/safehouse/take-out', $afterNight(static fn (Request $request): Response => $safehouse()->takeOut($request)));
 
+    // The radio net, with its own screen (decision 86): posts, replies, reactions, follows and each
+    // player's page.
+    $net = static fn (): NetController => new NetController(
+        $app->view(),
+        $app->clock(),
+        $app->auth(),
+        $app->net(),
+        new NetText($app->content(), $app->catalog()->net()),
+        $app->players(),
+        $app->flash(),
+        static fn (): Response => $app->errorResponse(404),
+    );
+    $router->get('/net', $afterNight(static fn (Request $request): Response => $net()->show($request)));
+    $router->post('/net/post', $afterNight(static fn (Request $request): Response => $net()->post($request)));
+    $router->get('/net/post/{id:\d+}', $afterNight(static fn (Request $request, array $params): Response => $net()->thread($request, $params)));
+    $router->post('/net/post/{id:\d+}/reply', $afterNight(static fn (Request $request, array $params): Response => $net()->reply($request, $params)));
+    $router->post('/net/post/{id:\d+}/react', $afterNight(static fn (Request $request, array $params): Response => $net()->react($request, $params)));
+    $router->get('/net/post/{id:\d+}/delete', $afterNight(static fn (Request $request, array $params): Response => $net()->confirmDelete($request, $params)));
+    $router->post('/net/post/{id:\d+}/delete', $afterNight(static fn (Request $request, array $params): Response => $net()->delete($request, $params)));
+    $router->get('/net/player/{id:\d+}', $afterNight(static fn (Request $request, array $params): Response => $net()->player($request, $params)));
+    $router->post('/net/player/{id:\d+}/follow', $afterNight(static fn (Request $request, array $params): Response => $net()->follow($request, $params)));
+
     // Development only. In production these addresses do not exist.
     // The style guide always reads content-sample/, so it never shows private writing.
     if ($app->config()->isDevelopment()) {
@@ -331,5 +356,22 @@ return static function (Router $router, App $app): void {
         );
         $router->get('/dev/tools', static fn (Request $request): Response => $devTools()->show($request));
         $router->post('/dev/tools', static fn (Request $request): Response => $devTools()->use($request));
+
+        // The radio net's dev tools, for admins only, like the others.
+        $devNet = static fn (): DevNetController => new DevNetController(
+            $app->view(),
+            $app->clock(),
+            $app->auth(),
+            $app->net(),
+            $app->eventPosts(),
+            $app->players(),
+            $app->playerStates(),
+            new NetText($app->content(), $app->catalog()->net()),
+            $app->flash(),
+            $app->logger(),
+            static fn (): Response => $app->errorResponse(404),
+        );
+        $router->get('/dev/net', static fn (Request $request): Response => $devNet()->show($request));
+        $router->post('/dev/net', static fn (Request $request): Response => $devNet()->use($request));
     }
 };

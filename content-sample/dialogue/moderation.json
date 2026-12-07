@@ -1,0 +1,13 @@
+{
+  "id": "moderation",
+  "note": "Placeholder. The real lines are in the private content repo. Mute and ban, for Phase 5, prompt 3. muted gets {date}, {time} and {reason}. Each list holds one line.",
+  "speaker": "Sample moderation",
+  "lines": {
+    "muted": [
+      "Placeholder moderation line (muted): {date} at {time}, {reason}."
+    ],
+    "banned": [
+      "Placeholder moderation line (banned)."
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "titles",
+  "note": "Placeholder. The real lines are in the private content repo. The titles, for Phase 5, prompt 2: for each in config/net.php, its name, and its card line under the name with _card after it. Each list holds one line.",
+  "speaker": "Sample titles",
+  "lines": {
+    "bakalar": [
+      "Sample title (bakalar)"
+    ],
+    "bakalar_card": [
+      "Placeholder title card line (bakalar)."
+    ],
+    "city_hall": [
+      "Sample title (city-hall)"
+    ],
+    "city_hall_card": [
+      "Placeholder title card line (city-hall)."
+    ],
+    "columbus": [
+      "Sample title (columbus)"
+    ],
+    "columbus_card": [
+      "Placeholder title card line (columbus)."
+    ]
+  }
+}

@@ -61,6 +61,11 @@ use FreeCountry\Mail\LogMailer;
 use FreeCountry\Mail\Mailer;
 use FreeCountry\Mail\Outbox;
 use FreeCountry\Mail\SmtpMailer;
+use FreeCountry\Net\EventPosts;
+use FreeCountry\Net\LinkFilter;
+use FreeCountry\Net\Net;
+use FreeCountry\Net\NetRules;
+use FreeCountry\Net\Posts;
 use FreeCountry\Security\Csrf;
 use FreeCountry\Security\NativeSession;
 use FreeCountry\Security\SessionStore;
@@ -128,6 +133,9 @@ final class App
     private ?SecondWinds $secondWinds = null;
     private ?BossRules $bossRules = null;
     private ?BossRuns $bossRuns = null;
+    private ?Net $net = null;
+    private ?EventPosts $eventPosts = null;
+    private ?WordFilter $slurs = null;
 
     /**
      * Tests pass their own session, clock, HTTP client, mailer, dice and balance numbers. The real
@@ -418,6 +426,7 @@ final class App
             $this->stories(),
             $this->boards(),
             $this->bossRules()->holdouts,
+            $this->eventPosts(),
         );
     }
 
@@ -474,6 +483,7 @@ final class App
             $this->catalog(),
             $this->patrols()->combat(),
             $this->logger,
+            $this->eventPosts(),
         );
     }
 
@@ -571,9 +581,44 @@ final class App
     public function playerNames(): PlayerName
     {
         return $this->playerNames ??= new PlayerName(
-            new WordFilter($this->content()->filter('slurs')),
+            $this->slurs(),
             new WordFilter($this->content()->filter('reserved-names')),
         );
+    }
+
+    /**
+     * The slur filter, from the content folder's filters/slurs.json. Names and the net use it alike.
+     */
+    public function slurs(): WordFilter
+    {
+        return $this->slurs ??= new WordFilter($this->content()->filter('slurs'));
+    }
+
+    /**
+     * The radio net: posts, replies, deleting, reactions and follows, with its numbers from
+     * config/balance.php and its reactions and link domains from config/net.php.
+     */
+    public function net(): Net
+    {
+        return $this->net ??= new Net(
+            $this->db(),
+            new Posts($this->db()),
+            NetRules::fromBalance($this->balance()),
+            $this->catalog()->net(),
+            $this->stories(),
+            $this->clock(),
+            $this->slurs(),
+            new LinkFilter($this->catalog()->net()->linkDomains),
+            $this->logger,
+        );
+    }
+
+    /**
+     * The game's posts on the net for a player: a level-up or a boss win.
+     */
+    public function eventPosts(): EventPosts
+    {
+        return $this->eventPosts ??= new EventPosts($this->db(), new Posts($this->db()), $this->catalog()->net(), $this->dice(), $this->logger);
     }
 
     public function view(): View
@@ -587,6 +632,13 @@ final class App
                 $this->csrf(),
                 $this->clock(),
                 $this->config->isDevelopment(),
+                // New replies under the player's posts, for the Safehouse tab (decision 78). Only a page
+                // that found a logged-in player asks.
+                function (): int {
+                    $player = $this->auth()->known();
+
+                    return $player === null ? 0 : $this->net()->posts()->newReplyCount($player->id);
+                },
             );
         }
 

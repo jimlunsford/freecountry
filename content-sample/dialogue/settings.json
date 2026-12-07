@@ -1,0 +1,43 @@
+{
+  "id": "settings",
+  "note": "Placeholder. The real lines are in the private content repo. Settings, for Phase 5, prompt 3: each section's heading, with _heading after its id, and its line. Each list holds one line.",
+  "speaker": "Sample settings",
+  "lines": {
+    "title_heading": [
+      "Sample heading (title)"
+    ],
+    "title": [
+      "Placeholder settings line (title)."
+    ],
+    "event_posts_heading": [
+      "Sample heading (event_posts)"
+    ],
+    "event_posts": [
+      "Placeholder settings line (event_posts)."
+    ],
+    "blocked_heading": [
+      "Sample heading (blocked)"
+    ],
+    "blocked": [
+      "Placeholder settings line (blocked)."
+    ],
+    "email_password_heading": [
+      "Sample heading (email_password)"
+    ],
+    "email_password": [
+      "Placeholder settings line (email_password)."
+    ],
+    "log_out_heading": [
+      "Sample heading (log_out)"
+    ],
+    "log_out": [
+      "Placeholder settings line (log_out)."
+    ],
+    "delete_account_heading": [
+      "Sample heading (delete_account)"
+    ],
+    "delete_account": [
+      "Placeholder settings line (delete_account)."
+    ]
+  }
+}

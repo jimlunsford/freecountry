@@ -38,6 +38,28 @@ final class FlashTest extends TestCase
         self::assertSame('A later notice.', $flash->take()['text'] ?? null);
     }
 
+    public function testTextIsKeptByNameAndShowsOnce(): void
+    {
+        $session = new ArraySessionStore();
+        $flash = new Flash($session);
+
+        $flash->setText('net.draft.post', "Line one\nline two");
+        $flash->setText('net.draft.12', 'A reply');
+        self::assertSame("Line one\nline two", $flash->takeText('net.draft.post'));
+        self::assertNull($flash->takeText('net.draft.post'), 'Once.');
+        self::assertNull($flash->take(), 'Apart from the notice.');
+        self::assertSame('A reply', $flash->takeText('net.draft.12'));
+        self::assertSame([], $session->data);
+    }
+
+    public function testTextThatIsNotAStringIsDropped(): void
+    {
+        $session = new ArraySessionStore(['flash_text.net.draft.post' => ['not', 'text']]);
+
+        self::assertNull((new Flash($session))->takeText('net.draft.post'));
+        self::assertSame([], $session->data, 'And removed.');
+    }
+
     public function testAResultThatIsNotWholeNumbersIsDropped(): void
     {
         $session = new ArraySessionStore(['flash_result.heal' => ['health' => '60']]);

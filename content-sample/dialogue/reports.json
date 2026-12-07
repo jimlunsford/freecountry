@@ -1,0 +1,34 @@
+{
+  "id": "reports",
+  "note": "Placeholder. The real lines are in the private content repo. Report and block, for Phase 5, prompt 3: a list for each report reason in config/net.php, in its order, then sent, block_ask and block_done. {name} goes in block_ask and block_done only. Each list holds one line.",
+  "speaker": "Sample reports",
+  "lines": {
+    "hate": [
+      "Sample reason (hate)"
+    ],
+    "harassment": [
+      "Sample reason (harassment)"
+    ],
+    "sexual": [
+      "Sample reason (sexual)"
+    ],
+    "personal_info": [
+      "Sample reason (personal-info)"
+    ],
+    "spam": [
+      "Sample reason (spam)"
+    ],
+    "other": [
+      "Sample reason (other)"
+    ],
+    "sent": [
+      "Placeholder report line (sent)."
+    ],
+    "block_ask": [
+      "Placeholder report line (block_ask): {name}?"
+    ],
+    "block_done": [
+      "Placeholder report line (block_done): {name}."
+    ]
+  }
+}

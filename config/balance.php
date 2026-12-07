@@ -492,4 +492,17 @@ return [
         'most_held' => 2,
         'full_boards' => 10,
     ],
+
+    // The radio net (decision 73). A post or reply runs up to max_length characters after trimming,
+    // counted the way a person counts them. A player sends at most one every wait_seconds, and per_day
+    // a game day from 0400, posts and replies counted together, deleted ones too. Event posts don't
+    // count. The net's lines in the content name these three numbers, and bin/content-check holds them
+    // to it: change a number and its line together. page_size is the posts on a page of the net, the
+    // Following tab and a player's page, newest first.
+    'net' => [
+        'max_length' => 280,
+        'wait_seconds' => 30,
+        'per_day' => 50,
+        'page_size' => 20,
+    ],
 ];

@@ -41,13 +41,13 @@ All five folders must exist, even when empty. Only `.json` files belong in them.
 
 ```json
 {
-  "format": 4,
+  "format": 5,
   "name": "Free Country content",
   "note": "Anything writers should know."
 }
 ```
 
-`"format"` is required and must be `4`. It changes only if the format changes, so the game can refuse
+`"format"` is required and must be `5`. It changes only if the format changes, so the game can refuse
 files it does not understand instead of misreading them. `"name"` and `"note"` are optional.
 
 Format 2 (Phase 2, prompt 1) made two changes. An event choice may leave out `"text"` and may add
@@ -64,6 +64,25 @@ events/. Everything else in the batch fits the folders as they were: the guided 
 bosses, the second loudspeaker set, the freed town, the holdouts, the bounty board and the second wind
 are dialogue files, and the boss gear is a gear file. One placeholder is new: `{count}`, for the bounty
 jobs.
+
+Format 5 (Phase 5, prompt 1) holds Writing Batch 4, the radio net's words, with no new folder and no
+new key. Everything is a dialogue file: see the table below. It made four changes:
+
+- **Lists named by the logic's ids.** The reactions, titles, event posts and report reasons are named in
+  config/net.php, by id, and each has a list named by its id, with underscores for hyphens:
+  `personal_info` for the report reason `personal-info`. The order they show in comes from
+  config/net.php, so the report reasons show in that order wherever the lists sit in the file. A title
+  has two lists: its name, named by its id, and its card line, named with `_card` after it.
+- **One line where the game shows a list as written.** Every list in the net's files holds exactly one
+  line, except the event posts', which the game picks from at random. A list the game doesn't read is an
+  error, so a word never sits unseen.
+- **New placeholders,** each allowed only in its own lists: see Placeholders below.
+- **Lines that say the net's numbers.** `too_long`, `too_fast` and `day_limit` must say the numbers in
+  the net section of config/balance.php: 280, 30 and 50 today.
+
+A placeholder is filled once. A player's name is player-made, so a name with braces in it, like
+`{level}`, shows as written: the game never reads a filled line for placeholders again. Every line is
+escaped when it shows, like all output.
 
 ## story/
 
@@ -178,6 +197,16 @@ The game reads these dialogue files:
 | `dialogue/holdout.json` | `contact` | Mop-up patrols after the last boss: a holdout's contact line. Phase 4, prompt 3. |
 | `dialogue/bounties.json` | `board`, `done`, and one list for each bounty job in config/story.php, named by its id with underscores for hyphens: `riflemen`, `russia_wins` | The bounty board in the safehouse. Phase 4, prompt 2 shows it. |
 | `dialogue/second-wind.json` | `card`, `earned_board`, `earned_boss`, `holding_two`, `used`, `already_used` | The second wind. The speaker is its name. Phase 4, prompt 2 shows it. |
+| `dialogue/radio-net.json` | `write_box`, `send`, `all_empty`, `following_empty`, `before_briefing`, `too_long`, `too_fast`, `day_limit`, `slur`, `link`, `deleted`, `removed`, `hidden` | The radio net. `write_box` is the empty box's prompt and `send` its button. `all_empty` and `following_empty` show on a tab with no posts. `before_briefing` takes the box's place until Harlan's first briefing. `too_long`, `too_fast`, `day_limit`, `slur` and `link` say why a post didn't go out, and must say the net's numbers. `deleted`, `removed` and `hidden` show in place of a post: deleted by its player, removed by the moderator, or hidden pending reports, to its author. Phase 5, prompt 3 shows `removed` and `hidden`. |
+| `dialogue/reactions.json` | One list for each reaction in config/net.php, named by its id: `ack`, `cheer`, `support` | The words on each post's reaction buttons, in config/net.php's order. |
+| `dialogue/titles.json` | For each title in config/net.php, a list named by its id and one named with `_card` after it: `bakalar` and `bakalar_card`, `city_hall` and `city_hall_card`, `columbus` and `columbus_card` | A title's name, shown after a player's name, and its card line on their profile. Phase 5, prompt 2 shows them. |
+| `dialogue/event-posts.json` | One list for each kind of event post in config/net.php: `level_up`, `bakalar_beaten`, `columbus_freed` | What the game posts on the net for a player. It picks one line at random, stores the pick with the post, and fills it in each time the post shows. |
+| `dialogue/reports.json` | One list for each report reason in config/net.php, named by its id: `hate`, `harassment`, `sexual`, `personal_info`, `spam`, `other`; then `sent`, `block_ask` and `block_done` | Report and block. The reasons show in config/net.php's order. Phase 5, prompt 3 shows them. |
+| `dialogue/moderation.json` | `muted`, `banned` | A muted player on the net, and a banned account at login. Phase 5, prompt 3. |
+| `dialogue/leaderboards.json` | `weekly`, `weekly_about`, `fastest`, `fastest_about`, `fastest_empty`, `your_rank` | The Weekly and Fastest boards: each name, the line under it, Fastest with nobody on it, and the player's own rank. Phase 5, prompt 2. |
+| `dialogue/profile.json` | `name_title`, `level_background`, `enlisted`, `record`, `freed`, `follow`, `following` | A player's profile, top to bottom. `follow` and `following` are the follow button's two words, which the net's player page shows from Phase 5, prompt 1. Phase 5, prompt 2 shows the rest. |
+| `dialogue/settings.json` | For each section, its heading in a list named with `_heading` after it, and its line in a list named by the section: `title`, `event_posts`, `blocked`, `email_password`, `log_out`, `delete_account` | Settings. Phase 5, prompt 3. |
+| `dialogue/about.json` | `intro`, `made_by`, `bonumark`, `contact`, `version` | About, in order. `bonumark` also shows small at the bottom of the radio net. Phase 5, prompt 3 shows the page. |
 
 `dialogue/sample-contact.json` is only in content-sample/, for the style guide.
 
@@ -195,6 +224,17 @@ A line can hold a placeholder in braces, like `{dmg}`. The game fills it in when
 | `{xp}` | XP won. |
 | `{supplies}` | Supplies won, or what Dutch pays for something sold. |
 | `{count}` | How many a bounty job asks for. A job that asks for more than 1 needs it in every line, checked against the counts in config/balance.php. A job that asks for 1 may leave it out. |
+| `{name}` | A player's name, as they wrote it. |
+| `{level}` | A player's level: the new level in a level-up's event post. |
+| `{date}` | A date in game time. |
+| `{time}` | A time in game time, on the 24-hour clock, like 0400. |
+| `{reason}` | Why the moderator muted the player. |
+| `{rank}`, `{total}`, `{value}` | The player's place on a leaderboard, how many are on it, and their number: XP or days. |
+| `{title}` | The title a player picked to show. |
+| `{background}` | A player's background. |
+| `{wins}`, `{losses}` | A player's fights won and lost. |
+| `{days}` | How many game days a player took to free Columbus. |
+| `{version}` | The game's version. |
 
 Any other name in braces is an error, in dialogue, story and events.
 
@@ -222,6 +262,18 @@ braces and all, so it is an error too:
 | `bounties.json`: each job's list | `{count}` |
 | `bounties.json`: `board` and `done` | None |
 | `invasion-night.json`, the bosses, `after-bakalar.json`, `town-freed.json`, `orders-freed.json` and `second-wind.json` | None |
+| `event-posts.json`: `level_up` | `{name}`, `{level}` |
+| `event-posts.json`: every other list | `{name}` |
+| `reports.json`: `block_ask` and `block_done` | `{name}` |
+| `moderation.json`: `muted` | `{date}`, `{time}`, `{reason}` |
+| `leaderboards.json`: `your_rank` | `{rank}`, `{total}`, `{value}` |
+| `profile.json`: `name_title` | `{name}`, `{title}` |
+| `profile.json`: `level_background` | `{level}`, `{background}` |
+| `profile.json`: `enlisted` | `{date}` |
+| `profile.json`: `record` | `{wins}`, `{losses}` |
+| `profile.json`: `freed` | `{days}` |
+| `about.json`: `version` | `{version}` |
+| `radio-net.json`, `reactions.json`, `titles.json`, `settings.json`, and every other list of `reports.json`, `moderation.json`, `leaderboards.json`, `profile.json` and `about.json` | None |
 | Story files, events, intel and gear | None |
 
 In a log line, `{hp}` is the player's health once that line has happened: after the enemy's hit in
@@ -354,14 +406,18 @@ The dev tools' "Give yourself an item" list shows the names too.
 - `"whole_word"` terms match where only letters join a word: "Admin1" holds the word "admin",
   "Badminton" doesn't.
 
-The game reads two filters today, both for player names:
+The game reads two filters today. Both check player names:
 
 | Filter | What it holds |
 | --- | --- |
 | `filters/slurs.json` | Slurs. A name holding one is refused. |
 | `filters/reserved-names.json` | Staff words (admin, moderator) and the story's character names, so nobody can pass as staff or as a character. Add each character's name here when the story names them. |
 
-Phase 5 uses the slur list on the radio net too.
+The radio net uses the slur list too: a post or reply holding a term doesn't go out. A post is checked a
+word at a time (decision 87). A space between two words is a break, and each word is checked with the
+separators inside it taken out and the number swaps undone. A run of three or more single letters split
+by spaces or separators joins into one word first, so "s a m p l e" is still caught. A term with a space
+in it matches the post's words in a row. `"whole_word"` terms match as they do for names.
 
 ## Checking a folder
 
@@ -377,7 +433,9 @@ It checks two things and prints every problem it finds, with the file name:
    the game reads, each enemy's and boss's `"name_in_line"`, and each scene card file's cards, order,
    backgrounds and label; one event file for each event in config/events.php and config/story.php, with
    the same choices, and intel for each story event; one gear file for each key in config/gear.php and
-   one for the boss gear, with the same items in the same order; and only the placeholders above.
+   one for the boss gear, with the same items in the same order; the radio net's files, with a list for
+   each id in config/net.php, one line in each list but the event posts', no list the game doesn't read,
+   and the net's numbers in `too_long`, `too_fast` and `day_limit`; and only the placeholders above.
 
 It exits with an error if there are any. CI runs it on content-sample/ on every push, and each deploy runs
 it on the private content, so content the game can't read never goes live. The game also checks each file

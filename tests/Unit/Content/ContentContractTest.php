@@ -12,6 +12,7 @@ use FreeCountry\Controller\ShopController;
 use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Shop\ShopRefusal;
+use FreeCountry\Net\NetRules;
 use FreeCountry\Tests\Support\TempDirectory;
 use PHPUnit\Framework\TestCase;
 
@@ -475,6 +476,123 @@ final class ContentContractTest extends TestCase
         self::assertStringNotContainsString('choice "hide"', implode("\n", $problems));
     }
 
+    public function testTheNetLogicAndTheSampleContentNameTheSameLists(): void
+    {
+        $content = new ContentLoader(self::SAMPLE);
+        $fills = ContentContract::netFills(Catalog::load(self::CONFIG)->net());
+
+        self::assertSame(
+            ['radio-net', 'reactions', 'titles', 'event-posts', 'reports', 'settings', 'moderation', 'leaderboards', 'profile', 'about'],
+            array_keys($fills),
+        );
+        foreach ($fills as $id => $lists) {
+            self::assertSame(array_keys($lists), array_keys($content->dialogue($id)['lines']), 'dialogue/' . $id . '.json holds the lists the logic names, in order.');
+        }
+        self::assertSame(['ack', 'cheer', 'support'], array_keys($fills['reactions']));
+        self::assertSame(['bakalar', 'bakalar_card', 'city_hall', 'city_hall_card', 'columbus', 'columbus_card'], array_keys($fills['titles']));
+        self::assertSame(['level_up', 'bakalar_beaten', 'columbus_freed'], array_keys($fills['event-posts']));
+        self::assertSame(
+            ['hate', 'harassment', 'sexual', 'personal_info', 'spam', 'other', 'sent', 'block_ask', 'block_done'],
+            array_keys($fills['reports']),
+            'The report reasons first, in the order config/net.php gives them.',
+        );
+    }
+
+    public function testEachNetListGetsOnlyItsOwnPlaceholders(): void
+    {
+        $lines = static fn (string $id, array $lines): string => (string) json_encode(['id' => $id, 'speaker' => 'S', 'lines' => $lines]);
+        $dir = $this->content([
+            'dialogue/event-posts.json' => $lines('event-posts', [
+                'level_up' => ['Line one with {name} and {level}.', 'Line two with {level} and {name}.'],
+                'bakalar_beaten' => ['Line with {name} and {level}.'],
+                'columbus_freed' => ['Line with {name} and {title}.'],
+            ]),
+            'dialogue/reports.json' => $lines('reports', [
+                'hate' => ['Line with {name}.'],
+                'sent' => ['Line with {name}.'],
+                'block_ask' => ['Line with {name}.'],
+                'block_done' => ['Line with {name} and {date}.'],
+            ]),
+            'dialogue/moderation.json' => $lines('moderation', ['muted' => ['Line with {date}, {time} and {reason}.'], 'banned' => ['Line with {reason}.']]),
+            'dialogue/leaderboards.json' => $lines('leaderboards', ['weekly' => ['Line with {date}.'], 'your_rank' => ['Line with {rank}, {total} and {value}.']]),
+            'dialogue/profile.json' => $lines('profile', [
+                'name_title' => ['Line with {name} and {title}.'],
+                'level_background' => ['Line with {level} and {background}.'],
+                'enlisted' => ['Line with {days}.'],
+                'record' => ['Line with {wins} and {losses}.'],
+                'freed' => ['Line with {days} and {level}.'],
+                'follow' => ['Line with {name}.'],
+            ]),
+            'dialogue/about.json' => $lines('about', ['intro' => ['Line with {version}.'], 'version' => ['Line with {version}.']]),
+            'dialogue/radio-net.json' => $lines('radio-net', ['write_box' => ['Line with {name}.'], 'too_fast' => ['Line with {count}.']]),
+            'dialogue/titles.json' => $lines('titles', ['bakalar' => ['Line with {name}.'], 'bakalar_card' => ['Line with {level}.']]),
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), Catalog::load(self::CONFIG));
+
+        foreach ([
+            'dialogue/event-posts.json "bakalar_beaten": {level} would show as written. The game fills in only {name} here.',
+            'dialogue/event-posts.json "columbus_freed": {title} would show as written. The game fills in only {name} here.',
+            'dialogue/reports.json "hate": {name} would show as written. The game fills in no placeholders here.',
+            'dialogue/reports.json "sent": {name} would show as written. The game fills in no placeholders here.',
+            'dialogue/reports.json "block_done": {date} would show as written. The game fills in only {name} here.',
+            'dialogue/moderation.json "banned": {reason} would show as written. The game fills in no placeholders here.',
+            'dialogue/leaderboards.json "weekly": {date} would show as written. The game fills in no placeholders here.',
+            'dialogue/profile.json "enlisted": {days} would show as written. The game fills in only {date} here.',
+            'dialogue/profile.json "freed": {level} would show as written. The game fills in only {days} here.',
+            'dialogue/profile.json "follow": {name} would show as written. The game fills in no placeholders here.',
+            'dialogue/about.json "intro": {version} would show as written. The game fills in no placeholders here.',
+            'dialogue/radio-net.json "write_box": {name} would show as written. The game fills in no placeholders here.',
+            'dialogue/radio-net.json "too_fast": {count} would show as written. The game fills in no placeholders here.',
+            'dialogue/titles.json "bakalar": {name} would show as written. The game fills in no placeholders here.',
+            'dialogue/titles.json "bakalar_card": {level} would show as written. The game fills in no placeholders here.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        $placeholders = implode("\n", array_filter($problems, static fn (string $problem): bool => str_contains($problem, 'would show as written')));
+        foreach (['"level_up"', '"block_ask"', '"muted"', '"your_rank"', '"name_title"', '"level_background"', '"record"', 'about.json "version"'] as $fine) {
+            self::assertStringNotContainsString($fine, $placeholders, $fine . ' uses only what the game fills in.');
+        }
+    }
+
+    public function testTheNetsFilesHoldOnlyTheListsTheGameReadsWithOneLineEach(): void
+    {
+        $dir = $this->content([
+            'dialogue/reactions.json' => (string) json_encode(['id' => 'reactions', 'speaker' => 'R', 'lines' => ['ack' => ['A', 'B'], 'cheer' => ['C'], 'support' => ['S'], 'salute' => ['X']]]),
+            'dialogue/event-posts.json' => (string) json_encode(['id' => 'event-posts', 'speaker' => 'E', 'lines' => ['level_up' => ['{name} one.', '{name} two.'], 'bakalar_beaten' => ['{name}.'], 'columbus_freed' => ['{name}.']]]),
+            'dialogue/reports.json' => (string) json_encode(['id' => 'reports', 'speaker' => 'R', 'lines' => ['hate' => ['H'], 'personal' => ['P']]]),
+        ]);
+
+        $problems = ContentContract::problems(new ContentLoader($dir), Catalog::load(self::CONFIG));
+
+        foreach ([
+            'dialogue/reactions.json "ack": holds 2 lines. The game shows this list as written, so it holds one line.',
+            'dialogue/reactions.json: the game reads no "salute" list, so it would never show. The lists named by ids come from config/net.php.',
+            'dialogue/reports.json: the game reads no "personal" list, so it would never show. The lists named by ids come from config/net.php.',
+            'dialogue/reports.json: no "personal_info" lines. The game reads them.',
+        ] as $expected) {
+            self::assertContains($expected, $problems);
+        }
+        self::assertStringNotContainsString('event-posts.json "level_up": holds', implode("\n", $problems), 'The game picks from the event posts\' lines.');
+    }
+
+    public function testTheNetsLinesSayItsNumbers(): void
+    {
+        $lines = array_fill_keys(ContentContract::RADIO_NET_LINES, ['L']);
+        $lines['too_long'] = ['Line with no number.'];
+        $lines['too_fast'] = ['Line with 30 in it.'];
+        $lines['day_limit'] = ['Line with 500 in it.'];
+        $dir = $this->content(['dialogue/radio-net.json' => (string) json_encode(['id' => 'radio-net', 'speaker' => 'Net', 'lines' => $lines])]);
+
+        $problems = ContentContract::netNumberProblems(new ContentLoader($dir), NetRules::fromBalance(Balance::load(self::CONFIG . '/balance.php')));
+
+        self::assertSame([
+            'dialogue/radio-net.json "too_long": config/balance.php has net.max_length at 280, so the line needs 280. It says "Line with no number.".',
+            'dialogue/radio-net.json "day_limit": config/balance.php has net.per_day at 50, so the line needs 50. It says "Line with 500 in it.".',
+        ], $problems);
+        self::assertSame([], ContentContract::netNumberProblems(new ContentLoader(self::SAMPLE), NetRules::fromBalance(Balance::load(self::CONFIG . '/balance.php'))));
+    }
+
     public function testOnlyKnownPlaceholders(): void
     {
         $dir = $this->content([
@@ -483,16 +601,17 @@ final class ContentContractTest extends TestCase
                 'speaker' => 'S',
                 'lines' => ['card' => ['C'], 'contact' => ['C'], 'attack' => ['Hits for {dmg}.', 'Hits for {damage}.'], 'down' => ['D']],
             ]),
-            'events/quiet.json' => self::event('quiet', ['move-on' => []], 'Nothing for {days} days.'),
+            'events/quiet.json' => self::event('quiet', ['move-on' => []], 'Nothing for {weeks} weeks.'),
         ]);
 
         $problems = ContentContract::problems(new ContentLoader($dir), self::catalog());
 
         self::assertContains(
-            'dialogue/grunt.json "attack": unknown placeholder {damage}. The game fills in only {enemy}, {dmg}, {heal}, {cost}, {hp}, {xp}, {supplies}, {count}.',
+            'dialogue/grunt.json "attack": unknown placeholder {damage}. The game fills in only {enemy}, {dmg}, {heal}, {cost}, {hp}, {xp}, {supplies}, {count},'
+            . ' {name}, {level}, {date}, {time}, {reason}, {rank}, {total}, {value}, {title}, {background}, {wins}, {losses}, {days}, {version}.',
             $problems,
         );
-        self::assertStringContainsString('events/quiet.json: unknown placeholder {days}.', implode("\n", $problems));
+        self::assertStringContainsString('events/quiet.json: unknown placeholder {weeks}.', implode("\n", $problems));
         self::assertStringNotContainsString('placeholder {dmg}', implode("\n", $problems));
     }
 

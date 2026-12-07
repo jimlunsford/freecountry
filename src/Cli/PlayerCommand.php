@@ -140,6 +140,10 @@ final class PlayerCommand
             'Board' => (string) $removed['player_board'],
             'Board jobs' => (string) $removed['player_bounties'],
             'Boss run' => (string) $removed['player_runs'],
+            'Radio net seen mark and setting' => (string) $removed['player_net'],
+            'Radio net reactions' => (string) $removed['net_reactions'],
+            'Radio net follows' => (string) $removed['net_follows'],
+            'Radio net posts and replies cleared' => (string) $removed['net_posts'],
             'Login attempts' => (string) $removed['login_attempts'],
             'Rate-limit counts' => (string) $removed['rate_limits'],
         ]));

@@ -1,0 +1,19 @@
+{
+  "id": "event-posts",
+  "note": "Placeholder. The real lines are in the private content repo. The event posts, for Phase 5, prompt 1: a list for each kind in config/net.php. The game picks a line at random. {name} is the player's name, and {level} their new level, in level_up only.",
+  "speaker": "Sample event posts",
+  "lines": {
+    "level_up": [
+      "Placeholder event post (level_up) one: {name}, level {level}.",
+      "Placeholder event post (level_up) two: {name}, level {level}."
+    ],
+    "bakalar_beaten": [
+      "Placeholder event post (bakalar_beaten) one: {name}.",
+      "Placeholder event post (bakalar_beaten) two: {name}."
+    ],
+    "columbus_freed": [
+      "Placeholder event post (columbus_freed) one: {name}.",
+      "Placeholder event post (columbus_freed) two: {name}."
+    ]
+  }
+}

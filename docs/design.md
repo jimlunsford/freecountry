@@ -103,12 +103,13 @@ contrast ratios.
 | `color-threat-fill` | `color-line` | Lit threat segment beside an unlit one | 3.15:1 |
 | `color-threat-fill` | `color-bg` | Lit threat segment against the page | 5.78:1 |
 | `color-loot` | `color-line` | Lit loot segment beside an unlit one | 5.26:1 |
-| `color-action-edge` | `color-surface` | Picked choice edge and radio on a choice card | 4.41:1 |
+| `color-action-edge` | `color-surface` | Picked choice edge and radio on a choice card, a picked reaction's edge and the new replies number's edge on the tab bar | 4.41:1 |
 | `color-threat-fill` | `color-surface` | Radio intercept edge and signal square | 5.36:1 |
 | `color-player` | `color-surface` | Level-up banner and second wind panel edges | 8.19:1 |
-| `color-loot` | `color-surface` | Drop and board panel edges | 8.95:1 |
+| `color-loot` | `color-surface` | Drop and board panel edges, and an event post's edge on the radio net | 8.95:1 |
 | `color-text-muted` | `color-line` | Lit neutral segment beside an unlit one | 4.17:1 |
-| `color-action-edge` | `color-surface-raised` | Marker on the holding page chip | 3.93:1 |
+| `color-action-edge` | `color-surface-raised` | Marker on the holding page chip, and the new replies number's edge on the Radio net button | 3.93:1 |
+| `color-text` | `color-action` | Check mark on the player's own reaction | 4.81:1 |
 
 Add a new pairing to `Palette::TEXT_PAIRS` or `Palette::NON_TEXT_PAIRS` in src/Design/Palette.php and
 the tests check it from then on. Then update these tables.
@@ -127,7 +128,8 @@ All of them are on the style guide page.
 - **Tab bar** (templates/partials/tabbar.php). On logged-in screens: Town, Patrol, Gear, Safehouse and
   Map. The current tab has a rust bar on top. A tab whose screen is not built yet is not a link: it
   shows a "Soon" stamp, and screen readers hear "not yet available". Today Town, Patrol, Gear and
-  Safehouse are built.
+  Safehouse are built. The Safehouse tab carries the reply number when there are new replies on the
+  radio net (decision 78).
 - **Meters** (templates/partials/meter.php). Segmented bars with the exact value printed beside them.
   Any value above zero lights at least one segment.
 - **Stats.** Square readout boxes for level, day and the like. `stats--fit` fits as many to a row as
@@ -214,6 +216,52 @@ All of them are on the style guide page.
   the second wind's name and card, Held and Full boards as readouts, and how many full boards to the
   next.
 
+### The radio net
+
+The net has its own screen (decision 86), on scene-safehouse: the same room. The tab bar marks
+Safehouse as current on every net page.
+
+- **Reply number** (templates/partials/net-count.php). New replies under the player's posts, as a
+  number in a small rust square with a lighter rust edge, in the mono face: "3", and "99+" past 99. It
+  sits over the Safehouse tab's icon at the top right, like the "Soon" stamp, and at the right end of
+  the Radio net button. The number is hidden from screen readers, which hear words after the name
+  instead: "Safehouse, 3 new replies". With no new replies there is nothing, not even a 0.
+- **Radio net button** (templates/partials/net-button.php). On the Safehouse, right under the status
+  strip: a full-width button, "Radio net", with the reply number. The rest of the Safehouse is as it
+  was.
+- **The net's screen** (templates/net/index.php). A scene card, kicker "Safehouse", heading "Radio net".
+  Top to bottom: New replies, when there are any; the write box, or the before-briefing line in its
+  place; the All and Following tabs; the posts, newest first, a page at a time; Older posts and Newest
+  posts; Safehouse and Town; then the Bonumark line, small, muted and centered, at the very bottom.
+- **New replies** (templates/partials/net-alerts.php). A panel with a rust edge on the left: each post
+  with new replies, "2 new replies" underlined over the post's first two lines, linked to its page.
+  Opening the net marks them seen, so the next page shows none and the number clears.
+- **Write box** (templates/partials/net-box.php). A text area at the story size, at least three lines
+  high, with the content's prompt in it and Send under it, in rust. A refused post comes back with its
+  line in an alert above the box and the words still in it. Before Harlan's first briefing the
+  before-briefing line takes the box's place, in a panel with a gray edge.
+- **Net tabs** (templates/net/list.php). All and Following, side by side, each half the width and 44px
+  high, in the display face. The current one is in the main text color with a rust bar under it and
+  aria-current; the other is muted. They're links, so they work without JavaScript.
+- **Post** (templates/partials/net-post.php). A panel: the player's name, bold and linked to their page;
+  when it went out, in the mono face and muted, "1432" today or "Dec 5, 1432" before; the words at the
+  story size, with line breaks kept; the three reactions; then the replies link, "Reply", "1 reply" or
+  "4 replies", and Delete on the player's own. An event post has a gold edge on the left and a "From the
+  game" badge. A deleted post shows only the deleted line, muted and in italics, in its place. Long
+  words wrap anywhere, so nothing runs off a phone.
+- **Reactions** (the `react` buttons in the post). The three words in config/net.php's order, each a
+  button 44px high with its count beside it in the mono face. The player's own is rust with a check mark
+  in front of the word and aria-pressed, so it never rests on color alone. Screen readers hear the word,
+  then the count. A deleted post shows none.
+- **A post's page** (templates/net/post.php). The post, then its replies, oldest first, indented under a
+  line on the left, then the reply box. A reply has no reply box and no replies link. "No replies yet"
+  stands in for the link when there are none.
+- **A player's page** (templates/net/player.php). Kicker "Radio net", the player's name as the heading,
+  then Follow, in rust, or Following, plain, with aria-pressed, and their posts, a page at a time. The
+  player's own page has no button.
+- **Delete** (templates/net/delete.php). A scene card that asks first, "Delete this post?", says there's
+  no editing, and offers Delete, the main action, or Keep it. No JavaScript dialog.
+
 ## Tap feedback
 
 Buttons press in the moment a finger lands: no transition, a 2px drop, and the shading flips from the
@@ -229,6 +277,10 @@ shows the time left when the page loaded.
 - Meters are one `role="meter"` element with a name and a value, so screen readers read each bar once.
 - Decorative parts (HUD chips, button numbers, the "Soon" stamp) are hidden from screen readers.
 - The countdown's ticking digits are hidden from screen readers, which hear the time left in words.
+- The reply number on the Safehouse tab and the Radio net button is hidden from screen readers too.
+  They hear it in words after the name: "Safehouse, 3 new replies".
+- A reaction that's the player's has a check mark and `aria-pressed`, and Follow and Following carry
+  `aria-pressed`, so neither rests on color.
 - Every image needs alt text. Pass an empty string only for pure decoration.
 - A "Skip to content" link appears on keyboard focus. The focus ring is a 3px smoke-white outline.
 - `prefers-reduced-motion` turns off the feed flicker and every transition. Nothing loops.
@@ -281,7 +333,7 @@ The placeholders that most need finished art, the most seen first:
 - **scene-patrol,** the patrol screen and every card of the boss runs, and **scene-town,** the town.
 - **portrait-reyes** and **scene-aid-station,** where every loss ends and most days stop at least once.
 - **portrait-dutch** and **scene-garage,** Dutch's shop, where every tier's gear is bought.
-- **scene-safehouse,** the stash. Phase 5 adds the radio net to the same room.
+- **scene-safehouse,** the stash, and every screen of the radio net: the same room.
 - **scene-briefing,** every card of Harlan's four briefings, and their replays from Harlan's corner.
 - **The two bosses,** enemy-bakalar-boss and enemy-city-hall-boss: at the top of each boss fight, every
   try, and of each run's win cards and their replays.
@@ -328,3 +380,10 @@ docs/screenshots/ is a record, not a spec. The style guide page itself is always
   (run-card-phone.png), Bakalar's warning (boss-warning-phone.png), the Bakalar win with its boss gear
   (run-won-phone.png), City Hall's guard (boss-guard-phone.png), freed Columbus (town-freed-phone.png)
   and boss gear on the gear screen (gear-boss-phone.png), on a phone, with content-sample/.
+- Phase 5, prompt 1: the Safehouse with the Radio net button and the reply number
+  (net-safehouse-phone.png), the net with new replies first (net-phone.png, and net-desktop.png at
+  1440 by 900), a post's page with its replies (net-post-phone.png), a player's page with Following
+  (net-player-phone.png), a post refused for a link (net-refused-phone.png), deleting a post
+  (net-delete-phone.png and net-deleted-phone.png), the net before the first briefing
+  (net-before-briefing-phone.png) and the net's dev tools (dev-net-phone.png), on a phone unless it
+  says otherwise, with content-sample/.

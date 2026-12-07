@@ -49,6 +49,22 @@ final class ContentCheckCommandTest extends TestCase
         self::assertStringContainsString('events/fever.json is missing.', $err);
     }
 
+    public function testTheNetsLinesMustSayItsNumbers(): void
+    {
+        $dir = $this->copyOfTheSample();
+        $file = $dir . '/dialogue/radio-net.json';
+        $json = json_decode((string) file_get_contents($file), true);
+        self::assertIsArray($json);
+        self::assertIsArray($json['lines']);
+        $json['lines']['too_fast'] = ['Placeholder radio net line (too_fast), 60.'];
+        file_put_contents($file, json_encode($json));
+
+        [$code, , $err] = $this->check([$dir]);
+
+        self::assertSame(1, $code);
+        self::assertStringContainsString('dialogue/radio-net.json "too_fast": config/balance.php has net.wait_seconds at 30, so the line needs 30.', $err);
+    }
+
     public function testShowsHelp(): void
     {
         [$code, $out] = $this->check(['--help']);

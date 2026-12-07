@@ -40,6 +40,9 @@ final class PatrolFlowTest extends AccountTestCase
     /** A win's last roll, for a drop: 1 in gear.drop_one_in.patrol drops, so 2 doesn't. */
     private const NO_DROP = 2;
 
+    /** A level-up's last roll: the event post's pick, which picks its line on the net. */
+    private const POST_PICK = 0;
+
     private ScriptedDice $dice;
 
     protected function setUp(): void
@@ -191,8 +194,10 @@ final class PatrolFlowTest extends AccountTestCase
         $this->states()->setXp($this->playerId(), 95, $this->now);
         $this->startFight($browser);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP, self::POST_PICK);
         $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
+        self::assertSame(0, $this->dice->left());
+        self::assertSame([['level-up', 2]], $this->eventPosts($this->playerId()), 'One event post, with the new level.');
 
         $result = $browser->get('/patrol/result')->body;
         foreach ([
@@ -221,15 +226,17 @@ final class PatrolFlowTest extends AccountTestCase
         // The real balance file, with level 2 at 5 XP and level 3 at 10, so the win's 15 XP crosses both.
         $real = Balance::load(self::ROOT . '/config/balance.php');
         $settings = [];
-        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story', 'bosses', 'runs', 'signatures', 'holdouts', 'bounties', 'second_wind'] as $section) {
+        foreach (['clock', 'patrol', 'player', 'levels', 'gear', 'backgrounds', 'combat', 'enemies', 'enemy_growth', 'economy', 'events', 'healing', 'story', 'bosses', 'runs', 'signatures', 'holdouts', 'bounties', 'second_wind', 'net'] as $section) {
             $settings[$section] = $real->array($section);
         }
         $settings['levels']['xp'] = array_replace($real->array('levels.xp'), [2 => 5, 3 => 10]);
         $browser = $this->loggedIn(balance: new Balance($settings));
         $this->startFight($browser);
 
-        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP);
+        $this->dice->then(1, 125, 90, 1, 125, 90, 1, 125, self::NO_DROP, self::POST_PICK);
         $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'fight-it-out']));
+        self::assertSame(0, $this->dice->left());
+        self::assertSame([['level-up', 3]], $this->eventPosts($this->playerId()), 'Two marks, one event post, with the higher level.');
 
         $result = $browser->get('/patrol/result')->body;
         self::assertSame(1, substr_count($result, 'class="level-up"'), 'One banner.');

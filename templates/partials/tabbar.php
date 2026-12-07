@@ -8,6 +8,9 @@ declare(strict_types=1);
  * Tabs marked unavailable show a "Soon" tag and are not links. Mark a tab available in the
  * same pull request that builds its screen. The map comes after the first build.
  *
+ * The Safehouse tab shows the number of new replies under the player's posts on the radio net
+ * (decision 78), with words for screen readers.
+ *
  * @var \FreeCountry\View\View $view
  * @var string $activeTab
  */
@@ -26,8 +29,16 @@ $tabs = [
     <li>
 <?php if ($tab['available']): ?>
       <a class="tabbar__item" href="<?= e($tab['href']) ?>" aria-current="<?= e($tab['id'] === $activeTab ? 'page' : 'false') ?>">
+<?php if ($tab['id'] === 'safehouse'): ?>
+        <span class="tabbar__glyph">
+          <?= $view->art('icon-' . $tab['id'], '', 'tabbar__icon') ?>
+          <?= $view->render('partials/net-count', ['count' => $view->netAlerts(), 'words' => false, 'class' => 'tabbar__count']) ?>
+        </span>
+        <span><?= e($tab['label']) ?><?= $view->render('partials/net-count', ['count' => $view->netAlerts(), 'words' => true, 'class' => '']) ?></span>
+<?php else: ?>
         <?= $view->art('icon-' . $tab['id'], '', 'tabbar__icon') ?>
         <span><?= e($tab['label']) ?></span>
+<?php endif ?>
       </a>
 <?php else: ?>
       <span class="tabbar__item is-unavailable">
