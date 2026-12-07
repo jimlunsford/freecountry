@@ -109,6 +109,7 @@ final class StoryFlowTest extends AccountTestCase
         self::assertSame([0, 1, 50, 15, 100], [$state->xp, $state->level, $state->supplies, $state->patrolsLeft, $state->health], 'No XP, no supplies, no patrol, full health.');
         self::assertNull($this->patrol(), 'No fight won and no drop.');
         self::assertSame([], $this->dice->asked, 'Nothing is rolled.');
+        self::assertSame(0, $this->rows('net_posts'), 'Nothing posts on the net.');
     }
 
     public function testAReloadShowsTheSameStepAndAResentFormChangesNothing(): void
@@ -345,6 +346,7 @@ final class StoryFlowTest extends AccountTestCase
         $story = $this->stories()->current($this->playerId());
         self::assertSame([false, 0, []], [$story->nightDone, $story->briefingsHad, $story->found]);
         self::assertSame(50, $this->state()->supplies, 'No drop was paid.');
+        self::assertSame(0, $this->rows('net_posts'), 'Nothing posts on the net.');
         self::assertSame(8, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
     }
 

@@ -41,6 +41,9 @@ final class View
         'controlsHtml' => '',
     ];
 
+    /** The new replies' count, once asked. */
+    private ?int $netAlertCount = null;
+
     public function __construct(
         private readonly string $templateDir,
         private readonly Assets $assets,
@@ -48,6 +51,7 @@ final class View
         private readonly Csrf $csrf,
         private readonly GameClock $clock,
         private readonly bool $development,
+        private readonly ?\Closure $netAlerts = null,
     ) {
     }
 
@@ -170,5 +174,33 @@ final class View
     public function isDevelopment(): bool
     {
         return $this->development;
+    }
+
+    /**
+     * How many new replies wait under the logged-in player's posts, for the Safehouse tab and the
+     * Radio net button (decision 78). One query a page, asked when the page shows, so a page that
+     * marks replies seen first shows none. 0 with no player.
+     */
+    public function netAlerts(): int
+    {
+        if ($this->netAlertCount === null) {
+            $count = $this->netAlerts !== null ? ($this->netAlerts)() : 0;
+            $this->netAlertCount = is_int($count) ? max(0, $count) : 0;
+        }
+
+        return $this->netAlertCount;
+    }
+
+    /**
+     * Post or reply text, escaped, with its line breaks kept as <br>. Nothing else is formatted: no
+     * Markdown, no HTML (section 4).
+     *
+     * Borrowed from Bonumark Stream 0.8.7, _bonumark_stream/app/views/default/templates/comments.php:
+     * a comment's body printed as nl2br(htmlspecialchars(...)), the text escaped first and only its
+     * line breaks turned into markup.
+     */
+    public function postText(string $text): string
+    {
+        return nl2br(e($text), false);
     }
 }

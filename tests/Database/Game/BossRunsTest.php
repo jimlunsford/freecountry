@@ -51,6 +51,8 @@ use FreeCountry\Game\Town\AidStation;
 use FreeCountry\Game\Town\Stash;
 use FreeCountry\Game\Town\TownRefusal;
 use FreeCountry\Game\Town\TownRefused;
+use FreeCountry\Net\EventPosts;
+use FreeCountry\Net\Posts;
 use FreeCountry\Tests\Support\AccountTestCase;
 use FreeCountry\Tests\Support\ScriptedDice;
 use FreeCountry\Tests\Support\StoryStart;
@@ -79,6 +81,9 @@ final class BossRunsTest extends AccountTestCase
     private ScriptedDice $dice;
 
     private int $playerId;
+
+    /** Event posts on the net, for the tests of them: null leaves them out. */
+    private ?EventPosts $eventPosts = null;
 
     protected function setUp(): void
     {
@@ -491,6 +496,60 @@ final class BossRunsTest extends AccountTestCase
         $after = $this->state();
         self::assertSame([$state->xp, $state->supplies, 1], [$after->xp, $after->supplies, count($after->inventory->pack)]);
         self::assertSame(1, substr_count($this->log(), '"result":"won"'));
+    }
+
+    public function testTheBakalarWinPostsOnceAfterItsLevelUp(): void
+    {
+        $picks = $this->postEvents();
+        $this->atBakalar();
+        $this->quietBoard();
+        $this->states()->setXp($this->playerId, 4000, $this->now);
+
+        $picks->then(3, 5);
+        $run = $this->winRun();
+
+        self::assertSame([['level-up', 9], ['bakalar-beaten', null]], $this->eventPosts($this->playerId), 'The level-up first, then the win, in the same move.');
+        self::assertSame([[0, EventPosts::PICK_MAX], [0, EventPosts::PICK_MAX]], $picks->asked);
+        self::assertSame([3, 5], array_map(static fn (array $row): mixed => $row['pick'], $this->db->fetchAll('SELECT pick FROM net_posts ORDER BY id')));
+
+        // Nothing posts twice: not a resent move, a new start or the dev tools.
+        $fight = $run->fight;
+        self::assertNotNull($fight);
+        $this->assertRunRefused(RunRefusal::RunStale, fn () => $this->runs()->move($this->playerId, $run->serial - 1, $fight->round - 1, Move::Attack, $this->now));
+        $this->assertRunRefused(RunRefusal::Beaten, fn () => $this->start('bakalar', $run->serial));
+        $this->runs()->setBeaten($this->playerId, 'bakalar', false, $this->now);
+        $this->runs()->setBeaten($this->playerId, 'bakalar', true, $this->now);
+        $this->runs()->free($this->playerId, true, $this->now);
+        self::assertCount(2, $this->eventPosts($this->playerId));
+    }
+
+    public function testTheCityHallWinIsOnePostForTheWinAndColumbusFreed(): void
+    {
+        $picks = $this->postEvents();
+        $this->atCityHall();
+        $this->quietBoard();
+
+        $picks->then(1, 2);
+        $this->winRun('city-hall');
+
+        $wins = array_values(array_filter($this->eventPosts($this->playerId), static fn (array $post): bool => $post[0] !== 'level-up'));
+        self::assertSame([['columbus-freed', null]], $wins, 'One post for both.');
+        self::assertCount(count($this->eventPosts($this->playerId)), $picks->asked, 'One roll for each post.');
+    }
+
+    public function testABossWinWithEventPostsOffPostsNothing(): void
+    {
+        $picks = $this->postEvents();
+        $this->atBakalar();
+        $this->quietBoard();
+        (new Posts($this->db))->setEventPosts($this->playerId, false, $this->now);
+        $this->states()->setXp($this->playerId, 4000, $this->now);
+
+        $run = $this->winRun();
+
+        self::assertSame(9, $run->levelUp?->to);
+        self::assertSame([], $this->eventPosts($this->playerId));
+        self::assertSame([], $picks->asked);
     }
 
     public function testASecondBossWindAtTwoSaysSoAndTheCityHallWinFreesColumbusForThatPlayerOnly(): void
@@ -1019,7 +1078,19 @@ final class BossRunsTest extends AccountTestCase
         $states = $this->states();
         $patrols = $this->patrols();
 
-        return new BossRuns($this->db, $states, $patrols, $this->stories($balance), $this->boards($states, $balance), $this->bossRules(), $catalog, $patrols->combat(), $this->logger);
+        return new BossRuns($this->db, $states, $patrols, $this->stories($balance), $this->boards($states, $balance), $this->bossRules(), $catalog, $patrols->combat(), $this->logger, $this->eventPosts);
+    }
+
+    /**
+     * Turn event posts on for this test, with dice of their own, so the fights' scripts stay as they
+     * are. Returns those dice: script one roll for each post.
+     */
+    private function postEvents(): ScriptedDice
+    {
+        $picks = new ScriptedDice();
+        $this->eventPosts = new EventPosts($this->db, new Posts($this->db), Catalog::load(self::ROOT . '/config')->net(), $picks, $this->logger);
+
+        return $picks;
     }
 
     private function bossRules(): BossRules

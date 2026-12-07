@@ -27,10 +27,10 @@ use FreeCountry\View\StoryText;
 use FreeCountry\View\View;
 
 /**
- * The Safehouse tab: the stash, the board with the day's jobs, the second winds the player holds,
- * then Harlan's corner, with every briefing the player has had to replay, the win scene of every boss
- * they have beaten and the closing card once Columbus is free, and every intel line they have
- * found, in order. The radio net and the rest come in Phase 5.
+ * The Safehouse tab: the Radio net button, the stash, the board with the day's jobs, the second winds
+ * the player holds, then Harlan's corner, with every briefing the player has had to replay, the win
+ * scene of every boss they have beaten and the closing card once Columbus is free, and every intel
+ * line they have found, in order. The radio net has its own screen (NetController).
  *
  *   GET  /safehouse            The stash, what is carried and what is stashed, the board, the second
  *                              winds and Harlan's corner.

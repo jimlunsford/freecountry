@@ -10,7 +10,8 @@ Live site: freecountrygame.com. Dev site: dev.freecountrygame.com.
 Jim directs the build from a separate planning chat. Claude Code builds. Jim tests and reviews.
 
 Phases 1 to 4 are done. Phase 4 (Story) was done Dec 6, 2026, in pull requests #13, #14, #15 and #16,
-with #6 and #7 in the content repo. Phase 5 (Social) is next. docs/build-plan.md has every phase.
+with #6 and #7 in the content repo. Phase 5 (Social) is in progress: prompt 1 built the radio net.
+docs/build-plan.md has every phase.
 
 ## The rules
 
@@ -46,6 +47,8 @@ with #6 and #7 in the content repo. Phase 5 (Social) is next. docs/build-plan.md
   (jimlunsford/freecountry-content). Nothing from it is ever copied into this public repo.
 - This repo carries only sample content (content-sample/) with placeholder lines, in the same format.
   The format is in docs/content-format.md. Run `bin/content-check` after any content change.
+- Tests and fixtures never borrow words from the content repo: no line, name, title, reaction or filter
+  term, even a short one. Write neutral words of your own.
 
 ### Borrowed code
 
@@ -157,22 +160,33 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
                         (TownRefusal).
   Http/                 Request, Response, Router, cookies, security headers, the HTTP client.
   Mail/                 The emails, the outbox, and the SMTP and log mailers.
+  Net/                  The radio net: what config/net.php records (NetBook, EventKind, Title, Moment), its
+                        numbers (NetRules), sending, deleting, reacting and following (Net), the posts and
+                        replies, reactions, follows and reply alerts in the database (Posts, Post,
+                        PostPage, ReplyAlert, PlayerNet, PostStatus), the text rules (PostText), the link
+                        filter (LinkFilter), the event posts (EventPosts), and why each can refuse
+                        (NetRefusal, NetRefused, NetMissing).
   Security/             Sessions and CSRF.
   Support/              Logger, error handler, small helpers.
   View/                 Templates, asset URLs, the art helper, HUD helpers, and the words on the patrol,
                         gear, story, board and run screens (PatrolText, GearText, StoryText, BoardText,
-                        RunText).
-templates/              Plain PHP templates. partials/ holds the scene card and its parts, and the board's
-                        and the second wind's panels. story/ holds the scene card screen of invasion night,
-                        the briefings and the boss runs' cards. run/ holds a run fight's result. email/
-                        holds the HTML email layout. dev/ holds the dev tools.
+                        RunText). The radio net's words (NetText), what a post shows (PostCard), its write
+                        box (WriteBox) and its addresses (NetPaths).
+templates/              Plain PHP templates. partials/ holds the scene card and its parts, the board's and
+                        the second wind's panels, and the radio net's parts: a post, the write box, new
+                        replies, the Radio net button and the reply number. story/ holds the scene card
+                        screen of invasion night, the briefings and the boss runs' cards. run/ holds a run
+                        fight's result. net/ holds the radio net's screens. email/ holds the HTML email
+                        layout. dev/ holds the dev tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
                         gear.php gives every gear item its slot and its tier or kit grade, by content file.
                         story.php records the story path by id: the story events and their sets, invasion
                         night, the briefings, the boss runs (guards, boss, where each fight comes, the
                         signature move, the boss gear), the closing card, the bounty jobs with what each
-                        counts, and the second wind's file.
+                        counts, and the second wind's file. net.php records the radio net by id: the
+                        reactions, the titles with what earns each and its town, the event posts with what
+                        makes each, the report reasons and the link filter's top-level domains.
 migrations/             Numbered SQL files, applied once each, in order.
 bin/                    migrate, content-check, lint, serve, invite, admin, player, simulate.
 resources/              Data the code reads that isn't content: the hashed common password list.
@@ -308,6 +322,26 @@ docs/                   Build plan, decisions, design, content format, the build
   Phase 2, Phase 3, story pace, board, run and holdout targets, and docs/decisions.md keeps the latest
   results tables. A target no number the content allows can reach shows as "Out of reach", which
   doesn't fail bin/simulate, and docs/decisions.md says why.
+- The radio net: `$app->net()`, at /net, behind the night gate, with its own screen (decision 86):
+  posts, replies one level deep, reactions, follows, the All and Following tabs and each player's page.
+  config/net.php names it by id, and the net section of config/balance.php gives its numbers
+  (`NetRules`). Every action is one transaction that locks the player's own row of player_net and never
+  their game day, so an open fight, event or run, or being out until 0400, closes nothing. A post or
+  reply passes the first-briefing gate, the length (`PostText`), the slur filter, the link filter
+  (`LinkFilter`) and the two limits, in that order. The slur filter checks a post a word at a time
+  (`WordFilter::matchesPost()`, decision 87). Names keep their matching (`matches()`). A refusal
+  (`NetRefusal`) changes nothing, and the text comes back in the box. Every write form carries a
+  one-time id, so a double tap sends once, and a reaction or follow form carries what the page showed.
+  Deleting keeps the row, as the deleted line, with its replies. Post text prints through
+  `$view->postText()`: escaped, with line breaks kept.
+- Reply alerts: the number of new replies under a player's posts shows on the Safehouse tab and the
+  Radio net button. It's one indexed query a page (`View::netAlerts()`), and opening the net marks the
+  replies seen.
+- Event posts: `$app->eventPosts()`. A win that crosses a level mark, and each boss run's win, posts on
+  the net for the player, inside the transaction that earns it, with the net locked last: the day, the
+  patrol, the run, the story, the board, then the net. It stores its kind, a roll of the dice and the
+  level, never words: its line is picked from the content each time it shows (`Lines::pick()`). Event
+  posts don't count toward the limits, and a player with event posts off in player_net gets none.
 - Content the game reads: src/Content/ContentContract.php lists it. `bin/content-check` checks it, and
   checks that events/ matches config/events.php and gear/ matches config/gear.php. When code starts
   reading a new id, add it there and add a placeholder file to content-sample/.
@@ -316,7 +350,9 @@ docs/                   Build plan, decisions, design, content format, the build
   the story. The run tools start a run at any step, make the boss's next turn its signature move, set a
   boss beaten or not, free Columbus or take it back, and reset the bosses, all with nothing paid. The
   board tools set today's board, finish a job, set the full-board days, give a second wind as from the
-  board or a boss, and clear "used today". Every use is logged.
+  board or a boss, and clear "used today". The radio net's tools, at /dev/net, post or reply as any
+  player, make an event post of any kind for any player, clear a player's wait and the day's count,
+  fill the net with test posts and clear it. Every use is logged.
 - Email: code adds emails to `$app->outbox()`. They are sent after the page is out, so a page that
   sends an email takes no longer than one that doesn't. `mail.transport` "log" writes them to the log
   instead, for tests and local runs. Email templates (templates/email/) may use style attributes,

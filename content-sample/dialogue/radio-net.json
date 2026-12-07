@@ -1,0 +1,46 @@
+{
+  "id": "radio-net",
+  "note": "Placeholder. The real lines are in the private content repo. The radio net, for Phase 5, prompt 1. Each list holds one line. too_long, too_fast and day_limit name the net's numbers in config/balance.php.",
+  "speaker": "Sample radio net",
+  "lines": {
+    "write_box": [
+      "Placeholder radio net line (write_box)."
+    ],
+    "send": [
+      "Sample send"
+    ],
+    "all_empty": [
+      "Placeholder radio net line (all_empty)."
+    ],
+    "following_empty": [
+      "Placeholder radio net line (following_empty)."
+    ],
+    "before_briefing": [
+      "Placeholder radio net line (before_briefing)."
+    ],
+    "too_long": [
+      "Placeholder radio net line (too_long), 280."
+    ],
+    "too_fast": [
+      "Placeholder radio net line (too_fast), 30."
+    ],
+    "day_limit": [
+      "Placeholder radio net line (day_limit), 50."
+    ],
+    "slur": [
+      "Placeholder radio net line (slur)."
+    ],
+    "link": [
+      "Placeholder radio net line (link)."
+    ],
+    "deleted": [
+      "Placeholder radio net line (deleted)."
+    ],
+    "removed": [
+      "Placeholder radio net line (removed)."
+    ],
+    "hidden": [
+      "Placeholder radio net line (hidden)."
+    ]
+  }
+}

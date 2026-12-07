@@ -213,4 +213,22 @@ abstract class AccountTestCase extends DatabaseTestCase
 
         return $count;
     }
+
+    /**
+     * The player's event posts on the radio net, oldest first: each one's kind and level.
+     *
+     * @return list<array{string, int|null}>
+     */
+    protected function eventPosts(int $playerId): array
+    {
+        $posts = [];
+        foreach ($this->db->fetchAll('SELECT event, level FROM net_posts WHERE player_id = ? AND event IS NOT NULL ORDER BY id', [$playerId]) as $row) {
+            self::assertIsString($row['event']);
+            $level = $row['level'];
+            self::assertTrue($level === null || is_int($level));
+            $posts[] = [$row['event'], $level];
+        }
+
+        return $posts;
+    }
 }

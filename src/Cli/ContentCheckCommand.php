@@ -10,6 +10,7 @@ use FreeCountry\Content\ContentLoader;
 use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\CatalogException;
+use FreeCountry\Net\NetRules;
 use FreeCountry\Support\SettingsException;
 
 /**
@@ -17,7 +18,8 @@ use FreeCountry\Support\SettingsException;
  *
  * First the format (docs/content-format.md), then what the game reads: every file and line list
  * it needs, and events that match the game logic in config/events.php (ContentContract). Last, the
- * board's lines against the counts in config/balance.php.
+ * board's lines against the counts in config/balance.php, and the radio net's lines against its
+ * numbers there.
  */
 final class ContentCheckCommand
 {
@@ -58,9 +60,12 @@ final class ContentCheckCommand
             try {
                 $catalog = Catalog::load($this->projectRoot . '/config');
                 $problems = ContentContract::problems($loader, $catalog);
+                $balance = Balance::load($this->projectRoot . '/config/balance.php');
                 if ($problems === [] && $catalog->story()->bounties !== []) {
-                    $board = BoardRules::fromBalance(Balance::load($this->projectRoot . '/config/balance.php'), $catalog->story());
-                    $problems = ContentContract::boardProblems($loader, $board);
+                    $problems = ContentContract::boardProblems($loader, BoardRules::fromBalance($balance, $catalog->story()));
+                }
+                if ($problems === [] && !$catalog->net()->isEmpty()) {
+                    $problems = ContentContract::netNumberProblems($loader, NetRules::fromBalance($balance));
                 }
             } catch (CatalogException | SettingsException $exception) {
                 $problems = explode("\n", $exception->getMessage());

@@ -24,6 +24,7 @@ use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
 use FreeCountry\Game\Story\PlayerStory;
 use FreeCountry\Game\Story\Stories;
+use FreeCountry\Net\EventPosts;
 use FreeCountry\Support\Logger;
 use FreeCountry\Support\Time;
 
@@ -63,6 +64,9 @@ use FreeCountry\Support\Time;
  * after the patrol, and pays the jobs it finishes into carried supplies. What it did is stored with
  * the patrol, in the board columns under the patrol's serial (migrations/0018_create_player_board.sql),
  * so the result screen shows it on every reload.
+ *
+ * A win that crosses a level mark posts the level-up on the radio net (EventPosts), in the same
+ * transaction, after the board: the net locks last.
  */
 final class Patrols
 {
@@ -80,6 +84,7 @@ final class Patrols
         private readonly Stories $stories,
         private readonly Boards $boards,
         private readonly ?Holdouts $holdouts = null,
+        private readonly ?EventPosts $eventPosts = null,
     ) {
     }
 
@@ -290,6 +295,10 @@ final class Patrols
             $board = BoardNews::none();
             if ($fight->status !== FightStatus::Open) {
                 [$state, $board] = $this->boards->count($state, Tally::fight($fight, $this->catalog->enemy($fight->enemyId)), $now);
+            }
+            if ($levelUp !== null) {
+                // The net locks last, after the board.
+                $this->eventPosts?->levelUp($playerId, $levelUp, $now);
             }
 
             $next = $this->with($patrol, $status, $now, fight: $fight, changes: $changes, levelUp: $levelUp, drop: $drop, board: $board);

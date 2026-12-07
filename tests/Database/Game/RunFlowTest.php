@@ -38,6 +38,9 @@ final class RunFlowTest extends AccountTestCase
 {
     private const SEED = 4242;
 
+    /** An event post's roll: its pick, which picks its line on the net. */
+    private const POST_PICK = 0;
+
     /** Fight it out's button where it can be played: a guard fight. */
     private const FIGHT_IT_OUT_ON = 'name="move" value="fight-it-out"><span class="btn__label"><span>Fight it out</span><span class="btn__note">Attack until it ends</span>';
 
@@ -136,6 +139,9 @@ final class RunFlowTest extends AccountTestCase
         self::assertSame($before->xp + $stats->xp, $this->state()->xp);
         $browser->get('/run');
         self::assertSame($before->xp + $stats->xp, $this->state()->xp, 'A reload pays nothing.');
+        $posts = $this->eventPosts($this->playerId());
+        self::assertSame(['bakalar-beaten', null], $posts[count($posts) - 1] ?? null, 'The win posts on the net, after any level-up.');
+        self::assertCount(1, array_filter($posts, static fn (array $post): bool => $post[0] === 'bakalar-beaten'), 'Once.');
 
         // The win cards end with Harlan's new order.
         $first = $browser->get('/run/won?run=bakalar&card=1')->body;
@@ -282,6 +288,8 @@ final class RunFlowTest extends AccountTestCase
         $this->winFight($browser);
         $result = $browser->get('/run')->body;
         self::assertStringContainsString('Sample gear (city-hall-armor)', $result);
+        $freed = array_values(array_filter($this->eventPosts($this->playerId()), static fn (array $post): bool => $post[0] !== 'level-up'));
+        self::assertSame([['columbus-freed', null]], $freed, 'One post for the win and Columbus freed.');
         self::assertStringContainsString('href="/run/won?run=city-hall&amp;card=1"', $result);
 
         $last = $browser->get('/run/won?run=city-hall&card=2')->body;
@@ -339,6 +347,7 @@ final class RunFlowTest extends AccountTestCase
             self::assertSame(200, $browser->get($path)->status, $path);
         }
         self::assertSame($supplies, $this->state()->supplies, 'A replay pays nothing.');
+        self::assertSame([], $this->eventPosts($this->playerId()), 'And posts nothing.');
         $this->assertRedirect('/town', $browser->get('/run/won?run=nowhere&card=1'));
     }
 
@@ -372,6 +381,7 @@ final class RunFlowTest extends AccountTestCase
         self::assertSame([false, false], [$story->bakalarBeaten, $story->cityHallBeaten]);
         self::assertSame(15, $this->state()->patrolsLeft, 'No patrol used.');
         self::assertSame(9, substr_count($this->log(), 'Dev tool used'), 'Every use is logged.');
+        self::assertSame([], $this->eventPosts($this->playerId()), 'The dev tools post nothing.');
         self::assertSame(0, $this->dice->left());
     }
 
@@ -425,7 +435,9 @@ final class RunFlowTest extends AccountTestCase
      * Win the open fight through its screen: every shot hits at the top swing, and every answer
      * misses. A guard falls to one Fight it out, and the boss to one Attack a round, since Fight it
      * out is off against a boss (decision 67). The warned-strike boss doesn't warn. The extra-guard
-     * boss calls its guard under the line, with no roll.
+     * boss calls its guard under the line, with no roll. The boss's fall rolls once more for each
+     * event post it makes on the net, to pick its line: a level-up's when the win crosses a mark,
+     * then the win's.
      */
     private function winFight(Browser $browser): void
     {
@@ -451,6 +463,14 @@ final class RunFlowTest extends AccountTestCase
             } else {
                 $this->dice->then(100);
             }
+        }
+        if ($fight->boss !== null) {
+            $state = $this->state();
+            $xp = min(PlayerStates::MAX_XP, $state->xp + $this->bossRules()->boss($this->bossRun())->xp);
+            if ($this->states()->rules()->levels()->level($xp) > $state->level) {
+                $this->dice->then(self::POST_PICK);
+            }
+            $this->dice->then(self::POST_PICK);
         }
 
         if ($fight->boss === null) {

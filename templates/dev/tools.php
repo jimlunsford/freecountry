@@ -552,6 +552,7 @@ $numberTools = [
   </div>
 
   <ul class="link-list">
+    <li><a href="/dev/net">The radio net's dev tools</a></li>
     <li><a href="/town">Back to town</a></li>
   </ul>
 </section>

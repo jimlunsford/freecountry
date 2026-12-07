@@ -4269,21 +4269,22 @@ Every target.
 
 ### Left for later
 
-For Jim to decide. None of these is built.
+Closed by decision 68 (Dec 6, 2026), with nothing to build. Each item says why.
 
 - **A card before each boss.** Prompt 3 put the fights after cards 2, 4 and 5. The content's runs have
   four cards each, so the boss follows card 4, right after the second guard: fights_after is [2, 4, 4]
   in config/story.php. A card that leads into the boss is a content change: add it to each run's story
-  file, then set fights_after to [2, 4, 5]. bin/content-check checks the numbers either way.
+  file, then set fights_after to [2, 4, 5]. bin/content-check checks the numbers either way. Closed:
+  this isn't a gap. The batch's fifth card was only the fight, so fights_after stays [2, 4, 4].
 - **The Hunter's three board jobs.** Prompt 2 asked for every job to be done on 85% of the days it's up,
   on every risk. On Hunt, riflemen are done on 81.5% of those days, scouts on 55.2% and events on
   75.3%. Each already asks for 1, so no count gets there. Decision 60 took the first of the two ways
   prompt 2's report offered. The other, a Hunter who reads the board and drops a risk for a job, isn't
-  built.
+  built. Closed: decision 60 settled it.
 - **A hurt player at invasion night.** Prompt 1 said the night leaves the player at full health. It never
   touches the player's day, so a new player reports in at full health, but a player from before Phase 4
   kept the health they had, hurt or not. That can happen only to an account made before Phase 4's first
-  deploy, on the dev site.
+  deploy, on the dev site. Closed: no account made since can be hurt there.
 
 ### Interface words in code
 
@@ -4317,3 +4318,459 @@ careful player's gear for her level (decision 44):
   boss". A Fight it out posted in each boss fight with its serial and round shows "That move can't be
   played now.", and one with the guard fight's serial shows the stale line. Neither changes anything.
   The walkthroughs now win each boss fight with one Attack a round.
+
+## Phase 5, prompt 1: the radio net
+
+Writing Batch 4 is saved in the content repo as content format 5. The game has the radio net: its own
+screen, posts and replies, reactions, follows and the Following tab, reply alerts, the slur and link
+filters, the limits, posting after the first briefing, deleting your own posts, and event posts. The
+net's words live only in the content repo, so this section names ids, rules and numbers, never what a
+line says.
+
+Merge the content pull request first, then this one, then deploy. Each release reads only its own
+content format, so a deploy between the two merges stops at the content check and the site keeps running
+the release before.
+
+### Decisions 68 to 86 (Dec 6, 2026)
+
+Rules for all of Phase 5, so prompts 2 and 3 build to them. Each number goes in the net section of
+config/balance.php when the code that uses it is built. This prompt put in decision 73's.
+
+- **Decision 68, Phase 4's Left for later list is closed,** with nothing to build. The card before each
+  boss isn't a gap: the batch's fifth card was only the fight. The Hunter's three board jobs were
+  settled by decision 60. A hurt player at invasion night can only be an account made before Phase 4's
+  first deploy. The list in the Phase 4 close-out says so.
+- **Decision 69, two leaderboards:** Weekly ranks XP earned this week and resets Monday at 0400. Fastest
+  ranks the days from enlisting to freeing Columbus, kept for good.
+- **Decision 70, replies:** one level deep under a post, oldest first. No replies to replies.
+- **Decision 71, reactions:** a small set of radio-style words, approved in Writing Batch 4.
+- **Decision 72, titles:** earned at story milestones and built per town. In Columbus: one for each boss
+  beaten and one for freeing Columbus. Each new town adds its own. A player keeps every title they've
+  earned and picks one to show after their name.
+- **Decision 73, length and limits:** posts and replies run up to 280 characters. A player sends at most
+  one post or reply every 30 seconds, and 50 a game day, counted together.
+- **Decision 74, the first briefing:** everyone can read, react and follow from the start. Posting and
+  replying open once the player has had Harlan's first briefing, at level 2.
+- **Decision 75, mutes:** Jim can mute a player for 24 hours, 7 days or 30 days. A muted player can still
+  read and play but can't post, reply or react. A ban is for good.
+- **Decision 76, the leaderboards' length:** each shows the top 25, plus the player's own rank and number
+  when they're not in it.
+- **Decision 77, Writing Batch 4 is approved.** A ban is for the whole game: a banned account can't log
+  in. About doesn't say how the game is built; the README does.
+- **Decision 78, reply alerts:** a number on the Safehouse tab shows new replies under the player's
+  posts. Tapping through shows them, and the number clears once they're seen. No email or push.
+- **Decision 79, no links:** a post or reply that holds a web address doesn't go out, and the player is
+  told why.
+- **Decision 80, no editing:** to fix a post or reply, the player deletes it and posts again, so a report
+  always shows what was said.
+- **Decision 81, one reaction per player per post or reply.** Tapping another word moves it, so each
+  count is the number of players who reacted.
+- **Decision 82, Fastest's days:** game days, 0400 to 0400, with the enlisting day as day 1. Tied players
+  share a rank and are listed in the order they freed Columbus.
+- **Decision 83, hidden by reports:** when three different players report a post or reply, everyone else
+  stops seeing it until Jim restores or removes it. Its author is told it's hidden until the moderator
+  looks.
+- **Decision 84, a ban:** hides everything the player posted, replied and reacted, at once. Their posts
+  show as removed by the moderator, and all of it stays on Jim's panel as the record. A banned player
+  drops off both leaderboards.
+- **Decision 85, deleting an account:** players stop seeing all of it at once, and the player drops off
+  both leaderboards. Posts or replies that were reported or hidden stay on Jim's panel as the record.
+  Everything else is deleted.
+- **Decision 86, the net's own screen:** a Radio net button near the top of the Safehouse opens it and
+  shows the same reply number as the tab. The Bonumark line moves from the Safehouse to the bottom of
+  the net's screen. The Safehouse keeps its stash, board, second winds, Harlan's corner and intel.
+
+### Decision 87 (Dec 6, 2026): the slur filter on the net, word by word
+
+Jim picked A. Matching a post the way names are matched takes the spaces out of the whole post, so a
+short listed term can show up across two ordinary words and refuse an innocent post. On the net:
+
+- A space between two words is a break. Each word is checked on its own, with the separators inside it
+  taken out and the number swaps undone, as before.
+- A run of three or more single letters split by spaces or separators joins into one word first, so
+  letters spaced out one at a time are still caught.
+- `whole_word` terms work as they did.
+- Player names keep their matching.
+
+How it's built:
+
+- WordFilter has a second method for posts and replies, `matchesPost()`. Names still use `matches()`,
+  unchanged.
+- A space is any space character or a line break. A dot, a hyphen or any other separator doesn't break
+  a word, so "magic-attack" is one word and is checked with the hyphen out.
+- A run's letters can be digits or the swap signs too, so "c 4 t" and "c @ t" join. Two single letters
+  are no run.
+- A term with a space in it matches the post's words in a row, each with its separators out and the
+  swaps undone, so an extra space or a line break can't hide it. The decision didn't say, and checking
+  each word alone would never match such a term, so this was chosen here. The list has none today.
+- The cost: a term with a space put in part of the way through it now goes out. Reports, in prompt 3,
+  catch what the filter misses.
+- The tests build a filter in the test with harmless terms (WordFilterTest) and use the sample
+  content's placeholder terms (NetTest): "magic attack" goes out, and "c a t", "c.a.t", "c4t" and
+  "concat" are refused when the list holds "cat".
+
+### Content: format 5
+
+- **Ten dialogue files, the ones the prompt suggested:** dialogue/radio-net.json, reactions.json,
+  titles.json, event-posts.json, reports.json, moderation.json, leaderboards.json, profile.json,
+  settings.json and about.json. Each part of the batch is a set of named lines, which is what a dialogue
+  file holds, so the format argued for no others. No new folder and no new key.
+- **Lists named by the logic's ids.** A reaction, title, kind of event post or report reason has a list
+  named by its id in config/net.php, with underscores for hyphens: `personal_info` for `personal-info`.
+  The order they show in comes from config/net.php, not from the file.
+- **The report reasons are six one-line lists, not one list of six.** That is how the format holds "a
+  list that shows all its lines in order". Each reason needs its id anyway: prompt 3 stores a report's
+  reason by id, so an old report keeps its reason when the lines are reworded or moved, and
+  bin/content-check matches the ids both ways, as it does for the bounty jobs.
+- **A title's name and its card line are two lists:** the name named by the title's id, and the card
+  line by the id with `_card` after it. NetBook refuses a title id that ends in "-card", so no title's
+  name can be another title's card line.
+- **Settings:** each section's heading in a list named with `_heading` after the section, and its line
+  in a list named by the section: title, event_posts, blocked, email_password, log_out and
+  delete_account. The section ids are in ContentContract::SETTINGS_SECTIONS, since no game logic needs
+  them.
+- **One line a list,** except the event posts', which the game picks from. The game shows every other
+  list as written: a button's word, a title, a reason or a line. A file holds only the lists the game
+  reads, so a word never sits unseen.
+- **New placeholders, each only in its own lists:** `{name}` in the event posts and the block lines,
+  `{level}` in a level-up's, `{date}`, `{time}` and `{reason}` in the mute line, `{rank}`, `{total}` and
+  `{value}` in your rank, the profile's eight, each only in its own line, and `{version}` in About's
+  version line. Every other new list takes none. A line is filled once, in a single pass
+  (Content\Lines::fill()), so a player named "{level}" shows as written.
+- **The lines that say the net's numbers must say them:** too_long 280, too_fast 30 and day_limit 50,
+  from the net section of config/balance.php (ContentContract::netNumberProblems()), the way the bounty
+  jobs say their counts. A change to a number fails the content check until the line says it too.
+- **Why this is the smallest change.** No file changed shape and the files hold nothing new: the rules
+  are about which lists a file holds and what each may say. The format number went from 4 to 5, so a
+  release refuses content it can't read instead of misreading it.
+- **bin/content-check knows all of it:** every file and list, the ids both ways, one line a list, the
+  placeholders and the numbers. docs/content-format.md has the details, and the content repo's
+  FORMAT.md matches it.
+- **content-sample/ has a placeholder for every new id and list,** with no batch words in it, and the
+  code still runs on content-sample/ alone. ContentContractTest checks that the logic and
+  content-sample/ name the same ids.
+
+### The net logic by id
+
+config/net.php records the net by id, with no words. NetBook reads and checks it, and Catalog loads it
+with the other logic files, reporting every problem at once.
+
+- **reactions:** ack, cheer and support, in the order posts show them.
+- **titles:** bakalar (won the bakalar run), city-hall (won the city-hall run) and columbus (freed
+  Columbus), each with its town, columbus. A title's run must be a run in config/story.php, and no two
+  titles are earned by the same thing. A new town adds its own.
+- **event_posts:** level-up (a win that crosses a level mark), bakalar-beaten (won the bakalar run) and
+  columbus-freed (won the city-hall run, which frees Columbus: one post for both). One moment makes one
+  post, and there must be a level-up kind.
+- **report_reasons:** hate, harassment, sexual, personal-info, spam and other, in order.
+- **link_domains:** the 28 top-level domains the link filter knows.
+
+Stand-ins, so bin/content-check matches the ids now. Nothing shows them yet:
+
+- **The titles,** recorded with what earns each. Prompt 2 awards them, shows them after names and on the
+  profile, and adds the title picker.
+- **The report reasons,** and the report and block lines. Prompt 3 builds report and block.
+- **The moderation, leaderboards, settings and about lists,** and the profile's lines other than Follow
+  and Following. Prompts 2 and 3 show them. The net shows About's Bonumark line now (decision 86).
+- **The removed and hidden lines.** The net already shows each for a post with that status, and no
+  release writes either status yet. Prompt 3 does.
+- **The event posts setting,** stored and on for everyone. Prompt 3 puts the switch in Settings.
+
+### The net's numbers
+
+A new net section of config/balance.php, read through NetRules:
+
+| Key | Value | What |
+| --- | --- | --- |
+| max_length | 280 | Characters in a post or reply, after trimming (decision 73) |
+| wait_seconds | 30 | The wait after a post or reply before the next (decision 73) |
+| per_day | 50 | Posts and replies a game day from 0400, counted together (decision 73) |
+| page_size | 20 | Posts a page, on All, Following and a player's page. Chosen here. |
+
+No other number changed. bin/simulate passes as before.
+
+### The database
+
+migrations/0020_create_net.sql:
+
+- **net_posts:** every post and reply. parent_id is NULL for a post and the post's id for a reply.
+  parent_player_id copies the post's player onto each reply, so the reply count is one indexed query.
+  event, pick and level hold an event post. body is what the player sent, empty for an event post and
+  once deleted. status is live or deleted now, and allows hidden and removed for prompt 3. form_id is
+  the write form's one-time id, unique for each player.
+- **net_reactions:** one row per player per post or reply, keyed on both, with the reaction's id.
+- **net_follows:** follower and followed, one way, with a check that nobody follows themselves.
+- **player_net:** one row a player, made the first time they use the net: seen_reply_id, the newest
+  reply under their posts they've seen; event_posts, on by default; and limits_from, the moment the dev
+  tools last cleared their limits, always NULL in production.
+- **Indexes:** the All tab reads posts by id, newest first; a player's posts and the Following tab by
+  (player_id, parent_id, id), with net_follows by its key; a post's replies by (parent_id, id); the
+  limits by (player_id, created_at); the reply count by (parent_player_id, id).
+- **A rollback keeps working.** The release before never reads the new tables. Deleting a player there
+  cascades to their reactions, follows and net row, and leaves their posts and replies live with no
+  player. This release shows a post with no player as the deleted line, words and all, and it takes no
+  reaction or reply. Their words stay in the database, unseen. If that ever happens, this clears them:
+  `UPDATE net_posts SET body = '', status = 'deleted', deleted_at = UTC_TIMESTAMP() WHERE player_id IS
+  NULL AND status = 'live'`.
+- **Deleting a player** (bin/player delete): their reactions and the reactions to their posts, their
+  follows both ways and their net row are deleted and counted. Their posts and replies stay as the
+  deleted line, with their words, their name and their event post data gone, so other players' replies
+  keep their place. Prompt 3 keeps reported or hidden ones for the record (decision 85).
+
+### Posts and replies
+
+- **The text is cleaned first** (PostText): control characters out except line breaks and tabs, and the
+  direction controls that can flip text (U+202A to U+202E and U+2066 to U+2069). Then it's composed
+  (NFC) and its ends trimmed of spaces, blank lines and invisible format characters. Anything over 8 KB
+  is too long before it's counted. Nothing else changes: no Markdown, no HTML.
+- **The length** counts what a person sees as one character (grapheme_strlen), so an emoji with a skin
+  tone, or a flag, counts as one. 280 emoji go out, and 281 don't. An empty box, or one with only
+  spaces, is refused with the write box's line.
+- **The order is the prompt's:** the gate, the length, the slur filter, the link filter, the day's limit,
+  then the wait. A reply's post is checked after the gate: one that's missing, or a reply, is the 404
+  page, and a deleted one gets the deleted line. Each refusal shows its line from radio-net.json
+  (NetRefusal), changes nothing and doesn't count. The text goes back into the box through the session,
+  so nothing typed is lost.
+- **The slur filter** is filters/slurs.json through the same WordFilter names use, on the same key
+  (lookalikes folded, capitals ignored), checked a word at a time (decision 87).
+- **The one-time id:** each write form carries 32 random hex digits. A post or reply stores it, unique
+  for its player, and a second send with the same id finds the first and sends nothing, so a double tap
+  or a resent form posts once. It's checked before the gate and the limits, so the second tap never
+  shows a limit line.
+- **The limits** count rows: the day's from 0400 Eastern, through GameClock, and the wait from the last
+  post or reply, across 0400 too. A deleted post keeps its row, so it counts. A refused post has no row,
+  and event posts are left out by their kind, so neither counts.
+- **Deleting your own** (decision 80): Delete, on your own live post or reply, opens a confirm screen
+  with Delete and Keep it. The row stays with status deleted and its words gone, and its reactions are
+  deleted. A deleted post keeps its replies, takes no new reply or reaction, and shows the deleted line
+  in its place. A deleted reply stops counting toward reply alerts. Anyone else's is the 404 page.
+- **The net never touches the game day.** It locks only the player's own row of player_net, so an open
+  fight, event or run, or being out until 0400, closes nothing.
+
+### The link filter (decision 79)
+
+A post or reply reads as holding a web address, and doesn't go out, when it holds:
+
+- a scheme: a word and "://", or "http:", "https:", "ftp:" or "mailto:" on its own. "data:", "file:"
+  and "javascript:" count only with "://" after them, as Jim's review asked;
+- "www." at the start of a word;
+- a word, a dot and one of config/net.php's 28 top-level domains, with no letter or digit right after
+  it: "example.com", "bit.ly/x", "news.example.co.uk", "someone@example.org";
+- four numbers joined by dots, like "192.0.2.7".
+
+Lookalikes fold first (NFKC), so full-width letters and dots, and the ideographic full stop, read as
+their plain forms. Capitals don't matter.
+
+These go out: "Columbus, Ind.", "St. Louis", "e.g.", "U.S.", "1.5 miles", "Mr. Smith said so.",
+"Intel data: two trucks.", "On file: three names.", "i.e.", "a.m." and "p.m.", "14.30", "0.5", "1.2.3",
+"12.06.2026", "Wait...", "Note:", "04:00", "No.1", "P.S." and "U.S.A.". The prompt's own example named
+a character from the content repo, so the tests use "Mr. Smith" in its place. A space after a full stop ends the word, and a single letter or a number after a
+dot is no domain. Domains that are everyday words, like "it", "is", "me", "be", "in", "us" and "so",
+aren't on the list, so "We held it.It was close." goes out.
+
+The one ordinary slip it catches is a missed space after a full stop right before a word on the list,
+like "Good fight.gg" or "the net.Net". With the space, both go out.
+
+### Reactions and follows
+
+- **Reactions** (decisions 71 and 81): each tap is a form with the reaction and the one the page showed
+  as yours. The first tap adds yours, a second on the same word takes it back, and another word moves
+  it, so a player has one at most on each post or reply and each count is the players who reacted. When
+  what the page showed is out of date, from a second tab or a double tap, nothing changes. A deleted
+  post or reply shows no reactions and refuses one.
+- **Follows:** one way, with no approval, from a player's page. The form carries whether the page showed
+  Following, so a resent form changes nothing. Nobody follows themselves: their own page has no button,
+  and the server refuses it.
+- **Following** lists the posts of the players you follow, event posts included, newest first.
+
+### Reply alerts (decision 78)
+
+New replies are live replies by other players under your posts, with an id past
+player_net.seen_reply_id. Your own replies don't count, and neither do reactions or follows. The count
+is one query on the (parent_player_id, id) index, made once a page, when the tab bar or the Radio net
+button asks for it (View::netAlerts()). Both show it as a number, "99+" past 99, with words for screen
+readers.
+
+Opening the net lists each post with new replies, the newest first, with how many, linked to the post's
+page, then marks them seen. The mark moves to the newest reply it listed, never back, so a reply that
+comes in while the page loads still counts next time.
+
+### A player's page
+
+/net/player/{id}: the name, Follow or Following, and their posts, event posts included, newest first, a
+page at a time. Your own page has no Follow button. A name on the net links here. Prompt 2 builds it
+into the service record.
+
+### Event posts
+
+- **What posts:** a win that crosses a level mark posts a level-up, with the level the banner shows. A
+  win across two marks is one level-up, to the higher level, so it posts once. Winning the Bakalar run
+  posts bakalar-beaten, and winning City Hall posts columbus-freed, one post for both.
+- **Where:** inside the transaction of the win that earns it, after everything else the win locks: the
+  day, the patrol, the run, the story, the board, then the net. Patrols posts a fight's level-up, and
+  BossRuns the boss's last move's level-up and then the win.
+- **How it's stored:** a row of net_posts with its kind in event, pick, a roll of the dice from 0 to
+  2147483647, the new level for a level-up, and an empty body. Its words come from the content each
+  time it shows: Content\Lines::pick() hashes the pick with the kind's id to choose a line from the
+  kind's list, and Content\Lines::fill() puts in the player's name and the level, once. A reload shows
+  the same line, and no words are stored.
+- **Once:** a win happens once, so its post does too. A reload or a resent form is refused before the
+  win. Replays from Harlan's corner, invasion night and its guided fight, and the dev tools that change
+  levels, the story or the bosses never win anything, so they post nothing.
+- **The setting:** player_net.event_posts, on by default. With it off, the game posts nothing for the
+  player. Prompt 3 puts the switch in Settings.
+- **No limits:** event posts don't count toward the limits, and they post before the first briefing too.
+- **Like any post:** they take reactions and replies, and replies under them count toward their
+  player's alerts. A player can delete their own.
+- **Nothing from before:** event posts start with this release. Nothing earned before it posts.
+
+### The screens
+
+- /net, a post's page, a player's page and the delete page are scene cards on scene-safehouse, behind
+  the night gate, with Safehouse marked on the tab bar. docs/design.md has each part.
+- Every action is a form that posts with its CSRF token, then redirects back to the page it came from.
+  The way back is checked (NetPaths::back()): only the net's own pages, so a form can't send a player
+  anywhere else. Tabs and paging are links. It all works without JavaScript.
+- Post text prints through `$view->postText()`: escaped, with its line breaks as `<br>`. Every other
+  word goes through e().
+- The Safehouse has the Radio net button under its status strip. The Safehouse never showed the Bonumark
+  line, so nothing moved off it: the line is new at the bottom of the net.
+- **Paging is by id:** a page is the newest posts older than the last one shown, newest first, with one
+  more read to know there's another page. Ids follow the order sent, so a post that comes in while a
+  player pages never shows a post twice. "Older posts" carries the last id, and "Newest posts" goes back
+  to the top.
+
+### Room for prompts 2 and 3
+
+Built so they slot in without rework. None of it is built now.
+
+- **Hidden and removed** (decisions 83 and 84): net_posts.status allows both. Posts::visible() already
+  leaves hidden posts out for everyone but their author, who sees the words with the hidden line under
+  them, and a removed post shows the removed line in its place. Prompt 3 only writes the status.
+- **Blocks:** every list goes through Posts::visible(), the one place to add "not from a player I
+  blocked". Net::follow() and Net::reply() are where a blocked player's follow and reply are refused.
+- **Mutes** (decision 75): Net::mayPost() is the gate. A mute is a second check there and in
+  Net::react(), with its own NetRefusal and the content's mute line, refused like the gate.
+- **The event posts setting:** stored in player_net.event_posts, on by default, with
+  Posts::setEventPosts() for the Settings switch.
+- **Deleting an account** (decision 85): PlayerDeletion clears a player's posts in one statement. Prompt
+  3 keeps reported or hidden ones for Jim's record.
+- **Titles and the profile:** NetBook has the titles with what earns each, and a player's page is its own
+  route and template, ready to grow into the service record.
+
+### Borrowed from Bonumark Stream
+
+From Bonumark Stream 0.8.7, on main, read for this prompt and rewritten for the game. Each piece carries
+a comment naming its source file and version. Nothing is shared at run time: no shared code, database
+or login.
+
+| Here | Bonumark Stream 0.8.7 | What |
+| --- | --- | --- |
+| Posts::insert() | _bonumark_stream/app/comments.php, bms_create_comment() | One row a post or reply, with its parent and its player, stored as typed and escaped only when it shows |
+| Posts::sentSince() | _bonumark_stream/app/comments.php, bms_comment_enforce_rate_limits() | The count for one player in a window, for the limits |
+| Posts::replies() | _bonumark_stream/app/comments.php, bms_list_comments_for_slug() | A post's replies, oldest first, with each player's name joined in |
+| Posts::all() | _bonumark_stream/app/stream-order.php, bms_stream_query_each() | The keyset seek: the rows after a cursor, in order, instead of an offset |
+| Posts::byPlayer() | _bonumark_stream/app/profiles.php, bms_account_recent_stream_posts() | One player's posts, newest first, for their page |
+| View::postText() | _bonumark_stream/app/views/default/templates/comments.php | nl2br(htmlspecialchars()): the text escaped first, then only its line breaks made markup |
+
+The report tools come in prompt 3.
+
+### The dev tools
+
+At /dev/net, linked from /dev/tools, for admins, in development only, every use logged:
+
+- **Post or reply as a player:** any player, a post, or a reply under a post by its id. It skips the gate
+  and the limits. The length and the filters still apply.
+- **Make an event post:** any kind for any player, whatever their setting. A level-up shows their level
+  now. It earns nothing.
+- **Clear a player's limits:** sets their limits_from to now, so the wait and the day's count start
+  again. Their posts stay.
+- **Fill the net:** 1 to 500 test posts, one a minute up to now, across every player in turn, for paging.
+  They count toward their players' limits like any post.
+- **Clear the net:** every post, reply and reaction, for everyone. Follows and settings stay, and every
+  seen mark goes back to 0.
+
+### Interface words in code
+
+The content has the net's lines, the reactions, the event posts, Follow and Following on a player's page,
+and the Bonumark line. The rest is plain interface wording in the templates and controllers:
+
+- The net: "Radio net", "Safehouse", "Town", the tabs "All" and "Following", "Posts to show", "Older
+  posts", "Newest posts", "Pages", "From the game", "Reply", "1 reply", "%d replies", "No replies yet",
+  "Delete", "Reactions", and "Your post" and "Your reply", the boxes' names for screen readers.
+- New replies: "New replies", "1 new reply" and "%d new replies", and ", 1 new reply" and ", %d new
+  replies" after the Safehouse tab's name and on the Radio net button, for screen readers.
+- Deleting: "Delete this post?" and "Delete this reply?", "Its words go for good. There is no editing: to
+  fix a post, delete it and send it again." with reply for a reply, "Delete" and "Keep it".
+- The dev page: "Radio net tools" with its headings, labels, help and messages, like "Posted as %s: post
+  %d.", "Pick a player." and "Enter a number of posts from 1 to 500."
+
+No screen needed a line the content doesn't have.
+
+### Screens
+
+On a phone, with content-sample/ and its placeholder lines, for a nurse at level 3 who has had her first
+briefing, unless it says otherwise:
+
+- docs/screenshots/net-safehouse-phone.png: the Safehouse, with the Radio net button under the status
+  strip and 2 new replies on the button and the tab.
+- docs/screenshots/net-phone.png: the net, with New replies first, the write box and All: her post with
+  Delete, her reactions with their check marks, two event posts and a post from yesterday with its date,
+  then the Bonumark line.
+- docs/screenshots/net-desktop.png: the net at 1440 by 900.
+- docs/screenshots/net-post-phone.png: her post's page, with its two replies, oldest first, and the reply
+  box.
+- docs/screenshots/net-player-phone.png: a player she follows: Following and his posts.
+- docs/screenshots/net-refused-phone.png: a post with a link, refused with the link line and the text
+  still in the box.
+- docs/screenshots/net-delete-phone.png: "Delete this post?", with Delete and Keep it.
+- docs/screenshots/net-deleted-phone.png: the post deleted: the deleted line in its place, its replies
+  kept.
+- docs/screenshots/net-before-briefing-phone.png: a farmer at level 2 before the first briefing, with the
+  before-briefing line in the write box's place.
+- docs/screenshots/dev-net-phone.png: the radio net's dev tools.
+
+### Tests
+
+- **Content** (ContentContractTest, ContentCheckCommandTest, NetBookTest): the logic names the ids the
+  prompt gives, in order, and content-sample/ names the same; every new file and list is required, and
+  each holds one line but the event posts'; a list the game doesn't read is an error; each new
+  placeholder only in its own lists; the net's lines must say its numbers; config/net.php holds its five
+  lists in order, and each kind of mistake is reported.
+- **The text and the filters** (PostTextTest, LinkFilterTest, WordFilterTest): cleaning and trimming,
+  line breaks kept, control and direction characters out; the length as a person counts it, emoji
+  included; too long by length or by bytes; every kind of web address caught, lookalikes too; "data:",
+  "file:" and "javascript:" only with "://"; 19 ordinary lines let through; and the slur filter on the
+  net word by word, with harmless terms built in the test: "magic attack" goes out, and "c a t",
+  "c.a.t", "c4t" and "concat" are refused. A term with a space matches words in a row, whole words
+  match as before, and names keep their matching.
+- **The database** (NetTest): the gate, refused before briefing 1 and open after; the checks in order;
+  the length after trimming, and 280 emoji; the slur filter checking a word at a time, with the sample
+  placeholder terms; the link filter's ordinary lines; one every 30 seconds and 50 a game day from
+  0400, posts and replies together, deleted ones counted and refused ones not; clearing the limits; a
+  double tap sends once; replies one level deep, oldest first, never under a reply or a post that's
+  gone; reactions add, take back and move, one per player, and an out-of-date page changes nothing;
+  deleted posts take none; follow and unfollow, never yourself; reply alerts count other players'
+  replies until seen, and a deleted reply stops counting; delete only your own, replies kept and
+  reactions gone; a hidden post shows only to its author; pages newest first with no post twice; the
+  net never touches the game day; event posts before the first briefing, toward no limit, by the
+  setting, and the dev tool's of any kind; deleting an account leaves the deleted line; and a post the
+  release before leaves with no player shows it too.
+- **Event posts in play** (PatrolsTest, BossRunsTest, PatrolFlowTest, RunFlowTest, StoryFlowTest): a
+  level-up posts once with the new level; two marks post once, with the higher level; a win with no mark,
+  a loss and the setting off post nothing; levels from before this release post nothing; the Bakalar win
+  posts once, after its level-up; City Hall's win is one post; reloads, replays, the dev tools and
+  invasion night post nothing.
+- **Through whole requests** (NetFlowTest): before the first briefing a player reads, reacts and follows,
+  then posts after it; each refusal shows its line and keeps the text; a reply's number shows on the tab
+  and the button until the net is opened; deleting asks first, then shows the deleted line with the
+  replies kept; paging, Following and a player's own page; player text escaped everywhere, and a name
+  filled in once; every form carries the token, and a forged one changes nothing; the net is behind the
+  night gate and for logged-in players only; the dev tools work, and exist only for admins in
+  development; the screens use the real numbers.
+- **The view** (ViewTest, NetPathsTest, GameClockTest, FlashTest): the tab's number, one query a page,
+  "99+" and its words; postText escapes and keeps line breaks; the net's addresses and the way back; a
+  post's time today and its date on other days, in game time.
+- **Deleting a player** (PlayerCommandTest): their reactions, follows both ways and net row go, counted,
+  and their posts stay as the deleted line.
+- **bin/simulate** still passes. No balance number changed.

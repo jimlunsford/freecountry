@@ -20,6 +20,7 @@ use FreeCountry\Cli\PlayerCommand;
 use FreeCountry\Database\Database;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Net\Posts;
 use FreeCountry\Support\Logger;
 use FreeCountry\Tests\Support\AccountTestCase;
 
@@ -70,10 +71,15 @@ final class PlayerCommandTest extends AccountTestCase
         self::assertMatchesRegularExpression('/Board\s+1\n/', $out);
         self::assertMatchesRegularExpression('/Board jobs\s+1\n/', $out, 'The job they finished today.');
         self::assertMatchesRegularExpression('/Boss run\s+1\n/', $out);
+        self::assertMatchesRegularExpression('/Radio net seen mark and setting\s+1\n/', $out);
+        self::assertMatchesRegularExpression('/Radio net reactions\s+1\n/', $out);
+        self::assertMatchesRegularExpression('/Radio net follows\s+1\n/', $out);
+        self::assertMatchesRegularExpression('/Radio net posts and replies cleared\s+2\n/', $out);
         self::assertStringContainsString('Invite codes cleared of this account: 1. They stay spent.', $out);
 
         self::assertSame(array_fill_keys(array_keys($ashBefore), 0), $this->footprint($ash), 'Nothing of Ash is left.');
         self::assertSame($beaBefore, $this->footprint($bea), 'Bea is untouched.');
+        self::assertSame(2, $this->countRows("SELECT COUNT(*) FROM net_posts WHERE player_id IS NULL AND status = 'deleted' AND body = ''"), 'Ash\'s post and reply keep their places as the deleted line.');
         self::assertNotNull($this->players()->find($bea->id));
         self::assertSame($networkLimits, $this->countRows("SELECT COUNT(*) FROM rate_limits WHERE scope = 'reset-network'"), 'Counts kept per network stay.');
         self::assertSame($invites, $this->rows('invite_codes'), 'Invite codes are never deleted.');
@@ -153,7 +159,8 @@ final class PlayerCommandTest extends AccountTestCase
     /**
      * A player who signed up with an invite, confirmed, failed a login, logged in, asked for a
      * reset, ticked keep me logged in, was sent a fresh link, was named in a second sign-up and
-     * has a game day, with their starting gear, a story, a board and a boss run.
+     * has a game day, with their starting gear, a story, a board, a boss run, and a post on the net
+     * with a reply, a reaction and a seen mark, and a follow.
      *
      * @return array{Player, string} The player and their remember-me cookie value.
      */
@@ -181,6 +188,14 @@ final class PlayerCommandTest extends AccountTestCase
             "INSERT INTO player_runs (player_id, run_id, serial, status, step, started_at, updated_at) VALUES (?, 'bakalar', 1, 'open', 0, ?, ?)",
             [$player->id, '2026-12-03 15:00:00', '2026-12-03 15:00:00'],
         );
+
+        $posts = new Posts($this->db);
+        $cy = $this->players()->findByEmail('cy@example.com') ?? $this->makePlayer('cy@example.com', name: 'Cy');
+        $post = $posts->insert($player->id, null, null, 'A post.', bin2hex(random_bytes(16)), $this->now);
+        $reply = $posts->insert($player->id, $post, $player->id, 'A reply.', bin2hex(random_bytes(16)), $this->now);
+        $posts->setReaction($post, $player->id, 'ack', $this->now);
+        $posts->setFollow($player->id, $cy->id, true, $this->now);
+        $posts->markSeen($player->id, $reply, $this->now);
 
         return [$player, (new RememberTokens($this->db))->issue($player->id, $this->now)];
     }
@@ -210,6 +225,10 @@ final class PlayerCommandTest extends AccountTestCase
             [...Accounts::EMAIL_LIMIT_SCOPES, hash('sha256', EmailAddress::key($player->email))],
         );
         $counts['invite_codes'] = $this->countRows('SELECT COUNT(*) FROM invite_codes WHERE used_by = ?', [$player->id]);
+        foreach (['player_net', 'net_reactions', 'net_posts'] as $table) {
+            $counts[$table] = $this->countRows('SELECT COUNT(*) FROM ' . $table . ' WHERE player_id = ?', [$player->id]);
+        }
+        $counts['net_follows'] = $this->countRows('SELECT COUNT(*) FROM net_follows WHERE follower_id = ? OR followed_id = ?', [$player->id, $player->id]);
 
         return $counts;
     }

@@ -1,0 +1,22 @@
+{
+  "id": "about",
+  "note": "Placeholder. The real lines are in the private content repo. About, for Phase 5, prompt 3: intro, made_by, bonumark, contact and version, in order. version gets {version}. bonumark also shows at the bottom of the radio net from Phase 5, prompt 1. Each list holds one line.",
+  "speaker": "Sample about",
+  "lines": {
+    "intro": [
+      "Placeholder about line (intro)."
+    ],
+    "made_by": [
+      "Placeholder about line (made_by)."
+    ],
+    "bonumark": [
+      "Placeholder about line (bonumark)."
+    ],
+    "contact": [
+      "Placeholder about line (contact)."
+    ],
+    "version": [
+      "Placeholder about line (version): {version}."
+    ]
+  }
+}

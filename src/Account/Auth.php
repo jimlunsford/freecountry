@@ -65,6 +65,15 @@ final class Auth
     }
 
     /**
+     * The player player() already found logged in this request, or null. It never looks for one
+     * itself, so a page that didn't ask has none.
+     */
+    public function known(): ?Player
+    {
+        return $this->resolved ? $this->player : null;
+    }
+
+    /**
      * Log a player in on this device. The password was checked already.
      */
     public function login(Player $player, bool $remember, Request $request, \DateTimeInterface $now): void

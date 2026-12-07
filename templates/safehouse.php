@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /**
- * The safehouse: the stash, to stash an amount, take an amount out, or stash everything carried.
- * Under it the board with the day's jobs, and the second winds the player holds. Then Harlan's
- * corner: every briefing the player has had, to replay with no second drop, and every intel line
- * they have found, in order. The radio net and the rest come in Phase 5.
+ * The safehouse: the Radio net button under the status strip, with the number of new replies
+ * (decision 86), then the stash, to stash an amount, take an amount out, or stash everything
+ * carried. Under it the board with the day's jobs, and the second winds the player holds. Then
+ * Harlan's corner: every briefing the player has had, to replay with no second drop, and every intel
+ * line they have found, in order.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
@@ -45,6 +46,7 @@ $bodyHtml .= $view->render('partials/status', [
     'resetZone' => $resetZone,
     'secondsLeft' => $secondsLeft,
 ]);
+$bodyHtml .= $view->render('partials/net-button');
 if ($blocked !== null) {
     $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($reset)]);
 } else {

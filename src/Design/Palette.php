@@ -58,12 +58,13 @@ final class Palette
         ['color-threat-fill', 'color-line', 'Lit threat segment beside an unlit one'],
         ['color-threat-fill', 'color-bg', 'Lit threat segment against the page'],
         ['color-loot', 'color-line', 'Lit loot segment beside an unlit one'],
-        ['color-action-edge', 'color-surface', 'Picked choice edge and radio on a choice card'],
+        ['color-action-edge', 'color-surface', 'Picked choice edge and radio on a choice card, a picked reaction\'s edge and the new replies number\'s edge on the tab bar'],
         ['color-threat-fill', 'color-surface', 'Radio intercept edge and signal square'],
         ['color-player', 'color-surface', 'Level-up banner and second wind panel edges'],
-        ['color-loot', 'color-surface', 'Drop and board panel edges'],
+        ['color-loot', 'color-surface', 'Drop and board panel edges, and an event post\'s edge on the radio net'],
         ['color-text-muted', 'color-line', 'Lit neutral segment beside an unlit one'],
-        ['color-action-edge', 'color-surface-raised', 'Marker on the holding page chip'],
+        ['color-action-edge', 'color-surface-raised', 'Marker on the holding page chip, and the new replies number\'s edge on the Radio net button'],
+        ['color-text', 'color-action', 'Check mark on the player\'s own reaction'],
     ];
 
     /**

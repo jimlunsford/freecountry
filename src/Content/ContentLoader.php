@@ -26,7 +26,7 @@ use FreeCountry\Support\Files;
 final class ContentLoader
 {
     /** The format version this code understands. content.json must match. */
-    public const FORMAT = 4;
+    public const FORMAT = 5;
 
     public const MANIFEST = 'content.json';
 

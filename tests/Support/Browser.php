@@ -64,6 +64,16 @@ final class Browser
         return $this->send(new Request('POST', $path, [], $fields, [], $this->cookies, $this->ip));
     }
 
+    /**
+     * A form posted from another site: no CSRF token, the way a forged form arrives.
+     *
+     * @param array<string, string> $fields
+     */
+    public function postForged(string $path, array $fields = []): Response
+    {
+        return $this->send(new Request('POST', $path, [], $fields, [], $this->cookies, $this->ip));
+    }
+
     private function send(Request $request): Response
     {
         $app = ($this->makeApp)($this->session);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FreeCountry\Account;
 
 use FreeCountry\Database\Database;
+use FreeCountry\Database\Row;
 use FreeCountry\Support\Time;
 
 /**
@@ -21,6 +22,21 @@ final class Players
         $row = $this->db->fetchOne('SELECT * FROM players WHERE id = ?', [$id]);
 
         return $row === null ? null : Player::fromRow($row);
+    }
+
+    /**
+     * Players' names by id, in name order, up to a number of them. For the dev tools' pickers.
+     *
+     * @return array<int, string>
+     */
+    public function names(int $most): array
+    {
+        $names = [];
+        foreach ($this->db->fetchAll('SELECT id, name FROM players ORDER BY name LIMIT ?', [$most]) as $row) {
+            $names[Row::int($row, 'id')] = Row::string($row, 'name');
+        }
+
+        return $names;
     }
 
     public function findByEmail(string $email): ?Player

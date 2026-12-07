@@ -87,6 +87,23 @@ final class GameClock
     }
 
     /**
+     * When something happened, as the radio net shows it: "1432" on today's date, "Dec 5, 1432" on
+     * another date this year and "Dec 5, 2025, 1432" in another year. Dates are by the calendar in
+     * game time, not by the game day, so a post at 0200 shows as today's.
+     */
+    public function when(\DateTimeInterface $moment, \DateTimeInterface $now): string
+    {
+        $local = $this->inZone($moment);
+        $today = $this->inZone($now);
+
+        return match (true) {
+            $local->format('Y-m-d') === $today->format('Y-m-d') => $local->format('Hi'),
+            $local->format('Y') === $today->format('Y') => $local->format('M j, Hi'),
+            default => $local->format('M j, Y, Hi'),
+        };
+    }
+
+    /**
      * The zone's short name at that moment: "EST" in winter, "EDT" in summer.
      */
     public function zoneLabel(\DateTimeInterface $moment): string

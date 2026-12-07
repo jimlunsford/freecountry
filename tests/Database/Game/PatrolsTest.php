@@ -22,6 +22,8 @@ use FreeCountry\Game\Patrol\Refusal;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Net\EventPosts;
+use FreeCountry\Net\Posts;
 use FreeCountry\Tests\Support\AccountTestCase;
 use FreeCountry\Tests\Support\ScriptedDice;
 
@@ -46,6 +48,9 @@ final class PatrolsTest extends AccountTestCase
     private ScriptedDice $dice;
 
     private int $playerId;
+
+    /** Event posts on the net, for the tests of them: null leaves them out. */
+    private ?EventPosts $eventPosts = null;
 
     protected function setUp(): void
     {
@@ -241,6 +246,87 @@ final class PatrolsTest extends AccountTestCase
 
         self::assertSame(PatrolStatus::Won, $won->status);
         self::assertEquals(new LevelUp(3, 4), $won->levelUp);
+    }
+
+    public function testAWinThatCrossesAMarkPostsTheLevelUpOnTheNetOnce(): void
+    {
+        $picks = $this->postEvents();
+        $this->states()->setXp($this->playerId, 99, $this->now);
+        $this->startFight(Risk::Hunt, 'motor-rifleman');
+
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
+        $picks->then(7);
+        $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertSame([['level-up', 2]], $this->eventPosts($this->playerId), 'One post, with the level the banner shows.');
+        self::assertSame([[0, EventPosts::PICK_MAX]], $picks->asked, 'One roll picks its line.');
+        self::assertSame(7, $this->db->fetchValue('SELECT pick FROM net_posts WHERE player_id = ?', [$this->playerId]), 'Stored, so a reload shows the same line.');
+        self::assertSame('', $this->db->fetchValue('SELECT body FROM net_posts WHERE player_id = ?', [$this->playerId]));
+
+        // The resent form, a reload and the next read of the day post nothing more.
+        $this->assertRefused(Refusal::MoveStale, fn () => $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now));
+        $this->patrols()->latest($this->playerId);
+        $this->state();
+        self::assertCount(1, $this->eventPosts($this->playerId));
+        self::assertSame(0, $picks->left());
+    }
+
+    public function testAWinThatCrossesTwoMarksPostsOnceWithTheHigherLevel(): void
+    {
+        $picks = $this->postEvents();
+        $balance = $this->closeMarks();
+        $this->startFight(Risk::Hunt, 'motor-rifleman', balance: $balance);
+
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
+        $picks->then(0);
+        $this->patrols($balance)->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertSame([['level-up', 3]], $this->eventPosts($this->playerId));
+        self::assertSame(0, $picks->left());
+    }
+
+    public function testAWinThatCrossesNoMarkAndALossPostNothing(): void
+    {
+        $picks = $this->postEvents();
+        $this->startFight(Risk::Hunt, 'motor-rifleman');
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
+        $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        $this->states()->setXp($this->playerId, 99, $this->now);
+        $this->startFight(Risk::Hunt, 'motor-rifleman', serial: 1);
+        // Every shot misses, and the rifleman hits at the top swing until the player is down.
+        $this->dice->then(...array_merge(...array_fill(0, 10, [100, 1, 125])));
+        $lost = $this->patrols()->move($this->playerId, 2, 0, Move::FightItOut, $this->now);
+
+        self::assertSame(PatrolStatus::Lost, $lost->status);
+        self::assertSame([], $this->eventPosts($this->playerId));
+        self::assertSame([], $picks->asked, 'Nothing rolled for a post.');
+    }
+
+    public function testAPlayerWithEventPostsOffGetsNone(): void
+    {
+        $picks = $this->postEvents();
+        (new Posts($this->db))->setEventPosts($this->playerId, false, $this->now);
+        $this->states()->setXp($this->playerId, 99, $this->now);
+        $this->startFight(Risk::Hunt, 'motor-rifleman');
+
+        $this->dice->then(1, 125, 90, 1, 125, 1, 100, 1, 125, self::NO_DROP);
+        $won = $this->patrols()->move($this->playerId, 1, 0, Move::FightItOut, $this->now);
+
+        self::assertEquals(new LevelUp(1, 2), $won->levelUp, 'The level-up itself is the same.');
+        self::assertSame([], $this->eventPosts($this->playerId));
+        self::assertSame([], $picks->asked);
+    }
+
+    public function testLevelsFromBeforeThisDeployPostNothing(): void
+    {
+        $this->postEvents();
+        // XP earned under an earlier release: the level comes quietly at the next read, with no banner.
+        self::assertSame(1, $this->state()->level);
+        $this->db->execute('UPDATE player_state SET xp = 450, level = 1 WHERE player_id = ?', [$this->playerId]);
+
+        self::assertSame(3, $this->state()->level);
+        self::assertSame([], $this->eventPosts($this->playerId));
     }
 
     public function testACopWhoMovesFirstKeepsItThroughAReloadAndTheEnemyWaitsInRoundOne(): void
@@ -587,7 +673,20 @@ final class PatrolsTest extends AccountTestCase
             $this->logger,
             $this->stories($balance),
             $this->boards($this->states($balance), $balance),
+            eventPosts: $this->eventPosts,
         );
+    }
+
+    /**
+     * Turn event posts on for this test, with dice of their own, so the fights' scripts stay as they
+     * are. Returns those dice: script one roll for each post.
+     */
+    private function postEvents(): ScriptedDice
+    {
+        $picks = new ScriptedDice();
+        $this->eventPosts = new EventPosts($this->db, new Posts($this->db), Catalog::load(self::ROOT . '/config')->net(), $picks, $this->logger);
+
+        return $picks;
     }
 
     private function rules(): PatrolRules

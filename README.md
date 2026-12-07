@@ -15,7 +15,8 @@ invite-only sign-up, login and password reset, the core loop (the town, patrols 
 station, natural healing and the stash), gear and growth (levels to 10, weapons, armor and kit, drops,
 and Dutch's shop), and the story: invasion night, Harlan's briefings, the story events, the safehouse
 board's bounties, the second wind, the two boss runs and freed Columbus. Phase 4 was done Dec 6, 2026,
-in pull requests #13, #14, #15 and #16, with #6 and #7 in the content repo. Phase 5, Social, is next.
+in pull requests #13, #14, #15 and #16, with #6 and #7 in the content repo. Phase 5, Social, is in
+progress: the radio net, where players post, reply, react and follow, is built.
 The game will live at [freecountrygame.com](https://freecountrygame.com). The work in progress runs at
 [dev.freecountrygame.com](https://dev.freecountrygame.com).
 
@@ -28,6 +29,11 @@ Jim plans each step in a separate chat and hands Claude Code one prompt at a tim
 one pull request. Jim reviews it and tests it. When he says the review passed, Claude Code merges it
 with a merge commit. The prompts are saved in
 [docs/prompts/](docs/prompts/), and the rules every build session follows are in [CLAUDE.md](CLAUDE.md).
+
+A few pieces come from [Bonumark Stream](https://github.com/jimlunsford/bonumarkstream), Jim's own
+microblog software, rewritten for the game: the login throttle, the network key the rate limits use,
+and the radio net's posts, replies, paging and escaping. Each carries a comment naming its source file
+and version, and [docs/decisions.md](docs/decisions.md) lists them. Nothing is shared at run time.
 
 ## The stack, and why
 

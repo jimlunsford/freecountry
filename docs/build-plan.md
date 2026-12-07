@@ -217,13 +217,73 @@ each prompt built to them, and the simulator's results.
 
 ## Phase 5: Social
 
-- The radio net, a public feed with posts, replies and reactions. Text only.
-- Player profiles, with follow and block.
-- Leaderboards.
-- Moderation tools.
-- Settings and About.
+Three prompts, then the close-out:
 
-There are no direct messages and no player-vs-player fights. docs/decisions.md says why.
+1. The radio net: Writing Batch 4 saved as content (content format 5), the net's own screen, posts,
+   replies, reactions, follow and the Following tab, reply alerts, the slur and link filters, the
+   limits, posting after the first briefing, deleting your own posts, and event posts. In progress.
+2. Profiles, titles and leaderboards: the service-record profile, earned titles and the title picker,
+   Who's been around, and the Weekly and Fastest boards.
+3. Safety, Settings and About: report and block, Jim's moderation panel (the reports queue, mute, ban
+   and delete), Settings (event posts, email and password, log out, delete account) and About.
+4. The close-out, then v0.5.0.
+
+The net is text only. There are no direct messages and no player-vs-player fights. docs/decisions.md
+says why.
+
+### Decisions (Dec 6, 2026)
+
+Each number goes in the net section of config/balance.php when the code that uses it is built.
+docs/decisions.md has what each prompt built to them.
+
+- 68, Phase 4's Left for later list is closed, with nothing to build. The card before each boss isn't a
+  gap: the batch's fifth card was only the fight. The Hunter's three board jobs were settled by decision
+  60. A hurt player at invasion night can only be an account made before Phase 4's first deploy.
+- 69, two leaderboards. Weekly ranks XP earned this week and resets Monday at 0400. Fastest ranks the
+  days from enlisting to freeing Columbus, kept for good.
+- 70, replies sit one level deep under a post, oldest first. No replies to replies.
+- 71, reactions are a small set of radio-style words, approved in Writing Batch 4.
+- 72, titles are earned at story milestones and built per town. In Columbus: one for each boss beaten
+  and one for freeing Columbus. Each new town adds its own. A player keeps every title they've earned
+  and picks one to show after their name.
+- 73, posts and replies run up to 280 characters. A player sends at most one post or reply every 30
+  seconds, and 50 a game day, counted together.
+- 74, everyone can read, react and follow from the start. Posting and replying open once the player has
+  had Harlan's first briefing, at level 2.
+- 75, Jim can mute a player for 24 hours, 7 days or 30 days. A muted player can still read and play but
+  can't post, reply or react. A ban is for good.
+- 76, each leaderboard shows the top 25, plus the player's own rank and number when they're not in it.
+- 77, Writing Batch 4 is approved. A ban is for the whole game: a banned account can't log in. About
+  doesn't say how the game is built; the README does.
+- 78, reply alerts: a number on the Safehouse tab shows new replies under the player's posts. Tapping
+  through shows them, and the number clears once they're seen. No email or push.
+- 79, the net carries no links. A post or reply that holds a web address doesn't go out, and the player
+  is told why.
+- 80, no editing. To fix a post or reply, the player deletes it and posts again, so a report always
+  shows what was said.
+- 81, one reaction per player per post or reply. Tapping another word moves it, so each count is the
+  number of players who reacted.
+- 82, Fastest counts game days, 0400 to 0400, with the enlisting day as day 1. Tied players share a rank
+  and are listed in the order they freed Columbus.
+- 83, when three different players report a post or reply, everyone else stops seeing it until Jim
+  restores or removes it. Its author is told it's hidden until the moderator looks.
+- 84, a ban hides everything the player posted, replied and reacted, at once. Their posts show as
+  removed by the moderator, and all of it stays on Jim's panel as the record. A banned player drops off
+  both leaderboards.
+- 85, deleting an account: players stop seeing all of it at once, and the player drops off both
+  leaderboards. Posts or replies that were reported or hidden stay on Jim's panel as the record.
+  Everything else is deleted.
+- 86, the net has its own screen. A Radio net button near the top of the Safehouse opens it and shows
+  the same reply number as the tab. The Bonumark line moves from the Safehouse to the bottom of the
+  net's screen. The Safehouse keeps its stash, board, second winds, Harlan's corner and intel.
+
+### Decision 87 (Dec 6, 2026)
+
+- 87, the slur filter checks a post or reply on the net a word at a time. A space between two words is
+  a break. Each word is checked on its own, with the separators inside it taken out and the number
+  swaps undone. A run of three or more single letters split by spaces or separators joins into one
+  word first, so letters spaced out one at a time are still caught. whole_word terms work as before,
+  and player names keep their matching.
 
 ## Phase 6: Polish
 
@@ -240,6 +300,9 @@ The live site opens to outside players after the first build. Before it does:
   header it adds to every email.
 - Tighten DMARC for freecountrygame.com past p=none.
 - Add Google's DKIM for freecountrygame.com.
+- The Privacy page says reported posts are kept after a ban or a deleted account (decision 85).
+- Fill the real slur list (filters/slurs.json) in the content repo before outside players. It's empty
+  now.
 
 ## Later, after the first build
 

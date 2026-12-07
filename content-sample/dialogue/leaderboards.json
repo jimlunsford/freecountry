@@ -1,0 +1,25 @@
+{
+  "id": "leaderboards",
+  "note": "Placeholder. The real lines are in the private content repo. The leaderboards, for Phase 5, prompt 2. your_rank gets {rank}, {total} and {value}. Each list holds one line.",
+  "speaker": "Sample leaderboards",
+  "lines": {
+    "weekly": [
+      "Sample board (weekly)"
+    ],
+    "weekly_about": [
+      "Placeholder leaderboard line (weekly_about)."
+    ],
+    "fastest": [
+      "Sample board (fastest)"
+    ],
+    "fastest_about": [
+      "Placeholder leaderboard line (fastest_about)."
+    ],
+    "fastest_empty": [
+      "Placeholder leaderboard line (fastest_empty)."
+    ],
+    "your_rank": [
+      "Placeholder leaderboard line (your_rank): {rank} of {total}, {value}."
+    ]
+  }
+}

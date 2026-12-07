@@ -9,11 +9,15 @@ use FreeCountry\Game\Board\BoardRules;
 use FreeCountry\Game\Catalog;
 use FreeCountry\Game\Combat\LogLine;
 use FreeCountry\Game\Story\StoryBook;
+use FreeCountry\Net\Moment;
+use FreeCountry\Net\NetBook;
+use FreeCountry\Net\NetRules;
 
 /**
  * What the game needs from a content folder, beyond the format: the files and line lists it
  * reads, events that match the game logic in config/events.php and config/story.php, gear files
- * that match the ids in config/gear.php and config/story.php, and the story path's scene cards.
+ * that match the ids in config/gear.php and config/story.php, the story path's scene cards, and the
+ * radio net's files, with a list for each id in config/net.php.
  *
  * bin/content-check runs this after the format check. The deploy runs bin/content-check on the
  * private content, so content that lacks something the game reads never goes live.
@@ -93,7 +97,88 @@ final class ContentContract
     public const ENEMY_LINES = ['card', 'contact', 'attack', 'down'];
 
     /** The only placeholders the game fills in, written in braces: {dmg}. */
-    public const PLACEHOLDERS = ['enemy', 'dmg', 'heal', 'cost', 'hp', 'xp', 'supplies', 'count'];
+    public const PLACEHOLDERS = [
+        'enemy', 'dmg', 'heal', 'cost', 'hp', 'xp', 'supplies', 'count',
+        'name', 'level', 'date', 'time', 'reason', 'rank', 'total', 'value', 'title', 'background', 'wins',
+        'losses', 'days', 'version',
+    ];
+
+    /**
+     * The radio net's own lines (Writing Batch 4): the write box and its button, the empty tabs, the
+     * line before the first briefing, why a post was refused, and what shows in place of a post
+     * that is deleted, removed or hidden. None gets a placeholder.
+     */
+    public const RADIO_NET = 'radio-net';
+
+    public const RADIO_NET_LINES = [
+        'write_box', 'send', 'all_empty', 'following_empty', 'before_briefing', 'too_long', 'too_fast', 'day_limit',
+        'slur', 'link', 'deleted', 'removed', 'hidden',
+    ];
+
+    /** The reactions' words: a list for each reaction in config/net.php, named by its id. */
+    public const REACTIONS = 'reactions';
+
+    /**
+     * The titles: for each title in config/net.php, its name in the list named by its id, and its card
+     * line in the list named with _card after it (NetBook::CARD).
+     */
+    public const TITLES = 'titles';
+
+    /**
+     * The event posts: a list for each kind in config/net.php. The game picks one line at random and
+     * fills in {name}, and {level} in a level-up's.
+     */
+    public const EVENT_POSTS = 'event-posts';
+
+    /**
+     * Report and block: a list for each report reason in config/net.php, then these, with what the
+     * game fills in each.
+     */
+    public const REPORTS = 'reports';
+
+    public const REPORT_FILLS = ['sent' => [], 'block_ask' => ['name'], 'block_done' => ['name']];
+
+    /**
+     * The rest of the radio net's files from Writing Batch 4, with what the game fills in each list.
+     * Phase 5, prompts 2 and 3 show most of them: the mute and ban lines, the leaderboards, the
+     * profile, Settings and About. The settings file holds a heading and a line for each section:
+     * see SETTINGS_SECTIONS.
+     */
+    public const NET_FILLS = [
+        'moderation' => ['muted' => ['date', 'time', 'reason'], 'banned' => []],
+        'leaderboards' => [
+            'weekly' => [],
+            'weekly_about' => [],
+            'fastest' => [],
+            'fastest_about' => [],
+            'fastest_empty' => [],
+            'your_rank' => ['rank', 'total', 'value'],
+        ],
+        'profile' => [
+            'name_title' => ['name', 'title'],
+            'level_background' => ['level', 'background'],
+            'enlisted' => ['date'],
+            'record' => ['wins', 'losses'],
+            'freed' => ['days'],
+            'follow' => [],
+            'following' => [],
+        ],
+        'about' => ['intro' => [], 'made_by' => [], 'bonumark' => [], 'contact' => [], 'version' => ['version']],
+    ];
+
+    /** The profile file: its follow button, and the same button once the player follows. */
+    public const PROFILE = 'profile';
+
+    /** About: its bonumark line also shows at the bottom of the radio net (decision 86). */
+    public const ABOUT = 'about';
+
+    /**
+     * The Settings file holds, for each section, its heading in the list named with _heading after
+     * the section, and its line in the list named by the section. None gets a placeholder.
+     */
+    public const SETTINGS = 'settings';
+
+    public const SETTINGS_SECTIONS = ['title', 'event_posts', 'blocked', 'email_password', 'log_out', 'delete_account'];
 
     /** What the game fills in the result headlines. Only a win has XP and supplies to show. */
     public const AFTER_THE_FIGHT_FILLS = [
@@ -151,6 +236,7 @@ final class ContentContract
                 ...self::storyProblems($content, $catalog),
                 ...self::missing($content, 'filters', self::FILTERS),
                 ...self::dialogueProblems($content, $catalog),
+                ...self::netProblems($content, $catalog->net()),
                 ...self::eventProblems($content, $catalog),
                 ...self::gearProblems($content, $catalog),
                 ...self::placeholderProblems($content, $catalog),
@@ -175,8 +261,100 @@ final class ContentContract
         foreach (self::storyFills($catalog->story()) as $id => $lists) {
             $files[$id] = array_keys($lists);
         }
+        foreach (self::netFills($catalog->net()) as $id => $lists) {
+            $files[$id] = array_keys($lists);
+        }
 
         return $files;
+    }
+
+    /**
+     * The radio net's dialogue files, with what the game fills in each list: the net's own lines, a
+     * list for each id config/net.php gives the reactions, titles, event posts and report reasons,
+     * and the rest of Writing Batch 4. Empty when there is no net.
+     *
+     * @return array<string, array<string, list<string>>>
+     */
+    public static function netFills(NetBook $net): array
+    {
+        if ($net->isEmpty()) {
+            return [];
+        }
+
+        $files = [self::RADIO_NET => array_fill_keys(self::RADIO_NET_LINES, [])];
+        foreach ($net->reactions as $id) {
+            $files[self::REACTIONS][NetBook::listName($id)] = [];
+        }
+        foreach (array_keys($net->titles) as $id) {
+            $files[self::TITLES][NetBook::listName($id)] = [];
+            $files[self::TITLES][NetBook::listName($id) . NetBook::CARD] = [];
+        }
+        foreach ($net->eventKinds as $kind) {
+            $files[self::EVENT_POSTS][$kind->lines()] = $kind->when === Moment::LevelUp ? ['name', 'level'] : ['name'];
+        }
+        foreach ($net->reportReasons as $id) {
+            $files[self::REPORTS][NetBook::listName($id)] = [];
+        }
+        $files[self::REPORTS] = ($files[self::REPORTS] ?? []) + self::REPORT_FILLS;
+        foreach (self::SETTINGS_SECTIONS as $section) {
+            $files[self::SETTINGS][$section . '_heading'] = [];
+            $files[self::SETTINGS][$section] = [];
+        }
+
+        return $files + self::NET_FILLS;
+    }
+
+    /**
+     * The radio net's files hold only the lists the game reads, so a list config/net.php doesn't
+     * name never sits unseen, and every list but the event posts' holds one line: the game shows it
+     * as written, as a button's word, a title, a reason or a line. The event posts' lists hold the
+     * lines the game picks from. Lists the files lack are reported with the other dialogue.
+     *
+     * @return list<string>
+     */
+    private static function netProblems(ContentLoader $content, NetBook $net): array
+    {
+        $problems = [];
+        $present = $content->ids('dialogue');
+        foreach (self::netFills($net) as $id => $lists) {
+            if (!in_array($id, $present, true)) {
+                continue;
+            }
+            foreach ($content->dialogue($id)['lines'] as $key => $lines) {
+                if (!array_key_exists($key, $lists)) {
+                    $problems[] = sprintf('dialogue/%s.json: the game reads no "%s" list, so it would never show. The lists named by ids come from config/net.php.', $id, $key);
+                } elseif ($id !== self::EVENT_POSTS && count($lines) !== 1) {
+                    $problems[] = sprintf('dialogue/%s.json "%s": holds %d lines. The game shows this list as written, so it holds one line.', $id, $key, count($lines));
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * The net's lines that name its numbers say them: too_long the longest post, too_fast the wait
+     * between two, and day_limit how many a game day, as config/balance.php has them. Run it on a
+     * folder that passed problems().
+     *
+     * @return list<string>
+     */
+    public static function netNumberProblems(ContentLoader $content, NetRules $rules): array
+    {
+        $problems = [];
+        try {
+            foreach (['too_long' => ['max_length', $rules->maxLength], 'too_fast' => ['wait_seconds', $rules->waitSeconds], 'day_limit' => ['per_day', $rules->perDay]] as $list => [$key, $number]) {
+                foreach ($content->dialogueLines(self::RADIO_NET, $list) as $line) {
+                    if (preg_match('/(?<!\d)' . $number . '(?!\d)/', $line) !== 1) {
+                        $problems[] = sprintf('dialogue/%s.json "%s": config/balance.php has net.%s at %d, so the line needs %d. It says "%s".', self::RADIO_NET, $list, $key, $number, $number, $line);
+                    }
+                }
+            }
+        } catch (ContentException $exception) {
+            $problems[] = $exception->getMessage();
+        }
+
+        return $problems;
     }
 
     /**
@@ -345,7 +523,7 @@ final class ContentContract
             $files[$id] = $enemy;
         }
 
-        return $files + self::storyFills($catalog->story());
+        return $files + self::storyFills($catalog->story()) + self::netFills($catalog->net());
     }
 
     /**

@@ -26,6 +26,7 @@ use FreeCountry\Game\Patrol\PatrolStatus;
 use FreeCountry\Game\Patrol\Risk;
 use FreeCountry\Game\PlayerState;
 use FreeCountry\Game\PlayerStates;
+use FreeCountry\Net\EventPosts;
 use FreeCountry\Support\Logger;
 use FreeCountry\Support\Time;
 
@@ -54,7 +55,8 @@ use FreeCountry\Support\Time;
  * the same transaction, once: the boss's XP and supplies, with the hunter's share, the level-up if it
  * crosses a mark, the boss gear into the pack, or waiting while the pack is full, a second wind
  * (Boards::windFromBoss()), and the boss's flag: "Bakalar beaten" opens the last set, and City Hall
- * beaten frees Columbus. A reload or a replay pays nothing.
+ * beaten frees Columbus. The level-up and the win post on the radio net (EventPosts), the net locked
+ * last. A reload or a replay pays nothing and posts nothing.
  *
  * Every action runs in one transaction. It locks the player's day first (PlayerStates::lock(), which
  * locks their patrols, their run and their gear with it), then their latest patrol, their run, their
@@ -77,6 +79,7 @@ final class BossRuns
         private readonly Catalog $catalog,
         private readonly Combat $combat,
         private readonly Logger $logger,
+        private readonly ?EventPosts $eventPosts = null,
     ) {
     }
 
@@ -552,6 +555,12 @@ final class BossRuns
         $this->stories->save($this->rules()->isFirstRun($run) ? $story->with(bakalarBeaten: true) : $story->with(cityHallBeaten: true), $now);
         [$state, $board] = $this->boards->count($state, $this->tally($run, $next->fight ?? throw new \LogicException('A win needs its fight.')), $now);
         $wind = $this->boards->windFromBoss($state->playerId, $state->gameDay, $now);
+
+        // The net locks last, after the board: the level-up's post, then the win's.
+        if ($levelUp !== null) {
+            $this->eventPosts?->levelUp($state->playerId, $levelUp, $now);
+        }
+        $this->eventPosts?->runWon($state->playerId, $run->id, $now);
 
         return [$state, $next->with(
             $now,

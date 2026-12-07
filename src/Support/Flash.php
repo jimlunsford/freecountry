@@ -20,6 +20,9 @@ final class Flash
     /** Results are kept under this prefix and their name. */
     private const RESULT = 'flash_result.';
 
+    /** Text is kept under this prefix and its name. */
+    private const TEXT = 'flash_text.';
+
     public function __construct(private readonly SessionStore $session)
     {
     }
@@ -102,5 +105,28 @@ final class Flash
         }
 
         return $result;
+    }
+
+    /**
+     * Text carried to the next page, like a refused post kept in its box so nothing typed is lost.
+     */
+    public function setText(string $name, string $text): void
+    {
+        $this->session->set(self::TEXT . $name, $text);
+    }
+
+    /**
+     * The waiting text with this name, once. Reading it removes it.
+     */
+    public function takeText(string $name): ?string
+    {
+        $text = $this->session->get(self::TEXT . $name);
+        if ($text === null) {
+            return null;
+        }
+
+        $this->session->remove(self::TEXT . $name);
+
+        return is_string($text) ? $text : null;
     }
 }

@@ -1,0 +1,16 @@
+{
+  "id": "reactions",
+  "note": "Placeholder. The real lines are in the private content repo. The reactions, for Phase 5, prompt 1: a list for each in config/net.php, in its order. Each list holds one line.",
+  "speaker": "Sample reactions",
+  "lines": {
+    "ack": [
+      "Sample ack"
+    ],
+    "cheer": [
+      "Sample cheer"
+    ],
+    "support": [
+      "Sample support"
+    ]
+  }
+}

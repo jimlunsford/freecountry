@@ -173,7 +173,47 @@ final class ViewTest extends TestCase
         self::assertSame($level, ob_get_level());
     }
 
-    private function view(bool $development = false): View
+    public function testTheSafehouseTabShowsTheNewReplyNumberWithWordsAfterItsName(): void
+    {
+        $asked = 0;
+        $view = $this->view(netAlerts: static function () use (&$asked): int {
+            $asked++;
+
+            return 3;
+        });
+
+        $html = $view->render('partials/tabbar', ['activeTab' => 'town']);
+        self::assertStringContainsString('<span class="count tabbar__count" aria-hidden="true">3</span>', $html);
+        self::assertMatchesRegularExpression('#<span>Safehouse<span class="sr-only">, 3 new replies</span></span>#', $html, 'The words come after the name.');
+        $view->render('partials/tabbar', ['activeTab' => 'town']);
+        self::assertSame(1, $asked, 'One query a page.');
+
+        $one = $this->view(netAlerts: static fn (): int => 1)->render('partials/tabbar', ['activeTab' => 'town']);
+        self::assertStringContainsString('<span class="sr-only">, 1 new reply</span>', $one);
+        $many = $this->view(netAlerts: static fn (): int => 250)->render('partials/tabbar', ['activeTab' => 'town']);
+        self::assertStringContainsString('aria-hidden="true">99+</span>', $many);
+        self::assertStringContainsString('<span class="sr-only">, 250 new replies</span>', $many);
+    }
+
+    public function testNoNumberWithoutNewRepliesOrAPlayer(): void
+    {
+        foreach ([$this->view(), $this->view(netAlerts: static fn (): int => 0)] as $view) {
+            $html = $view->render('partials/tabbar', ['activeTab' => 'safehouse']);
+            self::assertStringNotContainsString('tabbar__count', $html);
+            self::assertStringNotContainsString('new repl', $html);
+        }
+    }
+
+    public function testPostTextIsEscapedWithItsLineBreaksKept(): void
+    {
+        self::assertSame("&lt;b&gt;Hi&lt;/b&gt; &amp; {name}<br>\nNext line", $this->view()->postText("<b>Hi</b> & {name}\nNext line"));
+        self::assertSame('**not bold** [no](link)', $this->view()->postText('**not bold** [no](link)'), 'No Markdown.');
+    }
+
+    /**
+     * @param (\Closure(): int)|null $netAlerts
+     */
+    private function view(bool $development = false, ?\Closure $netAlerts = null): View
     {
         $root = (string) realpath(self::ROOT);
         $assets = new Assets($root . '/public');
@@ -185,6 +225,7 @@ final class ViewTest extends TestCase
             new Csrf(new ArraySessionStore()),
             new GameClock('America/New_York', '0400'),
             $development,
+            $netAlerts,
         );
     }
 }

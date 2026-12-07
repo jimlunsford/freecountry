@@ -16,8 +16,14 @@ use FreeCountry\Database\Database;
  * - their latest patrol, and their gear, worn and packed
  * - their story: invasion night, the briefings they have had and the story events they have found
  * - their safehouse board: the day's job progress, full-board days and second winds
+ * - on the radio net: their reactions, the reactions to their posts and replies, their follows both
+ *   ways, and their own row (their seen mark and their event posts setting)
  * - every login attempt made with their email, from any network
  * - every rate-limit count kept against their email (Accounts::EMAIL_LIMIT_SCOPES)
+ *
+ * Their posts and replies on the net become the deleted line: their words and their name go, and
+ * each row keeps its place, so other players' replies stay where they were. Prompt 3 keeps reported
+ * or hidden posts for the moderator's record (decision 85).
  *
  * The invite code they signed up with stays spent, so it can't be used again. Its link to the
  * account is cleared, and bin/invite list shows "(account deleted)".
@@ -43,6 +49,7 @@ final class PlayerDeletion
         'player_board',
         'player_bounties',
         'player_runs',
+        'player_net',
     ];
 
     public function __construct(private readonly Database $db)
@@ -67,6 +74,18 @@ final class PlayerDeletion
             foreach (self::PLAYER_TABLES as $table) {
                 $removed[$table] = $db->execute('DELETE FROM ' . $table . ' WHERE player_id = ?', [$player->id]);
             }
+
+            // The net: their reactions and the reactions to their posts, their follows both ways, and
+            // their posts and replies as the deleted line, with nothing of theirs left in them.
+            $removed['net_reactions'] = $db->execute('DELETE FROM net_reactions WHERE player_id = ?', [$player->id])
+                + $db->execute('DELETE r FROM net_reactions r JOIN net_posts p ON p.id = r.post_id WHERE p.player_id = ?', [$player->id]);
+            $removed['net_follows'] = $db->execute('DELETE FROM net_follows WHERE follower_id = ? OR followed_id = ?', [$player->id, $player->id]);
+            $removed['net_posts'] = $db->execute(
+                "UPDATE net_posts SET player_id = NULL, event = NULL, pick = NULL, level = NULL, body = '', form_id = NULL, status = 'deleted',"
+                . ' deleted_at = COALESCE(deleted_at, UTC_TIMESTAMP()) WHERE player_id = ?',
+                [$player->id],
+            );
+            $db->execute('UPDATE net_posts SET parent_player_id = NULL WHERE parent_player_id = ?', [$player->id]);
 
             $removed['login_attempts'] = (new LoginThrottle($db))->forget($player->email);
 

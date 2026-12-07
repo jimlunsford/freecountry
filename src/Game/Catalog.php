@@ -9,11 +9,12 @@ use FreeCountry\Game\Gear\GearSpec;
 use FreeCountry\Game\Gear\KitKind;
 use FreeCountry\Game\Gear\Slot;
 use FreeCountry\Game\Story\StoryBook;
+use FreeCountry\Net\NetBook;
 
 /**
- * The game logic for enemies, patrol events, gear and the story path, by id, read from
- * config/enemies.php, config/events.php, config/gear.php and config/story.php. The rules for each
- * file are in its header.
+ * The game logic for enemies, patrol events, gear, the story path and the radio net, by id, read from
+ * config/enemies.php, config/events.php, config/gear.php, config/story.php and config/net.php. The
+ * rules for each file are in its header.
  *
  * The files are checked when they load, and every problem is reported at once. The words that
  * go with each id live in the content folder. bin/content-check checks that the two agree.
@@ -27,6 +28,8 @@ final class Catalog
     public const GEAR_FILE = 'gear.php';
 
     public const STORY_FILE = StoryBook::FILE;
+
+    public const NET_FILE = NetBook::FILE;
 
     /** Effects that take a size: "small" or "medium". */
     private const SIZED_EFFECTS = ['gain_supplies', 'lose_supplies', 'gain_health', 'lose_health'];
@@ -47,11 +50,12 @@ final class Catalog
         private readonly array $gear,
         private readonly array $gearItems,
         private readonly StoryBook $story,
+        private readonly NetBook $net,
     ) {
     }
 
     /**
-     * Load the four files from a folder, normally the project's config/.
+     * Load the five files from a folder, normally the project's config/.
      */
     public static function load(string $configDir): self
     {
@@ -60,6 +64,7 @@ final class Catalog
             self::read($configDir . '/' . self::EVENTS_FILE),
             self::read($configDir . '/' . self::GEAR_FILE),
             self::read($configDir . '/' . self::STORY_FILE),
+            self::read($configDir . '/' . self::NET_FILE),
         );
     }
 
@@ -68,8 +73,9 @@ final class Catalog
      * @param array<array-key, mixed> $events The array config/events.php returns.
      * @param array<array-key, mixed> $gear The array config/gear.php returns.
      * @param array<array-key, mixed> $story The array config/story.php returns, or [] for no story.
+     * @param array<array-key, mixed> $net The array config/net.php returns, or [] for no net.
      */
-    public static function fromArrays(array $enemies, array $events, array $gear = [], array $story = []): self
+    public static function fromArrays(array $enemies, array $events, array $gear = [], array $story = [], array $net = []): self
     {
         $problems = [];
         $enemyList = self::enemiesFrom($enemies, $problems);
@@ -77,12 +83,13 @@ final class Catalog
         $gearItems = [];
         $gearList = self::gearFrom($gear, $gearItems, $problems);
         $storyBook = $story === [] ? StoryBook::none() : self::storyFrom($story, $enemyList, $eventList, array_keys($gearItems), $problems);
+        $netBook = $net === [] ? NetBook::none() : NetBook::from($net, array_keys($storyBook->runs), $problems);
 
         if ($problems !== [] || $enemyList === [] || $eventList === []) {
             throw new CatalogException(implode("\n", $problems));
         }
 
-        return new self($enemyList, $eventList, $gearList, $gearItems, $storyBook);
+        return new self($enemyList, $eventList, $gearList, $gearItems, $storyBook, $netBook);
     }
 
     /**
@@ -120,6 +127,14 @@ final class Catalog
     public function story(): StoryBook
     {
         return $this->story;
+    }
+
+    /**
+     * The radio net's logic, from config/net.php.
+     */
+    public function net(): NetBook
+    {
+        return $this->net;
     }
 
     /**
