@@ -4,7 +4,8 @@ Read this file first, every time. Then read docs/decisions.md and docs/build-pla
 
 Free Country is a free-to-play, phone-first browser game in the tradition of Legend of the Green Dragon.
 A coalition has invaded the United States. The player is a local in Columbus, Indiana, who joins the
-resistance. One daily reset at 0400 Eastern. It's a Phoenix 2:33 LLC game made by Jim Lunsford.
+resistance. One daily reset at 0400 Eastern. It's a Phoenix 2:33 LLC Project by Jim Lunsford.
+Jim holds the copyright: every notice and credit line follows jimlunsford/hq's STANDARD.md, Copyright Notices.
 Live site: freecountrygame.com. Dev site: dev.freecountrygame.com.
 
 Jim directs the build from a separate planning chat. Claude Code builds. Jim tests and reviews.
