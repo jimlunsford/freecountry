@@ -52,7 +52,7 @@ final class HoldingPageTest extends TestCase
             "Copyright \u{00A9} 2026 Jim Lunsford. All rights reserved.",
             'A Phoenix 2:33 LLC Project.',
         ], $text);
-        self::assertSame(2, (int) $xpath->evaluate('count(//footer/p)'));
+        self::assertSame(2.0, $xpath->evaluate('count(//footer/p)'));
     }
 
     public function testThemeColorMatchesThePageBackground(): void
