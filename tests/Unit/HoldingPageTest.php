@@ -42,17 +42,17 @@ final class HoldingPageTest extends TestCase
 
     public function testItReadsTheCopyrightLineThenTheCreditLine(): void
     {
-        $lines = $this->xpath($this->page())->query('//footer/p');
-        self::assertNotFalse($lines);
-        $text = [];
-        foreach ($lines as $line) {
-            $text[] = trim((string) preg_replace('/\s+/', ' ', $line->textContent));
-        }
+        $xpath = $this->xpath($this->page());
+        $text = [
+            $xpath->evaluate('normalize-space(//footer/p[1])'),
+            $xpath->evaluate('normalize-space(//footer/p[2])'),
+        ];
 
         self::assertSame([
             "Copyright \u{00A9} 2026 Jim Lunsford. All rights reserved.",
             'A Phoenix 2:33 LLC Project.',
         ], $text);
+        self::assertSame(2, (int) $xpath->evaluate('count(//footer/p)'));
     }
 
     public function testThemeColorMatchesThePageBackground(): void
