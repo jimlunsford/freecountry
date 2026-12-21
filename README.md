@@ -154,7 +154,7 @@ lists its options. The latest results are in [docs/decisions.md](docs/decisions.
 
 ## Credits
 
-Free Country is a [Phoenix 2:33 LLC](https://phoenix233.com) game by
+A [Phoenix 2:33 LLC](https://phoenix233.com) Project by
 [Jim Lunsford](https://jimlunsford.com).
 
 Fonts: Barlow, Barlow Condensed and JetBrains Mono, under the SIL Open Font License 1.1. Each
@@ -165,7 +165,7 @@ its license, in [resources/common-passwords/](resources/common-passwords/).
 
 ## Copyright
 
-Copyright 2026 Phoenix 2:33 LLC. All rights reserved.
+Copyright © 2026 Jim Lunsford. All rights reserved.
 
 The code is public so anyone can read it. It is not open source: no license is granted to copy,
 change or reuse it.

@@ -55,7 +55,8 @@ $hasTabbar = $activeTab !== null;
 <?php else: ?>
       <p>Free. Plays in your browser.</p>
 <?php endif ?>
-      <p><a class="footer-owner" href="https://phoenix233.com">&copy; Phoenix 2:33 LLC</a></p>
+      <p>Copyright &copy; 2026 <a class="footer-owner" href="https://jimlunsford.com">Jim Lunsford</a>. All rights reserved.</p>
+      <p>A <a class="footer-owner" href="https://phoenix233.com">Phoenix 2:33 LLC</a> Project.</p>
 <?php if ($view->isDevelopment()): ?>
       <p>Development mode. <a href="/styleguide">Style guide</a></p>
 <?php endif ?>

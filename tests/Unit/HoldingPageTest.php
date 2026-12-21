@@ -36,8 +36,23 @@ final class HoldingPageTest extends TestCase
         }
 
         self::assertArrayHasKey('https://github.com/jimlunsford/freecountry', $links);
-        self::assertSame("\u{00A9} Phoenix 2:33 LLC", $links['https://phoenix233.com'] ?? null);
-        self::assertSame('A game by Jim Lunsford', $links['https://jimlunsford.com'] ?? null);
+        self::assertSame('Phoenix 2:33 LLC', $links['https://phoenix233.com'] ?? null);
+        self::assertSame('Jim Lunsford', $links['https://jimlunsford.com'] ?? null);
+    }
+
+    public function testItReadsTheCopyrightLineThenTheCreditLine(): void
+    {
+        $xpath = $this->xpath($this->page());
+        $text = [
+            $xpath->evaluate('normalize-space(//footer/p[1])'),
+            $xpath->evaluate('normalize-space(//footer/p[2])'),
+        ];
+
+        self::assertSame([
+            "Copyright \u{00A9} 2026 Jim Lunsford. All rights reserved.",
+            'A Phoenix 2:33 LLC Project.',
+        ], $text);
+        self::assertSame(2.0, $xpath->evaluate('count(//footer/p)'));
     }
 
     public function testThemeColorMatchesThePageBackground(): void
