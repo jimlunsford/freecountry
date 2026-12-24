@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * A fight's moves as big buttons, in one form. Attack leads, four moves share two columns, and
- * Fight it out sits apart at the bottom.
+ * Fight it out sits apart at the bottom. Attack is rust. When only one move is on, as in the guided
+ * fight, that one is.
  *
  * The form posts to $action with $fields: a patrol's serial and the round, or the story's, so a
  * resent form or a second tab can't play a round twice. A move that can't be played now, like

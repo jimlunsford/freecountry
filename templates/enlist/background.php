@@ -18,7 +18,7 @@ $error = $errors['background'] ?? null;
 ?>
 <section class="scr scr--door scr--pick">
 <?= $view->render('partials/door', [
-    'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
+    'tag' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Your background',
 ]) ?>
   <div class="scr__day">

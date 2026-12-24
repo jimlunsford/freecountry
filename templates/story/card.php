@@ -7,7 +7,7 @@ declare(strict_types=1);
  * paragraphs, with the player's background line when the card has one, and its buttons.
  *
  * @var \FreeCountry\View\View $view
- * @var string $kicker Where the player is, like "2 of 7".
+ * @var string $progress How far along the player is, on the picture, like "2 of 7".
  * @var string $heading
  * @var string $art
  * @var string $artAlt
@@ -22,7 +22,7 @@ declare(strict_types=1);
 
 ?>
 <div class="scr scr--card">
-  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => ['Live', $kicker], 'feed' => 'Feed 00', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => true, 'spoken' => $kicker]) ?>
+  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => ['Live', $progress], 'feed' => 'Feed 00', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => true, 'spoken' => $progress]) ?>
   <div class="scr__day">
     <div class="tells">
 <?php foreach ($paragraphs as $paragraph): ?>

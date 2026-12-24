@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 ?>
 <article class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Free Country', 'heading' => 'Terms']) ?>
+<?= $view->render('partials/door', ['tag' => 'Free Country', 'heading' => 'Terms']) ?>
   <div class="scr__day prose">
   <p>Free Country is in development. Sign-up is by invite only while we build it. These are short terms for that time. Full terms will be posted here before sign-up opens to everyone.</p>
   <h2>The basics</h2>

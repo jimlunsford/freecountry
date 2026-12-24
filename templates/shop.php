@@ -91,8 +91,8 @@ $buyButtons = static function (Offer $offer) use ($state, $inventory, $blocked, 
     return $buttons;
 };
 
-// One item on the shelf, with its price, what wearing it would change, and its buttons.
-$shelfItem = static fn (Offer $offer, string $note): string => $view->render('partials/piece', [
+// One item on the shelf, for partials/piece: its price, what wearing it would change, and its buttons.
+$piece = static fn (Offer $offer, string $note): array => [
     'item' => $offer->item,
     'text' => $text,
     'headingLevel' => 3,
@@ -100,7 +100,7 @@ $shelfItem = static fn (Offer $offer, string $note): string => $view->render('pa
     'note' => $note,
     'changes' => $text->changes($state->stats, $offer->item),
     'buttons' => $buyButtons($offer),
-]);
+];
 
 // Dutch's own: the newest of each kind on top, and the older stock folded away under it.
 $shelf = static function (Slot $slot) use ($available): array {
@@ -125,21 +125,23 @@ $panels = ['shop-weapons' => ['Weapons', Slot::Weapon], 'shop-armor' => ['Armor'
 // The rust button is an upgrade the player can pay for. With none on the shelf, it's Town.
 $upgrade = array_filter([$captured, ...$available], static fn (Offer $offer): bool => array_filter($buyButtons($offer), static fn (array $button): bool => $button['primary'] ?? false) !== []) !== [];
 
-// A row for what needs a higher level.
-$laterRows = static function (Offer ...$offers) use ($text, $priceText): string {
-    $html = '<ul class="wares">';
-    foreach ($offers as $offer) {
-        $html .= '<li class="ware"><span class="ware__name">' . e($text->name($offer->item)) . '</span> '
-            . '<span class="ware__do badge">' . e(sprintf('Level %d', $offer->item->level)) . '</span> '
-            . '<span class="ware__adds readout">' . e($text->adds($offer->item)) . '</span> '
-            . '<span class="ware__price">' . e($priceText($offer->price, $offer->plainPrice)) . '</span></li>';
-    }
-
-    return $html . '</ul>';
-};
+// What needs a higher level, for partials/later: the next level's items show, and the rest fold away.
 $next = $later === [] ? 0 : min(array_map(static fn (Offer $offer): int => $offer->item->level, $later));
-$soon = array_values(array_filter($later, static fn (Offer $offer): bool => $offer->item->level === $next));
-$further = array_values(array_filter($later, static fn (Offer $offer): bool => $offer->item->level !== $next));
+$soon = [];
+$further = [];
+foreach ($later as $offer) {
+    $row = [
+        'name' => $text->name($offer->item),
+        'level' => $offer->item->level,
+        'adds' => $text->adds($offer->item),
+        'price' => $priceText($offer->price, $offer->plainPrice),
+    ];
+    if ($offer->item->level === $next) {
+        $soon[] = $row;
+    } else {
+        $further[] = $row;
+    }
+}
 ?>
 <div class="scr scr--shelf scr--shop">
   <div class="scr__side">
@@ -161,7 +163,7 @@ $further = array_values(array_filter($later, static fn (Offer $offer): bool => $
       <div class="panel__head"><h2 class="label" id="shop-captured">Captured piece</h2><span class="badge badge--loot">Today only</span></div>
       <div class="panel__body">
         <p class="quip"><span class="label"><?= e($speaker) ?></span> <?= e($newStock) ?></p>
-        <?= $shelfItem($captured, sprintf($state->boughtCapturedToday() ? 'You bought today\'s. A new one at %s %s.' : 'One a day. A new one at %s %s.', $resetTime, $resetZone)) ?>
+        <?= $view->render('partials/piece', $piece($captured, sprintf($state->boughtCapturedToday() ? 'You bought today\'s. A new one at %s %s.' : 'One a day. A new one at %s %s.', $resetTime, $resetZone))) ?>
       </div>
     </section>
 <?php foreach ($panels as $id => [$title, $slot]): ?>
@@ -169,9 +171,9 @@ $further = array_values(array_filter($later, static fn (Offer $offer): bool => $
     <section class="panel shelf--<?= e($slot->value) ?>" aria-labelledby="<?= e($id) ?>">
       <div class="panel__head"><h2 class="label" id="<?= e($id) ?>"><?= e($title) ?></h2></div>
       <div class="panel__body">
-        <div class="pieces"><?php foreach ($newest as $offer): ?><?= $shelfItem($offer, '') ?><?php endforeach ?></div>
+        <div class="pieces"><?php foreach ($newest as $offer): ?><?= $view->render('partials/piece', $piece($offer, '')) ?><?php endforeach ?></div>
 <?php if ($older !== []): ?>
-        <details class="shop-older"><summary><?= e(sprintf('Older stock: %d', count($older))) ?></summary><div class="pieces"><?php foreach ($older as $offer): ?><?= $shelfItem($offer, '') ?><?php endforeach ?></div></details>
+        <details class="shop-older"><summary><?= e(sprintf('Older stock: %d', count($older))) ?></summary><div class="pieces"><?php foreach ($older as $offer): ?><?= $view->render('partials/piece', $piece($offer, '')) ?><?php endforeach ?></div></details>
 <?php endif ?>
       </div>
     </section>
@@ -201,9 +203,9 @@ $further = array_values(array_filter($later, static fn (Offer $offer): bool => $
       <div class="panel__head"><h2 class="label" id="shop-later">Later</h2></div>
       <div class="panel__body">
         <p class="quip"><span class="label"><?= e($speaker) ?></span> <?= e($levelLocked) ?></p>
-        <?= $laterRows(...$soon) ?>
+        <?= $view->render('partials/later', ['rows' => $soon]) ?>
 <?php if ($further !== []): ?>
-        <details class="shop-older"><summary><?= e(sprintf('Further off: %d', count($further))) ?></summary><?= $laterRows(...$further) ?></details>
+        <details class="shop-older"><summary><?= e(sprintf('Further off: %d', count($further))) ?></summary><?= $view->render('partials/later', ['rows' => $further]) ?></details>
 <?php endif ?>
       </div>
     </section>

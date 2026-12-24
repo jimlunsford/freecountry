@@ -15,7 +15,7 @@ declare(strict_types=1);
 ?>
 <section class="scr scr--door">
 <?= $view->render('partials/door', [
-    'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
+    'tag' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Invite code',
 ]) ?>
   <div class="scr__day">

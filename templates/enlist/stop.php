@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 ?>
 <section class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Enlist', 'heading' => 'Sorry']) ?>
+<?= $view->render('partials/door', ['tag' => 'Enlist', 'heading' => 'Sorry']) ?>
   <div class="scr__day">
   <div class="tells">
     <p>You need to be 13 or older to play Free Country.</p>

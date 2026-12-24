@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 /**
- * The town: the player's day at a glance with Stash all under it, the way to the safehouse board
- * with how many of the day's jobs are done, Harlan's orders and Starikov's loudspeaker line for the
- * game day, and the ways out: patrol, the aid station and Dutch's shop, the scavenger. While the
- * player is out until 0400, the second wind's button, if they hold one. The art and the voices
- * follow the player's story: after Bakalar, and once Columbus is free.
+ * The town. What the player can do comes before what they read: their day at a glance, then patrol,
+ * the boss run once one is ready, the aid station, Dutch's shop, Stash all and the safehouse board,
+ * with how many of the day's jobs are done. Then the voices: Harlan's orders and the loudspeaker's
+ * line for the game day. While Harlan has a briefing for the player, his panel comes first, over
+ * Patrol. While the player is out until 0400, the second wind's button shows, if they hold one. The
+ * art and the voices follow the player's story: after Bakalar, and once Columbus is free.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Account\Player $player
@@ -18,13 +19,18 @@ declare(strict_types=1);
  * @var \FreeCountry\Game\Town\TownRefusal|null $stashBlocked Why nothing can be stashed now, if so.
  * @var array{kind: string, text: string}|null $flash
  * @var array{speaker: string, standing: string, current: string|null, due: array{story: int, briefing: int, note: string|null}|null, run: array{label: string, href?: string, post?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string}|null, closing: string|null} $orders
- *     Harlan's panel. See partials/orders.php.
+ *     Harlan's panel. speaker: who speaks, from the content. standing: the standing order for the game
+ *     day. current: the current order, from the last briefing the player had or the Bakalar win, or
+ *     null before the first briefing. due: the briefing that is due, with the story's serial and the
+ *     briefing's number for its form, and in note why it can't open now, if so, or null. run: the boss
+ *     button, ready, back to a run that is on, or off with what it waits on, or null when there is
+ *     none to show. closing: the closing card's label once Columbus is free, or null.
  * @var array{title: string, speaker: string, line: string, art: string} $broadcast The loudspeaker line for the
  *     game day, or the freed town's line.
  * @var string $art The town's art: it changes after each boss.
  * @var string $artAlt
- * @var array{name: string, done: int, jobs: int} $board The safehouse board's name and how many of the
- *     day's jobs are done. See partials/board-link.php.
+ * @var array{name: string, done: int, jobs: int} $board The safehouse board: its name, from the content, how
+ *     many of the day's jobs are done, and how many it holds.
  * @var array{name: string, jobs: list<array{line: string, done: string, pay: int}>, pay: int, wind: string|null}|null $boardNews
  *     What Stash all just did on the board, if anything. See partials/board-news.php.
  * @var array{name: string, held: int, most: int, line: string|null, health: int, day: string, back: string}|null $wind
@@ -38,28 +44,7 @@ declare(strict_types=1);
  */
 
 use FreeCountry\Game\Patrol\Refusal;
-use FreeCountry\Game\Town\TownRefusal;
 use FreeCountry\View\Hud;
-
-// One big button or tile: a link, a form that posts, or a button that's off and says why.
-$button = static function (array $b, string $class, string $index = '') use ($view): string {
-    $note = $b['note'] ?? '';
-    $inner = ($index === '' ? '' : '<span class="btn__index" aria-hidden="true">' . e($index) . '</span>')
-        . '<span class="btn__label"><span>' . e($b['label']) . '</span>' . ($note === '' ? '' : '<span class="btn__note">' . e($note) . '</span>') . '</span>';
-    $class = 'btn ' . $class . (($b['primary'] ?? false) ? ' btn--primary' : '');
-    if (isset($b['href'])) {
-        return '<a class="' . e($class) . '" href="' . e($b['href']) . '">' . $inner . '</a>';
-    }
-    if ($b['disabled'] ?? false) {
-        return '<button class="' . e($class) . '" type="button" aria-disabled="true">' . $inner . '</button>';
-    }
-    $fields = $view->csrfField();
-    foreach ($b['fields'] ?? [] as $name => $value) {
-        $fields .= '<input type="hidden" name="' . e($name) . '" value="' . e($value) . '">';
-    }
-
-    return '<form method="post" action="' . e($b['post']) . '">' . $fields . '<button class="' . e($class) . '" type="submit">' . $inner . '</button></form>';
-};
 
 $run = $orders['run'];
 $runReady = $run !== null && !($run['disabled'] ?? false);
@@ -67,8 +52,6 @@ $due = $orders['due'];
 $harlanLeads = $due !== null && $due['note'] === null;
 // Rust marks the thing to do next. Patrol gives it up only when no patrol can go out.
 $patrolOff = in_array($blocked, [Refusal::BriefingWaiting, Refusal::OutUntilReset, Refusal::NoPatrolsLeft, Refusal::NoHealth, Refusal::RunOpen, Refusal::BossGearWaiting, Refusal::NightFirst], true);
-$stashOff = $stashBlocked ?? ($state->supplies > 0 ? null : TownRefusal::NothingToStash);
-$hud = ['Live', 'Feed 01', 'Columbus IN', $feedTime . ' ' . $feedZone];
 
 // Harlan's panel. It leads the day while he has a briefing for the player, and sits with the loudspeaker otherwise.
 $waits = [];
@@ -83,45 +66,19 @@ if ($run !== null && !$runReady) {
 if ($orders['closing'] !== null) {
     $waits[] = ['label' => $orders['closing'], 'disabled' => true, 'note' => 'Soon'];
 }
-$waitsHtml = '';
-foreach ($waits as $wait) {
-    $waitsHtml .= $button($wait, 'btn--compact');
-}
-ob_start();
+$ordersHtml = $view->render('partials/voice', [
+    'id' => 'orders-title',
+    'headingLevel' => 2,
+    'title' => 'Standing orders',
+    'speaker' => $orders['speaker'],
+    'line' => $due === null ? $orders['standing'] : '',
+    'art' => 'portrait-harlan',
+    'order' => $orders['current'],
+    'buttons' => $waits,
+]);
 ?>
-<section class="panel says" aria-labelledby="orders-title">
-  <div class="panel__head">
-    <h2 class="label" id="orders-title">Standing orders</h2>
-    <p class="label says__who"><?= e($orders['speaker']) ?></p>
-  </div>
-  <div class="panel__body says__body">
-    <?= $view->art('portrait-harlan', '', 'dialogue__portrait') ?>
-    <div class="says__words">
-<?php if ($orders['current'] !== null): ?>
-      <p><span class="badge">Current order</span> <?= e($orders['current']) ?></p>
-<?php endif ?>
-<?php if ($due === null): ?>
-      <p><?= e($orders['standing']) ?></p>
-<?php endif ?>
-<?php if ($waitsHtml !== ''): ?>
-      <div class="says__buttons"><?= $waitsHtml ?></div>
-<?php endif ?>
-    </div>
-  </div>
-</section>
-<?php $ordersHtml = (string) ob_get_clean(); ?>
 <div class="scr">
-  <header class="scr__view">
-    <figure class="feed">
-      <?= $view->art($art, $artAlt, 'feed__art') ?>
-      <div class="feed__hud" aria-hidden="true">
-        <span class="feed__chip"><span class="feed__rec"></span><?= e($hud[0]) ?></span>
-        <span class="feed__chip"><?= e($hud[1]) ?></span>
-        <span class="scr__chips"><span class="feed__chip"><?= e($hud[2]) ?></span><span class="feed__chip"><?= e($hud[3]) ?></span></span>
-      </div>
-    </figure>
-    <h1 class="scr__title">Town</h1>
-  </header>
+  <?= $view->render('partials/view', ['title' => 'Town', 'art' => $art, 'alt' => $artAlt, 'left' => ['Live'], 'feed' => 'Feed 01', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => true, 'tall' => false, 'plain' => true, 'spoken' => '']) ?>
 
   <div class="scr__day">
 <?php if ($flash !== null): ?>
@@ -155,24 +112,18 @@ ob_start();
 <?php endif ?>
 
     <div class="scr__go">
-      <?= $button(['label' => 'Patrol', 'href' => '/patrol', 'primary' => !$patrolOff, 'note' => $blocked === null ? sprintf('%d left today', $state->patrolsLeft) : $blocked->note()], 'scr__patrol', '01') ?>
+      <?= $view->render('partials/button', ['b' => ['label' => 'Patrol', 'href' => '/patrol', 'primary' => !$patrolOff, 'note' => $blocked === null ? sprintf('%d left today', $state->patrolsLeft) : $blocked->note()], 'class' => 'scr__patrol', 'index' => '01']) ?>
 <?php if ($run !== null && $runReady): ?>
-      <?= $button($due === null ? $run : ['primary' => false] + $run, 'scr__run') ?>
+      <?= $view->render('partials/button', ['b' => $due === null ? $run : ['primary' => false] + $run, 'class' => 'scr__run', 'index' => '']) ?>
 <?php endif ?>
-      <?= $button(['label' => 'Aid station', 'href' => '/aid-station', 'note' => match (true) {
+      <?= $view->render('partials/button', ['b' => ['label' => 'Aid station', 'href' => '/aid-station', 'note' => match (true) {
           $aidBlocked !== null => $aidBlocked->note(),
           $heal->cost === 0 => sprintf('+%d health, no cost', $heal->health),
           default => sprintf('+%d health for %d supplies', $heal->health, $heal->cost),
-      }], 'tile', '02') ?>
-      <?= $button(['label' => 'Scavenger', 'href' => '/shop', 'note' => 'Dutch buys and sells gear'], 'tile', '03') ?>
-      <div class="haul">
-        <p class="haul__box"><span class="readout text-loot"><?= e(Hud::pad($state->supplies)) ?></span> <span class="haul__what">Supplies carried</span></p>
-        <?= $button($stashOff === null
-            ? ['label' => 'Stash all', 'note' => sprintf('%d supplies into the stash', $state->supplies), 'post' => '/safehouse/stash-all', 'fields' => ['carried' => (string) $state->supplies, 'stashed' => (string) $state->stashed, 'back' => 'town']]
-            : ['label' => 'Stash all', 'note' => $stashOff->note(), 'disabled' => true], 'haul__move') ?>
-        <p class="haul__box"><span class="readout text-loot"><?= e(Hud::pad($state->stashed)) ?></span> <span class="haul__what">Supplies stashed</span></p>
-      </div>
-      <?= $button(['label' => $board['name'], 'href' => '/safehouse#board', 'note' => sprintf('%d of %d jobs done today', $board['done'], $board['jobs'])], 'scr__board') ?>
+      }], 'class' => 'tile', 'index' => '02']) ?>
+      <?= $view->render('partials/button', ['b' => ['label' => 'Scavenger', 'href' => '/shop', 'note' => 'Dutch buys and sells gear'], 'class' => 'tile', 'index' => '03']) ?>
+      <?= $view->render('partials/haul', ['state' => $state, 'blocked' => $stashBlocked, 'back' => 'town', 'lead' => false]) ?>
+      <?= $view->render('partials/button', ['b' => ['label' => $board['name'], 'href' => '/safehouse#board', 'note' => sprintf('%d of %d jobs done today', $board['done'], $board['jobs'])], 'class' => 'scr__board', 'index' => '']) ?>
     </div>
   </div>
 
@@ -180,16 +131,7 @@ ob_start();
 <?php if (!$harlanLeads): ?>
     <?= $ordersHtml ?>
 <?php endif ?>
-    <section class="panel says" aria-labelledby="loudspeaker-title">
-      <div class="panel__head">
-        <h2 class="label" id="loudspeaker-title"><?= e($broadcast['title']) ?></h2>
-        <p class="label says__who"><?= e($broadcast['speaker']) ?></p>
-      </div>
-      <div class="panel__body says__body">
-        <?= $view->art($broadcast['art'], '', 'dialogue__portrait') ?>
-        <div class="says__words"><p><?= e($broadcast['line']) ?></p></div>
-      </div>
-    </section>
+    <?= $view->render('partials/voice', ['id' => 'loudspeaker-title', 'headingLevel' => 2, 'title' => $broadcast['title'], 'speaker' => $broadcast['speaker'], 'line' => $broadcast['line'], 'art' => $broadcast['art']]) ?>
 <?php if ($devTools): ?>
     <?= $view->render('partials/notice', ['kind' => 'info', 'text' => 'Development only: the dev tools are open to admins.']) ?>
     <p><a class="btn" href="/dev/tools">Dev tools</a></p>
@@ -197,6 +139,6 @@ ob_start();
   </div>
 
   <div class="scr__out">
-    <?= $button(['label' => 'Log out', 'post' => '/logout'], 'btn--compact', '04') ?>
+    <?= $view->render('partials/button', ['b' => ['label' => 'Log out', 'post' => '/logout'], 'class' => 'btn--compact', 'index' => '04']) ?>
   </div>
 </div>

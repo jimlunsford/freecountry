@@ -178,7 +178,7 @@ final class PatrolController
             $lines = $this->text->choiceLines($patrol);
             $art = 'scene-event';
             $artAlt = self::EVENT_ALT;
-            $kicker = $patrol->risk->title();
+            $enemyName = null;
         } else {
             if ($fight === null) {
                 throw new \LogicException('A finished fight has no fight stored.');
@@ -189,9 +189,9 @@ final class PatrolController
                 default => 'You fell back',
             };
             $lines = [$this->text->headline($patrol)];
+            $enemyName = $this->text->enemyName($fight->enemyId);
             $art = 'enemy-' . $fight->enemyId;
-            $artAlt = $this->text->enemyName($fight->enemyId);
-            $kicker = $patrol->risk->title() . ': ' . $this->text->enemyName($fight->enemyId);
+            $artAlt = $enemyName;
         }
 
         return Response::html($this->view->page('patrol/result', [
@@ -199,7 +199,8 @@ final class PatrolController
             'activeTab' => 'patrol',
             'patrol' => $patrol,
             'state' => $state,
-            'kicker' => $kicker,
+            'risk' => $patrol->risk->title(),
+            'enemyName' => $enemyName,
             'heading' => $heading,
             'lines' => $lines,
             'art' => $art,
@@ -343,7 +344,7 @@ final class PatrolController
         return Response::html($this->view->page('patrol/fight', [
             'pageTitle' => $name,
             'activeTab' => 'patrol',
-            'kicker' => $patrol->risk->title() . ', round ' . ($fight->round + 1),
+            'where' => $patrol->risk->title(),
             'fight' => $fight,
             'enemyName' => $name,
             'role' => $enemy->role->label(),
@@ -382,7 +383,7 @@ final class PatrolController
     }
 
     /**
-     * The status strip's clock and the feed's time.
+     * The countdown to 0400 and the time on the picture.
      *
      * @return array{resetTime: string, resetZone: string, secondsLeft: int, feedTime: string, feedZone: string}
      */

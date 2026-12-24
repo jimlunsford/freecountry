@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 ?>
 <section class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Report in', 'heading' => 'Check your email']) ?>
+<?= $view->render('partials/door', ['tag' => 'Report in', 'heading' => 'Check your email']) ?>
   <div class="scr__day">
   <div class="tells">
     <p>If an account uses <strong><?= e($email) ?></strong>, a reset link is on its way. It works once, for one hour.</p>

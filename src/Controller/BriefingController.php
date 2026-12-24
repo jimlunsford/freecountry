@@ -111,7 +111,7 @@ final class BriefingController
         return Response::html($this->view->page('story/card', [
             'pageTitle' => sprintf('Briefing %d', $briefing),
             'activeTab' => 'safehouse',
-            'kicker' => sprintf('%d of %d', $at, $count),
+            'progress' => sprintf('%d of %d', $at, $count),
             'heading' => sprintf('Briefing %d', $briefing),
             'art' => self::ART,
             'artAlt' => self::ART_ALT,

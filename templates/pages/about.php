@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 ?>
 <article class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Free Country', 'heading' => 'About']) ?>
+<?= $view->render('partials/door', ['tag' => 'Free Country', 'heading' => 'About']) ?>
   <div class="scr__day prose">
   <p>Free Country is a free game you play in your browser, a few minutes a day.</p>
   <p>A coalition has invaded the United States. You're a local in Columbus, Indiana, and you join the resistance. Patrol once a day, gear up, and help take the town back street by street.</p>

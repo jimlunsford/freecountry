@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 /**
- * A win's drop on the result screen: the item, its side's card line, what it adds and what wearing
- * it would change. The scene's actions offer Wear it, Pack it and Leave it. With a full pack the
- * panel says so and lists the pack, so the player can leave an item to make room, after a confirm.
- * Once the player chose, it says what they did.
+ * A win's drop on the result screen, or a boss's gear: the item, its side's card line, what it adds
+ * and what wearing it would change. The screen's buttons, under it, offer Wear it, Pack it and, for a
+ * drop, Leave it. Once the player chose, it says what they did.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Gear\GearItem $item

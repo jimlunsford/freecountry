@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 /**
- * One button: a link, a form that posts, or a button that's off and says why.
+ * One button: a link, a form that posts with its CSRF token, or a button that's off and says why.
  *
+ * @var \FreeCountry\View\View $view
  * @var array{label: string, href?: string, post?: string, fields?: array<string, string>, primary?: bool, disabled?: bool, note?: string} $b
- * @var string $class
- * @var string $index
+ * @var string $class What kind of button it is, like "scr__lead" or "tile". May be empty.
+ * @var string $index The number in its corner, like "01". May be empty.
  */
 
 $note = $b['note'] ?? '';

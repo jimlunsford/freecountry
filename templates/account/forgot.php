@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 ?>
 <section class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Report in', 'heading' => 'Reset your password']) ?>
+<?= $view->render('partials/door', ['tag' => 'Report in', 'heading' => 'Reset your password']) ?>
   <div class="scr__day">
   <div class="tells">
     <p>Enter the email you signed up with. We'll send a link to pick a new password.</p>

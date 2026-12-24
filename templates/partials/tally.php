@@ -3,7 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Supplies carried, supplies stashed and the time to the new day, in one row.
+ * Supplies carried, supplies stashed and the time to the new day, in one row. The countdown is right
+ * when the page loads, with no JavaScript. app.js keeps it ticking.
+ *
+ * @var \FreeCountry\View\View $view
+ * @var \FreeCountry\Game\PlayerState $state
+ * @var string $resetTime The daily reset on the 24-hour clock, like "0400".
+ * @var string $resetZone "EST" or "EDT", for the next reset.
+ * @var int $secondsLeft Seconds until the next reset.
  */
 
 use FreeCountry\View\Hud;

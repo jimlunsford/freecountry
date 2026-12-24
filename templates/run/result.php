@@ -6,14 +6,15 @@ declare(strict_types=1);
  * A boss run's result: a guard fight won with the run still on, or how the run ended. A guard pays
  * nothing, and Next goes on. A loss is the usual loss, with the run's loss line in place of the
  * usual one, and says the next try starts from the first card. A win shows what it paid, the
- * level-up, the second wind it gave and the boss gear: with a full pack, the gear panel lists the
- * pack, so the player can leave something to make room, and the win waits until the gear is worn
- * or packed. Then Next goes to the win cards. A fight's whole log sits under it.
+ * level-up, the boss gear and the second wind it gave. With a full pack, the pack is listed after the
+ * buttons, so the player can leave something to make room, and the win waits until the gear is worn
+ * or packed. Then Next goes to the win cards. The fight's whole log comes last.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Story\PlayerRun $run
  * @var \FreeCountry\Game\PlayerState $state
- * @var string $kicker
+ * @var string $where Where the fight was, on the picture: the run's fight, like "Bakalar, fight 1 of 3", or
+ *     the run's name once it is won.
  * @var string $heading
  * @var list<string> $lines The fight's headline. May be empty.
  * @var string $art
@@ -111,7 +112,7 @@ if ($won) {
 $gearHtml = $gear === null ? '' : $view->render('partials/drop', ['item' => $gear['item'], 'status' => $gear['status'], 'changes' => $gear['changes'], 'text' => $gearText, 'title' => 'Boss gear']);
 ?>
 <div class="scr">
-  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => ['Contact over', $kicker], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => $kicker]) ?>
+  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => ['Contact over', $where], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => $where]) ?>
   <div class="scr__day">
 <?php if ($flash !== null): ?>
     <?= $view->render('partials/notice', $flash) ?>

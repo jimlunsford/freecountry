@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Health, level and patrols left, a line each.
+ * Health, level and patrols left, a line each. Health is health as it stands now, natural healing
+ * included.
  *
+ * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\PlayerState $state
  */
 ?>

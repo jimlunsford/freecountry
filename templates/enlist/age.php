@@ -21,7 +21,7 @@ $picked = ['month' => $values['month'] ?? '', 'year' => $values['year'] ?? ''];
 ?>
 <section class="scr scr--door">
 <?= $view->render('partials/door', [
-    'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
+    'tag' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Your birthday',
 ]) ?>
   <div class="scr__day">

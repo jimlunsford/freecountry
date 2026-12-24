@@ -138,7 +138,7 @@ final class InvasionNightController
 
         return Response::html($this->view->page('story/card', [
             'pageTitle' => self::TITLE,
-            'kicker' => sprintf('%d of %d', $step + 1, $this->night->steps()),
+            'progress' => sprintf('%d of %d', $step + 1, $this->night->steps()),
             'heading' => self::TITLE,
             'art' => self::ART,
             'artAlt' => self::ART_ALT,
@@ -188,7 +188,7 @@ final class InvasionNightController
 
         return Response::html($this->view->page('patrol/fight', [
             'pageTitle' => $name,
-            'kicker' => sprintf('%s, round %d', self::TITLE, $fight->isOpen() ? $fight->round + 1 : $fight->round),
+            'where' => self::TITLE,
             'fight' => $fight,
             'enemyName' => $name,
             'role' => $this->catalog->enemy($fight->enemyId)->role->label(),

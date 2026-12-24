@@ -3,16 +3,17 @@
 declare(strict_types=1);
 
 /**
- * A fight: the enemy's name, role and card line, both health bars, what just happened, the
- * moves, and the whole log under them once it holds more than the last round. A patrol's fight
- * and invasion night's guided fight both show here.
+ * A fight: the enemy on the picture, both health bars, what just happened and the moves right after
+ * it, then the enemy's role and card line, and the whole log once it holds more than the last round. A
+ * patrol's fight, a boss run's and invasion night's guided fight all show here.
  *
  * @var \FreeCountry\View\View $view
- * @var string $kicker Above the enemy's name, like "Patrol, round 2".
+ * @var string $where Where the fight is, on the picture beside "Contact": the patrol's risk, the run's
+ *     fight, like "Bakalar, fight 1 of 3", or "Invasion night".
  * @var \FreeCountry\Game\Combat\Fight $fight
  * @var string $enemyName
- * @var string $role
- * @var string $card
+ * @var string $role The enemy's role, or "Boss".
+ * @var string $card The enemy's card line. Empty for a boss: the role goes on the picture instead.
  * @var list<string> $paragraphs Above the fight: an event choice's lines, when an event turned into
  *     this fight, or the line of the guided fight's step.
  * @var int $health The player's health.
@@ -26,11 +27,10 @@ declare(strict_types=1);
  */
 
 $round = $fight->isOpen() ? $fight->round + 1 : $fight->round;
-// "Hunt, round 5": the round is on a chip already, so only the first part needs a new place.
-$where = (string) preg_replace('/,? round \d+$/', '', $kicker);
+$spoken = sprintf('%s, round %d', $where, $round);
 ?>
 <div class="scr scr--fight">
-  <?= $view->render('partials/view', ['title' => $enemyName, 'art' => 'enemy-' . $fight->enemyId, 'alt' => $enemyName, 'left' => ['Contact', $where], 'feed' => 'Feed 02', 'right' => ['Round ' . sprintf('%02d', $round), $feedTime . ' ' . $feedZone], 'mark' => $card === '' ? $role : '', 'live' => true, 'tall' => true, 'spoken' => $card === '' ? $kicker . '. ' . $role : $kicker]) ?>
+  <?= $view->render('partials/view', ['title' => $enemyName, 'art' => 'enemy-' . $fight->enemyId, 'alt' => $enemyName, 'left' => ['Contact', $where], 'feed' => 'Feed 02', 'right' => ['Round ' . sprintf('%02d', $round), $feedTime . ' ' . $feedZone], 'mark' => $card === '' ? $role : '', 'live' => true, 'tall' => true, 'spoken' => $card === '' ? $spoken . '. ' . $role : $spoken]) ?>
   <div class="scr__day scr__day--fight">
 <?php if ($flash !== null): ?>
     <?= $view->render('partials/notice', $flash) ?>

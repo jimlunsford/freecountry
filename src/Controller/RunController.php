@@ -252,7 +252,7 @@ final class RunController
         return Response::html($this->view->page('story/card', [
             'pageTitle' => RunText::name($boss),
             'activeTab' => 'town',
-            'kicker' => sprintf('%d of %d', $at, $count),
+            'progress' => sprintf('%d of %d', $at, $count),
             'heading' => RunText::name($boss),
             'art' => 'enemy-' . $boss->boss,
             'artAlt' => $this->patrolText->enemyName($boss->boss),
@@ -293,7 +293,7 @@ final class RunController
         return Response::html($this->view->page('story/card', [
             'pageTitle' => 'Columbus',
             'activeTab' => 'town',
-            'kicker' => sprintf('%d of %d', $at, $count),
+            'progress' => sprintf('%d of %d', $at, $count),
             'heading' => 'Columbus',
             'art' => 'scene-town-freed',
             'artAlt' => 'The town at first light.',
@@ -327,7 +327,7 @@ final class RunController
         return Response::html($this->view->page('story/card', [
             'pageTitle' => RunText::name($boss),
             'activeTab' => 'town',
-            'kicker' => sprintf('%d of %d', $number, count($cards)),
+            'progress' => sprintf('%d of %d', $number, count($cards)),
             'heading' => RunText::name($boss),
             'art' => self::ART,
             'artAlt' => self::ART_ALT,
@@ -385,7 +385,7 @@ final class RunController
         return Response::html($this->view->page('patrol/fight', [
             'pageTitle' => $name,
             'activeTab' => 'town',
-            'kicker' => sprintf('%s, fight %d of %d, round %d', RunText::name($boss), $this->fightNumber($run, $boss), BossRun::FIGHTS, $fight->round + 1),
+            'where' => $this->whichFight($run, $boss),
             'fight' => $fight,
             'enemyName' => $name,
             'role' => $fight->boss === null ? $this->catalog->enemy($fight->enemyId)->role->label() : 'Boss',
@@ -414,7 +414,7 @@ final class RunController
             'activeTab' => 'town',
             'run' => $run,
             'state' => $state,
-            'kicker' => sprintf('%s, fight %d of %d', RunText::name($boss), $this->fightNumber($run, $boss), BossRun::FIGHTS),
+            'where' => $this->whichFight($run, $boss),
             'heading' => 'You won',
             'lines' => [],
             'art' => 'enemy-' . $fight->enemyId,
@@ -449,7 +449,7 @@ final class RunController
             'activeTab' => 'town',
             'run' => $run,
             'state' => $state,
-            'kicker' => $won ? RunText::name($boss) : sprintf('%s, fight %d of %d', RunText::name($boss), $this->fightNumber($run, $boss), BossRun::FIGHTS),
+            'where' => $won ? RunText::name($boss) : $this->whichFight($run, $boss),
             'heading' => $won ? 'You won' : 'You lost',
             'lines' => $fight === null ? [] : [$this->patrolText->fightHeadline($fight, $won ? 'win' : 'lose', $run->changes)],
             'art' => $art,
@@ -511,11 +511,11 @@ final class RunController
     }
 
     /**
-     * The number of the run's fight the player stands on or ended on, from 1.
+     * The run's fight the player stands on or ended on, counting from 1, like "Bakalar, fight 1 of 3".
      */
-    private function fightNumber(PlayerRun $run, BossRun $boss): int
+    private function whichFight(PlayerRun $run, BossRun $boss): string
     {
-        return ($boss->fightAt($run->step) ?? 0) + 1;
+        return sprintf('%s, fight %d of %d', RunText::name($boss), ($boss->fightAt($run->step) ?? 0) + 1, BossRun::FIGHTS);
     }
 
     /**

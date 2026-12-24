@@ -75,7 +75,8 @@ final class View
     }
 
     /**
-     * Render the scene card: art on a drone feed, story text, then the actions.
+     * Render the scene card: art on a drone feed, story text, then the actions. Only the style guide
+     * uses it now: the game's screens are built from the parts CLAUDE.md lists.
      *
      * Only heading, art, artAlt and either actions or controlsHtml are required. See
      * templates/partials/scene.php for every key and templates/partials/actions.php for the kinds

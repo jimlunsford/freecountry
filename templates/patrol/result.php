@@ -3,14 +3,16 @@
 declare(strict_types=1);
 
 /**
- * A patrol's result: won, lost, fell back, or how an event ended. What changed, as numbers, the
- * safehouse jobs it finished and their pay, then the way to the next patrol and the town. After a
- * loss, the second wind's button, if the player holds one. A fight's whole log sits under it.
+ * A patrol's result: won, lost, fell back, or how an event ended. What happened and what changed, as
+ * numbers, with the level-up or the drop, if there is one, then the way on: the next patrol and the
+ * town, or what to do with the drop. After a loss, the second wind's button, if the player holds one.
+ * After the buttons, the safehouse jobs it finished and their pay, and a fight's whole log.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Patrol\Patrol $patrol
  * @var \FreeCountry\Game\PlayerState $state
- * @var string $kicker
+ * @var string $risk The patrol's risk, on the picture, like "Quiet patrol".
+ * @var string|null $enemyName The enemy's name, in a badge in front of the first line. Null for an event.
  * @var string $heading
  * @var list<string> $lines The headline, or the event choice's lines. May be empty.
  * @var string $art
@@ -106,7 +108,6 @@ if ($drop !== null && $dropWaiting) {
         ['label' => 'Town', 'href' => '/town', 'primary' => $blocked !== null],
     ];
 }
-[$riskTitle, $foe] = array_pad(explode(': ', $kicker, 2), 2, '');
 // A drop to decide on, or a loss, comes before your numbers.
 $numbersLast = $dropWaiting || $patrol->status === PatrolStatus::Lost;
 $gaugesHtml = $view->render('partials/gauges', ['state' => $state]);
@@ -115,7 +116,7 @@ if ($patrol->status === PatrolStatus::Won) {
 }
 ?>
 <div class="scr">
-  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => [$isFight ? 'Contact over' : 'Live', $riskTitle], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => !$isFight, 'spoken' => $kicker]) ?>
+  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => [$isFight ? 'Contact over' : 'Live', $risk], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => !$isFight, 'spoken' => $enemyName === null ? $risk : $risk . ': ' . $enemyName]) ?>
   <div class="scr__day">
 <?php if ($flash !== null): ?>
     <?= $view->render('partials/notice', $flash) ?>
@@ -123,7 +124,7 @@ if ($patrol->status === PatrolStatus::Won) {
 <?php if ($lines !== []): ?>
     <div class="tells">
 <?php foreach ($lines as $number => $line): ?>
-      <p><?php if ($number === 0 && $foe !== ''): ?><span class="badge badge--threat"><?= e($foe) ?></span> <?php endif ?><?= e($line) ?></p>
+      <p><?php if ($number === 0 && $enemyName !== null): ?><span class="badge badge--threat"><?= e($enemyName) ?></span> <?php endif ?><?= e($line) ?></p>
 <?php endforeach ?>
     </div>
 <?php endif ?>

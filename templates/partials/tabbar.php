@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The bottom tab bar on logged-in screens. Pass the id of the current tab.
+ * The tab bar on logged-in screens: along the bottom on a phone, across the top on a desktop. Pass the
+ * id of the current tab.
  *
  * Tabs marked unavailable show a "Soon" tag and are not links. Mark a tab available in the
  * same pull request that builds its screen. The map comes after the first build.

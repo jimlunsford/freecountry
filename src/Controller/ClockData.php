@@ -7,7 +7,7 @@ namespace FreeCountry\Controller;
 use FreeCountry\Clock\GameClock;
 
 /**
- * The clock values a game screen shows: the status strip's countdown to 0400 and the feed's time.
+ * The clock values a game screen shows: the countdown to 0400 and the time on the picture.
  */
 final class ClockData
 {

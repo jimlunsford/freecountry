@@ -13,7 +13,7 @@ declare(strict_types=1);
  */
 ?>
 <section class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Report in', 'heading' => 'Log in']) ?>
+<?= $view->render('partials/door', ['tag' => 'Report in', 'heading' => 'Log in']) ?>
   <div class="scr__day">
 <?php if ($flash !== null): ?>
 <?= $view->render('partials/notice', $flash) ?>

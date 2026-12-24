@@ -36,17 +36,8 @@ use FreeCountry\Game\Town\TownRefusal;
 use FreeCountry\View\Hud;
 
 $shown = ['carried' => (string) $state->supplies, 'stashed' => (string) $state->stashed];
-$stashAll = match (true) {
-    $blocked !== null => ['label' => 'Stash all', 'disabled' => true, 'note' => $blocked->note()],
-    $state->supplies <= 0 => ['label' => 'Stash all', 'disabled' => true, 'note' => TownRefusal::NothingToStash->note()],
-    default => [
-        'label' => 'Stash all',
-        'post' => '/safehouse/stash-all',
-        'fields' => $shown + ['back' => 'safehouse'],
-        'note' => sprintf('%d supplies into the stash', $state->supplies),
-        'primary' => true,
-    ],
-};
+// Stash all is the rust button. With nothing to stash it's off, and the way out is.
+$canStash = $blocked === null && $state->supplies > 0;
 ?>
 <div class="scr scr--house">
   <?= $view->render('partials/view', ['title' => 'Safehouse', 'art' => 'scene-safehouse', 'alt' => 'A boarded-up basement with a cot, a radio set and crates stacked against the wall.', 'left' => ['Live', 'Your stash'], 'feed' => 'Feed 04', 'right' => ['Safehouse', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => 'Your stash']) ?>
@@ -61,11 +52,7 @@ $stashAll = match (true) {
 <?php if ($blocked !== null): ?>
     <?= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($reset)]) ?>
 <?php endif ?>
-    <div class="haul">
-      <p class="haul__box"><span class="readout text-loot"><?= e(Hud::pad($state->supplies)) ?></span> <span class="haul__what">Supplies carried</span></p>
-      <?= $view->render('partials/button', ['b' => $stashAll, 'class' => 'haul__move', 'index' => '']) ?>
-      <p class="haul__box"><span class="readout text-loot"><?= e(Hud::pad($state->stashed)) ?></span> <span class="haul__what">Supplies stashed</span></p>
-    </div>
+    <?= $view->render('partials/haul', ['state' => $state, 'blocked' => $blocked, 'back' => 'safehouse', 'lead' => true]) ?>
 <?php if ($blocked === null): ?>
     <div class="stash">
       <?= $view->render('partials/stash-form', ['id' => 'stash-some', 'title' => 'Stash some', 'action' => '/safehouse/stash', 'label' => 'Supplies to stash', 'help' => sprintf('You carry %d.', $state->supplies), 'button' => 'Stash', 'shown' => $shown, 'refusal' => $state->supplies > 0 ? null : TownRefusal::NothingToStash]) ?>
@@ -90,7 +77,7 @@ $stashAll = match (true) {
     <div class="scr__after">
       <?= $view->render('partials/gauges', ['state' => $state]) ?>
       <p class="clock"><span class="label">New day at <?= e($resetTime) ?> <?= e($resetZone) ?></span> <span class="readout"><span data-countdown="<?= e($secondsLeft) ?>" aria-hidden="true"><?= e(Hud::countdown($secondsLeft)) ?></span><span class="sr-only"><?= e(Hud::duration($secondsLeft)) ?> left</span></span></p>
-      <?= $view->render('partials/button', ['b' => ['label' => 'Town', 'href' => '/town', 'primary' => !isset($stashAll['post'])], 'class' => '', 'index' => '01']) ?>
+      <?= $view->render('partials/button', ['b' => ['label' => 'Town', 'href' => '/town', 'primary' => !$canStash], 'class' => '', 'index' => '01']) ?>
     </div>
   </div>
 </div>

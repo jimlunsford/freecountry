@@ -3,7 +3,13 @@
 declare(strict_types=1);
 
 /**
- * A full pack while a drop waits: what's in it, each with Leave.
+ * A full pack while a drop or boss gear waits: what's in it, each with Leave, which asks first and
+ * comes back here. Boss gear stays, so its Leave is off.
+ *
+ * @var \FreeCountry\View\View $view
+ * @var \FreeCountry\Game\Gear\Inventory $inventory
+ * @var \FreeCountry\View\GearText $text
+ * @var string $back Where a Leave comes back to: "result" for a drop, or "run" for boss gear.
  */
 
 use FreeCountry\Game\Gear\GearRefusal;

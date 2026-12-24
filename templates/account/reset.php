@@ -12,7 +12,7 @@ declare(strict_types=1);
  */
 ?>
 <section class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Report in', 'heading' => $valid ? 'Pick a new password' : 'Link expired']) ?>
+<?= $view->render('partials/door', ['tag' => 'Report in', 'heading' => $valid ? 'Pick a new password' : 'Link expired']) ?>
   <div class="scr__day">
 <?php if ($valid): ?>
   <form class="form" method="post" action="/reset" novalidate>

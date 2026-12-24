@@ -19,7 +19,7 @@ $heading = match ($link) {
 };
 ?>
 <section class="scr scr--door">
-<?= $view->render('partials/door', ['kicker' => 'Enlist', 'heading' => $heading]) ?>
+<?= $view->render('partials/door', ['tag' => 'Enlist', 'heading' => $heading]) ?>
   <div class="scr__day">
 <?php if ($link === Accounts::LINK_READY): ?>
   <div class="tells">
