@@ -8,8 +8,9 @@ declare(strict_types=1);
  * @var \FreeCountry\View\View $view
  */
 ?>
-<article class="form-page prose">
-<?= $view->render('partials/form-head', ['kicker' => 'Free Country', 'heading' => 'Privacy']) ?>
+<article class="scr scr--door">
+<?= $view->render('partials/door', ['kicker' => 'Free Country', 'heading' => 'Privacy']) ?>
+  <div class="scr__day prose">
   <p>Free Country is in development and open by invite only. This is a short privacy note for that time. A full policy will be posted here before sign-up opens to everyone.</p>
   <h2>What we store</h2>
   <ul>
@@ -29,4 +30,5 @@ declare(strict_types=1);
   <p>We use a cookie to keep you logged in while you play, and another if you choose to stay logged in for 30 days. The only other one is the sign-up stop described above.</p>
   <h2>Your account</h2>
   <p>To see what we hold about you, or to delete your account, write to <a href="mailto:support@freecountrygame.com">support@freecountrygame.com</a>.</p>
+  </div>
 </article>

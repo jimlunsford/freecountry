@@ -25,31 +25,38 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-$cardHtml = '<p class="fight__card"><span class="badge badge--threat">' . e($role) . '</span> ' . e($card) . '</p>';
-$metersHtml = $view->render('partials/meter', ['label' => 'Your health', 'value' => $health, 'max' => $maxHealth, 'kind' => 'player'])
-    . $view->render('partials/meter', ['label' => $enemyName . ' health', 'value' => $fight->enemyHealth, 'max' => $fight->enemy->health, 'kind' => 'threat']);
-$lastHtml = $view->render('partials/log', [
-    'label' => $fight->round === 0 ? 'Contact' : 'Round ' . $fight->round,
-    'rows' => $lastRound,
-]);
 $round = $fight->isOpen() ? $fight->round + 1 : $fight->round;
+// "Hunt, round 5": the round is on a chip already, so only the first part needs a new place.
+$where = (string) preg_replace('/,? round \d+$/', '', $kicker);
 ?>
-<?= $view->scene([
-    'kicker' => $kicker,
-    'heading' => $enemyName,
-    'art' => 'enemy-' . $fight->enemyId,
-    'artAlt' => $enemyName,
-    'hud' => ['Contact', 'Feed 02', 'Round ' . sprintf('%02d', $round), $feedTime . ' ' . $feedZone],
-    'live' => true,
-    'paragraphs' => $paragraphs,
-    'bodyHtml' => $bodyHtml . '<div class="fight" id="fight">' . $cardHtml . '<div class="fight__meters">' . $metersHtml . '</div>'
-        . '<h2 class="label fight__last-title">' . e($fight->round === 0 ? 'Contact' : 'Last round') . '</h2>' . $lastHtml . '</div>',
-    'controlsHtml' => $controlsHtml,
-]) ?>
-<?php if (count($log) > count($lastRound)): ?>
-<section class="fight-log" aria-labelledby="fight-log-title">
-  <h2 class="label" id="fight-log-title">Combat log</h2>
-<?= $view->render('partials/log', ['label' => 'Combat log', 'rows' => $log]) ?>
-</section>
+<div class="scr scr--fight">
+  <?= $view->render('partials/view', ['title' => $enemyName, 'art' => 'enemy-' . $fight->enemyId, 'alt' => $enemyName, 'left' => ['Contact', $where], 'feed' => 'Feed 02', 'right' => ['Round ' . sprintf('%02d', $round), $feedTime . ' ' . $feedZone], 'mark' => $card === '' ? $role : '', 'live' => true, 'tall' => true, 'spoken' => $card === '' ? $kicker . '. ' . $role : $kicker]) ?>
+  <div class="scr__day scr__day--fight">
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
 <?php endif ?>
+<?php if ($paragraphs !== []): ?>
+    <div class="tells"><?php foreach ($paragraphs as $paragraph): ?><p><?= e($paragraph) ?></p><?php endforeach ?></div>
+<?php endif ?>
+    <div class="duel" id="fight">
+      <?= $view->render('partials/meter', ['label' => $enemyName . ' health', 'value' => $fight->enemyHealth, 'max' => $fight->enemy->health, 'kind' => 'threat']) ?>
+      <?= $view->render('partials/meter', ['label' => 'Your health', 'value' => $health, 'max' => $maxHealth, 'kind' => 'player']) ?>
+    </div>
+    <section class="last" aria-labelledby="last-title">
+      <h2 class="label" id="last-title"><?= e($fight->round === 0 ? 'Contact' : 'Last round') ?></h2>
+      <?= $view->render('partials/log', ['label' => $fight->round === 0 ? 'Contact' : 'Round ' . $fight->round, 'rows' => $lastRound]) ?>
+    </section>
+    <?= $controlsHtml ?>
+  </div>
+  <div class="scr__voices">
+<?php if ($card !== ''): ?>
+    <p class="who"><span class="badge badge--threat"><?= e($role) ?></span> <?= e($card) ?></p>
+<?php endif ?>
+<?php if (count($log) > count($lastRound)): ?>
+    <section class="last" aria-labelledby="fight-log-title">
+      <h2 class="label" id="fight-log-title">Combat log</h2>
+      <?= $view->render('partials/log', ['label' => 'Combat log', 'rows' => $log]) ?>
+    </section>
+<?php endif ?>
+  </div>
+</div>

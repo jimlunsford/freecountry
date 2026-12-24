@@ -16,12 +16,15 @@ declare(strict_types=1);
 
 $error = $errors['background'] ?? null;
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', [
+<section class="scr scr--door scr--pick">
+<?= $view->render('partials/door', [
     'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Your background',
-    'flash' => $flash,
 ]) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+<?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
   <form class="form" method="post" action="/enlist" novalidate>
     <?= $view->csrfField() ?>
     <input type="hidden" name="step" value="background">
@@ -43,11 +46,12 @@ $error = $errors['background'] ?? null;
           </label>
         </div>
 <?php endforeach ?>
+        <button class="btn btn--primary scr__lead" type="submit">Enlist</button>
       </div>
     </fieldset>
-    <button class="btn btn--primary" type="submit">Enlist</button>
   </form>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/enlist?step=age">Back</a></li>
   </ul>
 </section>

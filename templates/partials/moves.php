@@ -19,13 +19,15 @@ declare(strict_types=1);
 use FreeCountry\Game\Combat\Move;
 
 $buttons = [];
+$on = array_values(array_filter($moves, static fn (array $item): bool => $item['allowed']));
+$only = count($on) === 1 ? $on[0]['move'] : null;
 foreach ($moves as $item) {
     $move = $item['move'];
     $class = match ($move) {
-        Move::Attack => 'btn btn--primary moves__lead',
-        Move::FightItOut => 'btn moves__auto',
-        default => 'btn',
-    };
+        Move::Attack => 'btn scr__lead moves__lead',
+        Move::FightItOut => 'btn scr__line moves__auto',
+        default => 'btn tile',
+    } . ($move === ($only ?? Move::Attack) ? ' btn--primary' : '');
     $buttons[$move->value] = '<button class="' . e($class) . '" type="submit" name="move" value="' . e($move->value) . '"'
         . ($item['allowed'] ? '' : ' disabled') . '>'
         . '<span class="btn__label"><span>' . e($move->label()) . '</span>'

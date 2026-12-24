@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * One post or reply on the radio net: the player's name, linked to their page, when it went out, the
- * text, the reactions with their counts and, for a post, its replies, linked to its page. An event
+ * text, then one bar along the bottom with the reactions, their counts and, for a post, its replies,
+ * linked to its page. Delete sits at the top right, away from the reactions. An event
  * post is marked as from the game. A deleted or removed post shows only its line, in its place.
  *
  * Each reaction is a form. The button says whether it's the player's with aria-pressed and a check
@@ -16,7 +17,7 @@ declare(strict_types=1);
  * @var bool $thread True on the post's own page: its replies show under it, so the count isn't a link.
  */
 
-$classes = 'post' . ($reply ? ' post--reply' : '') . ($card->event ? ' post--event' : '');
+$classes = 'post' . ($reply ? ' post--reply' : '') . ($card->event ? ' post--event' : '') . ($card->words === null ? ' post--gone' : '');
 $replies = $card->replies ?? 0;
 $repliesLabel = match (true) {
     $replies === 0 => 'Reply',
@@ -36,14 +37,17 @@ $repliesLabel = match (true) {
     <span class="badge">From the game</span>
 <?php endif ?>
     <time class="post__when" datetime="<?= e($card->datetime) ?>"><?= e($card->when) ?></time>
+<?php if ($card->delete !== null): ?>
+    <a class="post__delete" href="<?= e($card->delete) ?>">Delete</a>
+<?php endif ?>
   </header>
   <p class="post__text"><?= $view->postText($card->words) ?></p>
 <?php if ($card->status !== null): ?>
   <p class="post__note"><?= e($card->status) ?></p>
 <?php endif ?>
 <?php endif ?>
-<?php if ($card->reactions !== [] || $card->replies !== null || $card->delete !== null): ?>
-  <div class="post__foot">
+<?php if ($card->reactions !== [] || $card->replies !== null): ?>
+  <div class="post__bar">
 <?php if ($card->reactions !== []): ?>
     <ul class="reacts" aria-label="Reactions">
 <?php foreach ($card->reactions as $reaction): ?>
@@ -63,17 +67,10 @@ $repliesLabel = match (true) {
 <?php endforeach ?>
     </ul>
 <?php endif ?>
-<?php if ($card->replies !== null || $card->delete !== null): ?>
-    <p class="post__links">
 <?php if ($card->replies !== null && $thread): ?>
-      <span class="post__replies"><?= e($replies === 0 ? 'No replies yet' : $repliesLabel) ?></span>
+    <span class="post__replies"><?= e($replies === 0 ? 'No replies yet' : $repliesLabel) ?></span>
 <?php elseif ($card->replies !== null): ?>
-      <a class="post__replies" href="<?= e($card->href()) ?>"><?= e($repliesLabel) ?></a>
-<?php endif ?>
-<?php if ($card->delete !== null): ?>
-      <a class="post__delete" href="<?= e($card->delete) ?>">Delete</a>
-<?php endif ?>
-    </p>
+    <a class="post__replies" href="<?= e($card->href()) ?>"><?= e($repliesLabel) ?></a>
 <?php endif ?>
   </div>
 <?php endif ?>

@@ -10,9 +10,10 @@ declare(strict_types=1);
  * @var string|null $error
  */
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', ['kicker' => 'Report in', 'heading' => 'Reset your password']) ?>
-  <div class="story">
+<section class="scr scr--door">
+<?= $view->render('partials/door', ['kicker' => 'Report in', 'heading' => 'Reset your password']) ?>
+  <div class="scr__day">
+  <div class="tells">
     <p>Enter the email you signed up with. We'll send a link to pick a new password.</p>
   </div>
   <form class="form" method="post" action="/forgot" novalidate>
@@ -27,9 +28,10 @@ declare(strict_types=1);
     'error' => $error,
     'attrs' => ['inputmode' => 'email', 'autocapitalize' => 'none', 'spellcheck' => 'false'],
 ]) ?>
-    <button class="btn btn--primary" type="submit">Send the link</button>
+    <button class="btn btn--primary scr__lead" type="submit">Send the link</button>
   </form>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/login">Back to log in</a></li>
   </ul>
 </section>

@@ -8,8 +8,9 @@ declare(strict_types=1);
  * @var \FreeCountry\View\View $view
  */
 ?>
-<article class="form-page prose">
-<?= $view->render('partials/form-head', ['kicker' => 'Free Country', 'heading' => 'Terms']) ?>
+<article class="scr scr--door">
+<?= $view->render('partials/door', ['kicker' => 'Free Country', 'heading' => 'Terms']) ?>
+  <div class="scr__day prose">
   <p>Free Country is in development. Sign-up is by invite only while we build it. These are short terms for that time. Full terms will be posted here before sign-up opens to everyone.</p>
   <h2>The basics</h2>
   <ul>
@@ -22,4 +23,5 @@ declare(strict_types=1);
   <h2>Questions</h2>
   <p>Write to <a href="mailto:support@freecountrygame.com">support@freecountrygame.com</a>.</p>
   <p>Free Country is a game by Phoenix 2:33 LLC.</p>
+  </div>
 </article>

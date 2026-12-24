@@ -15,13 +15,16 @@ declare(strict_types=1);
  * @var int $nameMax
  */
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', [
+<section class="scr scr--door">
+<?= $view->render('partials/door', [
     'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Your name',
-    'flash' => $flash,
 ]) ?>
-  <div class="story">
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+<?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+  <div class="tells">
     <p>This is the name other players see. Your email stays private.</p>
   </div>
   <form class="form" method="post" action="/enlist" novalidate>
@@ -38,9 +41,10 @@ declare(strict_types=1);
     'error' => $errors['name'] ?? null,
     'attrs' => ['autocapitalize' => 'words', 'spellcheck' => 'false'],
 ]) ?>
-    <button class="btn btn--primary" type="submit">Next</button>
+    <button class="btn btn--primary scr__lead" type="submit">Next</button>
   </form>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/enlist?step=account">Back</a></li>
   </ul>
 </section>

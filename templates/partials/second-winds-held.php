@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The second winds the player holds, in the safehouse: the item's name and card, and how many.
+ * The second winds the player holds, in the safehouse: how many, what gives the next, and the item's card.
  *
  * @var \FreeCountry\View\View $view
  * @var string $name The second wind's name, from the content.
@@ -20,12 +20,12 @@ $toNext = $every - $fullBoards % $every;
   <div class="panel__head">
     <h2 class="label" id="second-winds-title"><?= e($name) ?></h2>
   </div>
+  <?= $view->render('partials/sums', ['stats' => [
+      ['label' => 'Held', 'value' => sprintf('%d of %d', $held, $most), 'class' => 'readout'],
+      ['label' => 'Full boards', 'value' => (string) $fullBoards, 'class' => 'readout'],
+  ]]) ?>
   <div class="panel__body">
-    <p><?= e($card) ?></p>
-    <dl class="stats stats--two">
-      <div class="stat"><dt class="label">Held</dt><dd class="readout"><?= e(sprintf('%d of %d', $held, $most)) ?></dd></div>
-      <div class="stat"><dt class="label">Full boards</dt><dd class="readout"><?= e($fullBoards) ?></dd></div>
-    </dl>
     <p class="board__note"><?= e(sprintf('Every %d full boards give one. %d more to the next.', $every, $toNext)) ?></p>
+    <p><?= e($card) ?></p>
   </div>
 </section>

@@ -21,7 +21,7 @@ declare(strict_types=1);
     'line' => $order,
     'art' => 'portrait-harlan',
 ]) ?>
-<dl class="stats stats--two result__stats">
-  <div class="stat stat--wide"><dt class="label">Supply drop</dt><dd class="readout text-loot"><?= e(sprintf('+%d supplies', $drop)) ?></dd></div>
-</dl>
-<p>Paid once, into what you carry, the first time you open the briefing.</p>
+<div class="paid">
+  <p class="paid__sum"><span class="haul__what">Supply drop</span> <span class="readout text-loot"><?= e(sprintf('+%d supplies', $drop)) ?></span></p>
+  <p class="paid__why">Paid once, into what you carry, the first time you open the briefing.</p>
+</div>

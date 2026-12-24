@@ -22,7 +22,9 @@
  *   5. Type          11. Notices, badges   17. Town and its places
  *   6. Buttons       12. Panels            18. Patrol and fights
  *                                          19. Gear
- *                                          20. Motion
+ *                                          20. Radio net
+ *                                          21. Motion
+ *                                          22. The screens
  */
 
 /* 1. Fonts ------------------------------------------------------------------
@@ -2289,9 +2291,9 @@ span.post__replies {
 }
 
 /* 21. Motion -----------------------------------------------------------------
- * Last, so the reduced-motion rule below wins. The feed flickers once as it
- * "boots". Nothing loops. Players who ask for reduced motion get no animation
- * and no transitions.
+ * The feed flickers once as it "boots". Nothing loops. Players who ask for
+ * reduced motion get no animation and no transitions: that rule is !important,
+ * so it wins over the screens' styles after it too.
  */
 
 @keyframes feed-boot {
@@ -2324,5 +2326,2770 @@ span.post__replies {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* 22. The screens --------------------------------------------------------------
+ * Every screen a player sees, from the front page to a post's replies (Phase 5, prompt 1b).
+ * docs/decisions.md says how a screen is built, and decision 100 has the rules. Every color, font and
+ * size is a token from the top of this file. Phone first. The desktop's layout starts at 60rem.
+ *
+ * A screen is .scr, made of the same four blocks. .scr__view is the picture with the screen's name on
+ * it. .scr__day is what you have and what you can do. .scr__voices is what you read after that.
+ * .scr__out is the way out. A screen of things to pick from (.scr--shelf) puts them in .scr__side and
+ * .scr__shelf instead.
+ *
+ * These styles lean on everything above and come after it. Keep them last and in this order: some
+ * rules win only because they come later.
+ */
+
+/* The page ------------------------------------------------------------------ */
+
+.page.shell:where(:has(.scr)) {
+  padding-top: 0;
+}
+
+.scr {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The picture, edge to edge on a phone, with the screen's name on it. */
+
+.scr__view {
+  position: relative;
+  margin-inline: calc(var(--space-4) * -1);
+}
+
+.scr__view .feed {
+  border-width: 0 0 1px;
+}
+
+.scr__title {
+  position: absolute;
+  bottom: calc(var(--space-2) + 0.5rem);
+  left: calc(var(--space-2) + 1.375rem);
+  z-index: 4;
+  margin: 0;
+  font-size: 2.75rem;
+  line-height: 0.8;
+}
+
+.scr__chips {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-1);
+  justify-self: end;
+}
+
+.scr__day {
+  container-type: inline-size;
+}
+
+.scr__day,
+.scr__voices {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.scr__day > .notice,
+.scr__day > .panel,
+.scr__voices > .notice,
+.scr__voices > p {
+  margin: 0;
+}
+
+/* You: the portrait, the name and background, and the time to the new day. */
+
+.scr__status {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.you {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.you p {
+  margin: 0;
+}
+
+.you__portrait {
+  width: 3rem;
+  height: 3rem;
+  border: var(--edge-strong);
+}
+
+.you__name {
+  flex: 1 1 7rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.you__background,
+.you__reset,
+.haul__what {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.you__clock {
+  margin-left: auto;
+  text-align: right;
+}
+
+.you__clock .readout {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+/* The gauges: a name, its bar and its number on one line, every bar the same length. */
+
+.gauges {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.625rem var(--space-3);
+}
+
+.gauges .meter {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: inherit;
+  align-items: center;
+}
+
+.gauges .meter__head {
+  display: contents;
+}
+
+.gauges .label {
+  grid-row: 1;
+  grid-column: 1;
+  letter-spacing: 0.08em;
+  color: var(--color-text);
+}
+
+.gauges .bar {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.gauges .meter__value {
+  grid-row: 1;
+  grid-column: 3;
+  text-align: right;
+}
+
+/* What you can do ------------------------------------------------------------ */
+
+.scr__go {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.scr .btn__note {
+  text-wrap: balance;
+}
+
+.scr__go form {
+  display: grid;
+  margin: 0;
+}
+
+.scr__patrol,
+.scr__run,
+.scr__go > form:has(.scr__run),
+.haul,
+.scr__board {
+  grid-column: 1 / -1;
+}
+
+.scr__patrol {
+  min-height: 4.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.scr__patrol .btn__label {
+  gap: 0.25rem;
+}
+
+.scr__run {
+  font-size: 1.5rem;
+}
+
+/* A place: its name and what it does for you now, from the left. */
+
+.tile {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: var(--space-3);
+  text-align: left;
+}
+
+.tile .btn__label {
+  gap: 0.375rem;
+  align-items: flex-start;
+  padding: 0;
+}
+
+/* Room for two lines always, so the names of two places side by side line up. */
+.tile .btn__note {
+  min-height: 2.6em;
+  line-height: 1.3;
+}
+
+.tile .btn__index {
+  top: var(--space-3);
+  right: var(--space-3);
+  left: auto;
+}
+
+/* The haul: what you carry, the button that moves it, and what's put away, left to right. */
+
+.haul {
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr) 5.75rem;
+  background-color: var(--color-surface);
+  border: var(--edge);
+}
+
+.haul__box {
+  align-self: center;
+  margin: 0;
+  padding: var(--space-2);
+  text-align: center;
+}
+
+.haul__box .readout {
+  display: block;
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.haul .btn {
+  height: 100%;
+  padding-inline: var(--space-2);
+  border-block: 0;
+  border-color: var(--color-line);
+}
+
+.haul .btn__label {
+  padding: 0;
+}
+
+.haul .btn__note {
+  line-height: 1.3;
+}
+
+.scr__day .second-wind .btn__label {
+  padding: 0;
+}
+
+/* The board: one line. */
+
+.haul__box {
+  min-width: 0;
+}
+
+.scr__board {
+  min-height: var(--tap-action);
+  padding-inline: var(--space-3);
+}
+
+.scr__board .btn__label {
+  flex: 1;
+  flex-flow: row wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0;
+}
+
+/* What you hear --------------------------------------------------------------- */
+
+.says__who {
+  color: var(--color-text);
+}
+
+.says__body {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.says__words {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.says__words {
+  font-size: var(--text-story);
+}
+
+.says__words p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.says__words .badge {
+  margin-right: 0.25rem;
+  color: var(--color-text);
+  border-color: var(--color-line-strong);
+}
+
+.says__body:not(:has(p)) {
+  align-items: center;
+}
+
+.says__buttons {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.says__buttons form {
+  margin: 0;
+}
+
+/* Very large text, or a very narrow phone: one thing to a row. */
+
+@container (max-width: 19rem) {
+  .gauges .meter__head {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+
+  .gauges .bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .scr__go > * {
+    grid-column: 1 / -1;
+  }
+
+  .haul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .haul > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .haul .btn {
+    border-width: 1px 0 0;
+  }
+}
+
+/* Desktop -------------------------------------------------------------------- */
+
+@media (min-width: 60rem) {
+  .has-tabbar {
+    --shell-max: 77rem;
+  }
+
+  /* The tabs move to the top, with each name beside its icon. */
+  .tabbar {
+    top: 0;
+    bottom: auto;
+    border-top: 0;
+    border-bottom: var(--edge-strong);
+  }
+
+  .tabbar__list {
+    display: flex;
+    gap: var(--space-2);
+    padding-inline: var(--space-4);
+  }
+
+  .tabbar__item {
+    flex-direction: row;
+    gap: var(--space-2);
+    min-height: 3.5rem;
+    padding-inline: var(--space-4);
+    font-size: 1.0625rem;
+  }
+
+  .tabbar__item[aria-current="page"]::before {
+    top: auto;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+  }
+
+  /* The reply number needs its own room beside the word. */
+  .tabbar__glyph:has(.tabbar__count) {
+    margin-right: var(--space-2);
+  }
+
+  .has-tabbar .page {
+    padding-top: calc(3.5rem + var(--space-5));
+    padding-bottom: var(--space-5);
+  }
+
+  .scr {
+    grid-template-areas:
+      "view day"
+      "voices day"
+      "voices out";
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1.42fr) minmax(24rem, 1fr);
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .scr__view {
+    grid-area: view;
+    align-self: start;
+    margin: 0;
+  }
+
+  .scr__view .feed {
+    border-width: 1px;
+  }
+
+  .scr__title {
+    font-size: 4rem;
+  }
+
+  /* Both columns end on the same line: the buttons take up the slack. */
+  .scr__day {
+    display: flex;
+    flex-direction: column;
+    grid-area: day;
+    gap: var(--space-4);
+  }
+
+  .scr__day .scr__go {
+    flex: 1;
+  }
+
+  .scr__day .scr__go--snug {
+    flex: none;
+  }
+
+  .scr__voices {
+    grid-area: voices;
+    gap: var(--space-4);
+  }
+
+  .scr__out {
+    grid-area: out;
+  }
+
+  .scr__status {
+    gap: var(--space-4);
+  }
+
+  .you__portrait {
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .you__name {
+    font-size: 2rem;
+  }
+
+  .you__clock .readout {
+    font-size: 1.5rem;
+  }
+
+  .gauges {
+    gap: var(--space-4);
+  }
+
+  .gauges .label,
+  .gauges .meter__value {
+    font-size: var(--text-body);
+  }
+
+  .gauges .bar {
+    height: 1.125rem;
+  }
+
+  .scr__go {
+    gap: var(--space-3);
+  }
+
+  .scr__patrol {
+    min-height: 5.75rem;
+    font-size: 2.25rem;
+  }
+
+  .scr__patrol .btn__note {
+    font-size: var(--text-body);
+  }
+
+  .tile {
+    align-items: center;
+    padding: var(--space-4);
+    font-size: 1.375rem;
+  }
+
+  .tile .btn__index {
+    top: var(--space-4);
+    right: var(--space-4);
+  }
+
+  .haul {
+    grid-template-columns: 8.25rem minmax(0, 1fr) 8.25rem;
+  }
+
+  .haul__box {
+    padding-block: var(--space-4);
+  }
+
+  .haul__box .readout {
+    font-size: 1.75rem;
+  }
+
+  .scr__board {
+    min-height: 3.75rem;
+    padding-inline: var(--space-4);
+  }
+}
+
+/* A big monitor: the same layout, larger. */
+
+@media (min-width: 100rem) and (min-height: 56rem) {
+  .has-tabbar {
+    --shell-max: 92rem;
+  }
+}
+
+/* ===== Patrol and the fight ===== */
+
+/* A longer name on the picture steps down in size and wraps clear of the chips. */
+
+.scr__title--m,
+.scr__title--l {
+  max-width: calc(100% - 10.25rem);
+  text-wrap: balance;
+  line-height: 0.95;
+}
+
+/* A long word, like Paratrooper, still fits on one line on a phone 360 pixels wide. */
+.scr__title--m {
+  font-size: min(2.25rem, (100vw - 10.25rem) / 6.1);
+}
+
+.scr__title--l {
+  font-size: 1.75rem;
+}
+
+.scr__chips--left {
+  grid-column: auto;
+  justify-self: start;
+}
+
+.scr__chips--stack {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* A shade under the name, so it reads on any picture. */
+.scr__view--shade .feed::before {
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 78%), rgb(0 0 0 / 45%) 28%, transparent 52%),
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 22%) 2px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 50%) 100%);
+}
+
+/* No last word alone on a line. */
+.tells p,
+.who {
+  text-wrap: pretty;
+}
+
+.haul__what {
+  text-wrap: balance;
+}
+
+.scr__voices > .panel,
+.scr__voices > section {
+  margin: 0;
+}
+
+/* What it says: the event, or how the fight ended. */
+
+.tells {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tells p,
+.who {
+  margin: 0;
+  font-size: var(--text-story);
+  line-height: 1.5;
+}
+
+.tells .badge,
+.who .badge {
+  margin-right: 0.25rem;
+}
+
+.aside {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Supplies and the new day, three to a row. */
+
+.tally {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 1px;
+  background-color: var(--color-line);
+  border: var(--edge);
+}
+
+.tally .haul__box {
+  align-self: stretch;
+  background-color: var(--color-surface);
+}
+
+/* What it gave and what it took. */
+
+.sums {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px;
+  margin: 0;
+  background-color: var(--color-line);
+  border: var(--edge);
+}
+
+.sums__one {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: var(--space-2);
+  text-align: center;
+  background-color: var(--color-surface);
+}
+
+.sums dd {
+  margin: 0;
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+/* Buttons */
+
+.scr__lead {
+  min-height: 4.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.scr__lead .btn__label {
+  gap: 0.25rem;
+  text-wrap: balance;
+}
+
+.scr__wide,
+.scr__go > .scr__lead,
+.scr__go > form:has(.scr__lead, .scr__wide) {
+  grid-column: 1 / -1;
+}
+
+.scr__line {
+  min-height: var(--tap-action);
+  padding-inline: var(--space-3);
+}
+
+.scr__line .btn__label {
+  flex: 1;
+  flex-flow: row wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0;
+}
+
+.scr__out form,
+.risks form,
+.choose form {
+  display: grid;
+  margin: 0;
+}
+
+/* The three risks, easiest first. With no patrol to go on they shrink out of the way. */
+
+.risks {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.risks--off {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.risks--off .btn__index {
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+.risks--off .tile {
+  height: 100%;
+  padding: var(--space-2);
+}
+
+/* An event's choices: the words are the button. */
+
+.choose {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.choose__one {
+  min-height: 4.25rem;
+  font-size: 1.375rem;
+}
+
+.choose__one .btn__label {
+  text-wrap: balance;
+}
+
+/* The fight: his bar, yours, what just happened, and the moves. */
+
+.duel {
+  display: grid;
+  gap: var(--space-2);
+  scroll-margin-top: var(--space-3);
+}
+
+.duel .label {
+  letter-spacing: 0.08em;
+  color: var(--color-text);
+}
+
+.duel .bar {
+  height: 0.875rem;
+}
+
+.last {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.last > .label {
+  margin: 0;
+}
+
+.last .log {
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.45;
+}
+
+.scr .moves {
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+
+/* Wide enough on the right for what cover does, in two lines. */
+.scr .moves__grid {
+  grid-template-columns: minmax(0, 146fr) minmax(0, 204fr);
+  gap: var(--space-2);
+}
+
+.scr__day--fight {
+  gap: var(--space-2);
+}
+
+.scr .moves__lead {
+  min-height: 3.5rem;
+}
+
+.scr .moves .tile {
+  padding: var(--space-2) 0.625rem;
+}
+
+.scr .moves .tile .btn__note {
+  letter-spacing: -0.01em;
+}
+
+.scr .moves .btn__note {
+  min-height: 0;
+  line-height: 1.25;
+}
+
+.scr .moves__apart {
+  padding-top: var(--space-2);
+}
+
+/* Level up: the words sit beside the new level. */
+
+.scr .level-up {
+  margin: 0;
+}
+
+.level-up__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* The drop: the name and what it adds, then what changes. */
+
+.scr .drop .gear-item {
+  gap: var(--space-2) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.scr .drop .gear-item > * {
+  grid-column: 1 / -1;
+}
+
+.scr .drop .gear-item__name {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.scr .drop .gear-item__adds {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+}
+
+.scr .changes thead th:first-child {
+  color: var(--color-text);
+}
+
+.room {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.room .notice {
+  margin: 0;
+}
+
+.scr__after {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* A lower picture in a fight on a phone, so every move is on the screen. */
+@media (max-width: 59.99rem) {
+  .scr--fight .feed {
+    aspect-ratio: 2 / 1;
+  }
+}
+
+@media (min-width: 60rem) {
+  .scr__view--tall .feed {
+    aspect-ratio: 3 / 2;
+  }
+
+  /* Few buttons: they fill down to the foot of the picture. */
+  .choose,
+  .risks:not(.risks--off) {
+    flex: 1 1 auto;
+    grid-auto-rows: minmax(min-content, 1fr);
+    max-height: 30rem;
+  }
+
+  .choose {
+    max-height: 18.75rem;
+  }
+
+  .choose:has(> :only-child) {
+    max-height: 9rem;
+  }
+
+  .choose form,
+  .risks form {
+    display: grid;
+  }
+
+  .scr__title--m {
+    max-width: none;
+    font-size: 3.25rem;
+  }
+
+  .scr__title--l {
+    max-width: 24rem;
+    font-size: 2.75rem;
+  }
+
+
+  .tells p,
+  .who {
+    font-size: 1.25rem;
+  }
+
+  .sums dd {
+    font-size: 2rem;
+  }
+
+  .scr__lead {
+    min-height: 5.75rem;
+    font-size: 2.25rem;
+  }
+
+  .scr__lead .btn__note {
+    font-size: var(--text-body);
+  }
+
+  .risks,
+  .scr .moves,
+  .scr .moves__grid {
+    gap: var(--space-3);
+  }
+
+  .duel,
+  .scr__day--fight {
+    gap: var(--space-3);
+  }
+
+  .scr .moves .tile {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .scr .moves__lead {
+    min-height: 5rem;
+  }
+
+  .duel .bar {
+    height: 1.125rem;
+  }
+
+  .duel .label,
+  .duel .meter__value {
+    font-size: var(--text-body);
+  }
+
+  .choose__one {
+    min-height: 5rem;
+    font-size: 1.625rem;
+  }
+
+  .room .make-room {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-5);
+  }
+}
+
+/* Room for the chips on one line. Under this they stack, clear of a long name. */
+@media (min-width: 75rem) {
+  .scr__chips--stack {
+    flex-direction: row;
+  }
+}
+
+/* ===== The story and the boss runs ===== */
+
+/* A card: the words change, and nothing else moves. The picture, the first line and Next stay put. */
+
+.scr--card {
+  flex: 1;
+  grid-template-rows: auto 1fr;
+}
+
+.scr--card .feed {
+  aspect-ratio: 3 / 2;
+}
+
+.scr--card .scr__day {
+  display: flex;
+  flex-direction: column;
+}
+
+.card__go {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.card__go form {
+  display: grid;
+  margin: 0;
+}
+
+.tells .label {
+  margin-top: var(--space-2);
+  font-size: var(--text-body);
+}
+
+/* Invasion night has no tabs, so the card fills the screen and the page's foot comes after it. */
+.no-tabbar .scr--card {
+  min-height: calc(100vh - var(--space-4));
+  min-height: calc(100dvh - var(--space-4));
+}
+
+/* The supply drop: what it paid, and why only once. */
+
+.paid {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-surface);
+  border: var(--edge);
+}
+
+.paid p {
+  margin: 0;
+}
+
+.paid__sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.paid__sum .readout {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.paid__why {
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+/* The last card of a briefing carries the most, so its picture is lower on a phone. */
+@media (max-width: 59.99rem) {
+  .scr--card:has(.paid) .feed {
+    aspect-ratio: 2 / 1;
+  }
+}
+
+/* The boss: his mark on the picture, and his warning in a box of its own. */
+
+.feed__chip--mark {
+  font-weight: 700;
+  color: var(--color-threat);
+  border-color: var(--color-threat);
+}
+
+.scr__day .last .log__line.is-warning:last-child {
+  margin: var(--space-2) calc(var(--space-3) * -1) calc(var(--space-3) * -1);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-threat);
+  border-left: 4px solid var(--color-threat);
+}
+
+/* Next, once the guided fight is over. */
+
+.scr .scene__actions {
+  margin: 0;
+  padding: 0;
+}
+
+.scr .scene__actions .btn {
+  min-height: 4.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+/* Boss gear: its picture beside its name. */
+
+.scr .drop .gear-item:has(.gear-item__art) {
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+}
+
+.scr .drop .gear-item:has(.gear-item__art) > * {
+  grid-row: auto;
+  grid-column: 1 / -1;
+}
+
+.scr .drop .gear-item > .gear-item__art {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+}
+
+.scr .drop .gear-item__art ~ .gear-item__name {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: end;
+}
+
+.scr .drop .gear-item__art ~ .gear-item__adds {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: start;
+}
+
+.scr .aside,
+.scr .notice p {
+  text-wrap: pretty;
+}
+
+/* A long place and fight number wraps under the first chip, and never runs into the feed's. */
+.scr__chips--left {
+  flex-wrap: wrap;
+}
+
+.scr__chips--left + .feed__chip {
+  align-self: start;
+}
+
+@media (min-width: 60rem) {
+  .no-tabbar:has(.scr) {
+    --shell-max: 77rem;
+  }
+
+  .no-tabbar .page:has(.scr) {
+    padding-top: var(--space-5);
+  }
+
+  .no-tabbar .scr--card {
+    min-height: 0;
+  }
+
+  .scr--card {
+    flex: none;
+    grid-template-areas: "view day";
+    grid-template-rows: auto;
+  }
+
+  .scr--card .tells p {
+    font-size: 1.1875rem;
+  }
+
+  .scr--card .tells .label {
+    font-size: 1.125rem;
+  }
+
+  .paid {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .scr .scene__actions .btn {
+    min-height: 5.75rem;
+    font-size: 2.25rem;
+  }
+
+  .scr .drop .gear-item:has(.gear-item__art) {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 75rem) {
+  .scr--card .tells p {
+    font-size: 1.375rem;
+  }
+}
+
+@media (min-width: 100rem) and (min-height: 56rem) {
+  .no-tabbar:has(.scr) {
+    --shell-max: 92rem;
+  }
+}
+
+/* ===== Gear and Dutch's garage ===== */
+
+/* A screen of things to pick from. On a phone it's one column. On a desktop who you are and what you have
+   stay on the left while the shelf goes by on the right. */
+
+.scr__side,
+.scr__shelf {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.scr--shelf .notice,
+.scr--shelf .panel__body > p {
+  margin: 0;
+}
+
+.scr--shelf .panel__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scr--shelf [id] {
+  scroll-margin-top: var(--space-4);
+}
+
+/* Who you are, and your three numbers. */
+
+.me__body {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.me__name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stat3 .sums {
+  border: 0;
+}
+
+.stat3__one {
+  padding: var(--space-2) var(--space-1);
+  text-align: center;
+  background-color: var(--color-surface);
+}
+
+.stat3 .sums dd {
+  font-size: 1.375rem;
+}
+
+.stat3 .sums .stat3__note {
+  max-width: 10ch;
+  margin-inline: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-tiny);
+  line-height: 1.35;
+  text-wrap: balance;
+  color: var(--color-text-muted);
+}
+
+.record,
+.record dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.record {
+  padding: var(--space-3);
+}
+
+.record .label,
+.record dd {
+  margin: 0;
+}
+
+/* A piece of gear: the name and what it adds, then its badges and price. */
+
+.pieces {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.piece {
+  display: grid;
+  gap: var(--space-2) var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.pieces > .piece + .piece {
+  padding-top: var(--space-3);
+  border-top: var(--edge);
+}
+
+.piece p {
+  margin: 0;
+}
+
+.piece__top,
+.piece__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.piece__sub {
+  align-items: center;
+}
+
+.piece__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+}
+
+.piece__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.piece__price {
+  font-weight: 700;
+  color: var(--color-loot);
+}
+
+.piece__card {
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.piece__note {
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.piece__art {
+  display: block;
+  width: 7.5rem;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: var(--edge-strong);
+}
+
+.piece .btn {
+  height: 100%;
+  padding-inline: var(--space-1);
+}
+
+.piece .btn__note {
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.piece .changes th,
+.piece .changes td {
+  padding-inline: 0.25rem;
+}
+
+.piece .changes th:first-child {
+  padding-left: 0;
+}
+
+.piece .changes td:last-child,
+.piece .changes thead th {
+  white-space: nowrap;
+}
+
+.piece .changes th:last-child,
+.piece .changes td:last-child {
+  padding-right: 0;
+}
+
+/* What you own: the buttons sit beside the name. */
+
+.piece--beside {
+  grid-template-columns: minmax(0, 1fr) 8.75rem;
+  grid-template-rows: auto 1fr auto;
+  align-self: start;
+}
+
+.piece--beside > * {
+  grid-column: 1;
+}
+
+.piece--beside .piece__top {
+  flex-direction: column;
+}
+
+.piece--beside .piece__sub {
+  align-self: start;
+}
+
+.piece--beside > .gear-buttons {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.piece--beside > .piece__card {
+  grid-column: 1 / -1;
+}
+
+.piece--beside.piece--boss > .gear-buttons {
+  grid-row: 1 / span 3;
+}
+
+/* On a shelf: Buy on the left, and more room on the right for what happens to what you wear. */
+
+.scr--shop .piece > .gear-buttons {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+}
+
+.quip {
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.quip .label {
+  margin-right: var(--space-1);
+  color: var(--color-text);
+}
+
+/* The shelves, one tap away. */
+
+.jump {
+  display: grid;
+  grid-auto-columns: minmax(max-content, 1fr);
+  grid-auto-flow: column;
+  gap: 1px;
+  background-color: var(--color-line);
+  border: var(--edge);
+}
+
+.jump a {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+}
+
+/* A row to sell, or to look forward to. */
+
+.wares {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ware {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  align-items: center;
+}
+
+.ware + .ware {
+  padding-top: var(--space-3);
+  border-top: var(--edge);
+}
+
+.ware__name {
+  font-weight: 600;
+}
+
+.ware__name,
+.ware__adds,
+.ware__price {
+  grid-column: 1;
+}
+
+.ware__adds,
+.ware__price {
+  font-size: var(--text-small);
+}
+
+.ware__price {
+  color: var(--color-text-muted);
+}
+
+.ware__do {
+  grid-row: 1 / span 3;
+  grid-column: 2;
+}
+
+.ware__do .gear-buttons {
+  min-width: 6rem;
+}
+
+.scr--shop .shop-older > summary {
+  padding-block: var(--space-2);
+}
+
+.scr--shop .shop-older {
+  padding-top: 0;
+}
+
+.scr__foot {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (max-width: 59.99rem) {
+  .scr--shelf .feed {
+    aspect-ratio: 2 / 1;
+  }
+}
+
+@media (min-width: 60rem) {
+  .scr--shelf {
+    grid-template-areas: "side shelf";
+    grid-template-rows: auto;
+    grid-template-columns: minmax(20rem, 1fr) minmax(0, 2fr);
+  }
+
+  .scr__side {
+    position: sticky;
+    top: calc(3.5rem + var(--space-5));
+    grid-area: side;
+    align-self: start;
+  }
+
+  .scr__side > .scr__view {
+    grid-area: auto;
+  }
+
+  .scr__shelf {
+    grid-area: shelf;
+    gap: var(--space-4);
+  }
+
+  .scr--shelf [id] {
+    scroll-margin-top: calc(3.5rem + var(--space-5) + var(--space-2));
+  }
+
+  /* The picture is as narrow as a phone's here, so its name and chips sit as they do there. */
+  .scr__side .scr__title {
+    font-size: 2.75rem;
+  }
+
+  .scr__side .scr__title--m {
+    max-width: calc(100% - 10.25rem);
+    font-size: 2.25rem;
+  }
+
+  .scr__side .scr__chips--stack {
+    flex-direction: column;
+  }
+
+  .scr__side .haul__box {
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .scr__side .haul__box .readout {
+    font-size: 1.25rem;
+    white-space: nowrap;
+  }
+
+  .scr__side .jump a {
+    font-size: 0.9375rem;
+    letter-spacing: 0.04em;
+  }
+
+  .record {
+    align-self: start;
+  }
+
+  .scr--shelf .pieces {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-5);
+  }
+
+  .pieces > .piece + .piece {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .scr__foot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .scr--shop .scr__shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scr--shop .scr__shelf > * {
+    grid-column: 1 / -1;
+  }
+
+  .scr--shop .scr__shelf > .shelf--weapon {
+    grid-column: 1;
+  }
+
+  .scr--shop .scr__shelf > .shelf--armor {
+    grid-column: 2;
+  }
+
+  .scr--shop :is(.shelf--weapon, .shelf--armor) .pieces {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wares {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .ware + .ware {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* What you wear, side by side: a card each, with its buttons along the bottom. */
+@media (min-width: 75rem) {
+  .scr--shelf .pieces--worn {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pieces--worn > .piece--beside {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    align-self: stretch;
+  }
+
+  .pieces--worn > .piece--beside > .gear-buttons {
+    grid-row: auto;
+    grid-column: 1;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+
+
+/* ===== The aid station, the safehouse and the radio net ===== */
+
+/* The heal: what it gives, what it costs and where that comes from, over its button. */
+
+.offer .sums {
+  border-width: 0 0 1px;
+}
+
+.offer__from {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The way to the net: its name, and the new replies at the right. */
+
+.net-button {
+  margin: 0;
+}
+
+.net-button .count {
+  flex: none;
+}
+
+/* The haul's button leads in the safehouse. */
+
+.haul .btn--primary {
+  border-color: var(--color-action-edge);
+}
+
+/* Stash some under what you carry, take some out under what's put away. */
+
+.scr .stash {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.scr .stash .panel__body {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+/* The two boxes sit level, however long the words over them run. */
+.scr .stash .panel {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.scr .stash .panel__body {
+  grid-template-rows: 1fr auto;
+}
+
+.scr .stash .field {
+  grid-template-rows: auto 1fr auto;
+  margin: 0;
+}
+
+.scr .stash .field .label {
+  letter-spacing: 0.04em;
+}
+
+/* Room for a note, so Stash and Take out stay level when one is off. */
+.scr .stash .btn {
+  min-height: 3.5rem;
+  padding-inline: var(--space-1);
+}
+
+.scr .stash .btn__label {
+  padding: 0;
+}
+
+/* What the safehouse holds: the board, second winds, Harlan's corner and the intel. */
+
+.house {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.house__more {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.house .panel,
+.house .panel__body > p {
+  margin: 0;
+}
+
+.house .panel__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.house .sums {
+  border-width: 0 0 1px;
+}
+
+.house p {
+  text-wrap: pretty;
+}
+
+.corner .btn {
+  padding-inline: var(--space-1);
+}
+
+.scr--house [id] {
+  scroll-margin-top: var(--space-4);
+}
+
+.house .job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.125rem var(--space-3);
+  align-items: baseline;
+}
+
+.house .job p {
+  margin: 0;
+}
+
+.house .job .badge {
+  justify-self: end;
+}
+
+.house .board__jobs {
+  margin: 0;
+}
+
+.job__count {
+  text-align: right;
+}
+
+.job__pay {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.board__line {
+  line-height: 1.45;
+}
+
+.clock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.clock .label {
+  margin: 0;
+  letter-spacing: 0.08em;
+  color: var(--color-text);
+}
+
+.scr__after {
+  align-content: start;
+}
+
+/* The net: posts are one card each, with one bar along the bottom. */
+
+.scr--net .net-posts,
+.scr--net .net-replies {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.scr--net .net-alerts,
+.scr--net .net-follow,
+.scr--net .write,
+.scr--net .net-tabs,
+.scr--net .net-paging,
+.scr--net .net-credit,
+.scr--net .net-empty {
+  margin: 0;
+}
+
+.scr--net .post {
+  padding: 0;
+}
+
+.scr--net .post__head {
+  gap: 0 var(--space-3);
+  min-height: var(--tap);
+  padding-inline: var(--space-3);
+}
+
+.scr--net .post__delete {
+  margin-left: auto;
+}
+
+.scr--net .post__text {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  line-height: 1.45;
+}
+
+.scr--net .post__note {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.scr--net .post__gone {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: 0;
+  padding-inline: var(--space-3);
+}
+
+/* A post that's gone: its line, and the replies it kept, in one row. */
+
+.scr--net .post--gone {
+  display: flex;
+  justify-content: space-between;
+}
+
+.scr--net .post--gone .post__bar {
+  border: 0;
+}
+
+.post__bar {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: var(--edge);
+}
+
+.scr--net .reacts {
+  flex: 1 1 auto;
+  gap: 0;
+}
+
+.scr--net .reacts li {
+  flex: 1 1 auto;
+  border-right: var(--edge);
+}
+
+.scr--net .react {
+  gap: 0.375rem;
+  justify-content: center;
+  width: 100%;
+  padding-inline: 0.375rem;
+  border: 0;
+}
+
+.scr--net .post__replies {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding-inline: var(--space-3);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+/* New replies: how many, then the post they're under. */
+
+.scr--net .net-alerts__item {
+  grid-template-columns: 7.25rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  padding-block: var(--space-2);
+}
+
+.scr--net .net-alerts__count {
+  font-size: var(--text-small);
+  letter-spacing: 0;
+}
+
+.scr--net .net-alerts__post {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  line-height: 1.4;
+}
+
+/* The write box: Send sits beside it, and it grows with what you write. */
+
+.write__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: var(--space-2);
+}
+
+.scr--net .write__text {
+  min-height: 4.75rem;
+  max-height: 60vh;
+  field-sizing: content;
+}
+
+.scr--net .write__send {
+  align-self: end;
+  min-height: 4.75rem;
+}
+
+@media (max-width: 59.99rem) {
+  .scr--aid .feed,
+  .scr--house .feed,
+  .scr--net .feed {
+    aspect-ratio: 2 / 1;
+  }
+}
+
+/* The narrowest phones: a name of one long word, and the clock, each on one line. */
+.tally .haul__box:last-child .readout {
+  white-space: nowrap;
+}
+
+@media (max-width: 22rem) {
+  .scr__title {
+    font-size: 2.25rem;
+  }
+
+  .scr__title--m,
+  .scr__title--l {
+    font-size: min(1.75rem, (100vw - 10.25rem) / 6.1);
+  }
+
+  .scr__chips:not(.scr__chips--left) {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .tally .haul__box .readout {
+    font-size: 1.125rem;
+  }
+
+  .piece .changes th:not(:first-child),
+  .piece .changes td:not(:last-child) {
+    padding-inline: 0.0625rem;
+  }
+
+  .piece .changes thead th:first-child {
+    white-space: normal;
+  }
+}
+
+@media (min-width: 60rem) {
+  .scr--house {
+    grid-template-areas:
+      "view day"
+      "house house"
+      "foot foot";
+    grid-template-rows: auto;
+  }
+
+  /* The picture ends on the same line as the stash. */
+  .scr--house > .scr__view {
+    height: 100%;
+    max-height: 32rem;
+  }
+
+  .scr--house > .scr__view .feed {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .scr--house .haul {
+    grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem;
+  }
+
+  .scr--house [id] {
+    scroll-margin-top: calc(3.5rem + var(--space-5) + var(--space-2));
+  }
+
+  .house {
+    grid-area: house;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .house__more {
+    grid-template-rows: auto 1fr;
+    gap: var(--space-4);
+  }
+
+  .corner .gear-buttons {
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  }
+
+  .clock .label,
+  .clock .readout {
+    font-size: var(--text-body);
+  }
+
+  .house > .intel {
+    grid-column: 1 / -1;
+  }
+
+  .house .intel__list {
+    column-gap: var(--space-6);
+    columns: 2;
+  }
+
+  .scr--house > .scr__foot {
+    grid-area: foot;
+  }
+
+  /* On the shelf a post is wide, so its reactions keep to the left and its replies to the right. */
+  .scr__shelf .reacts,
+  .scr__shelf .reacts li {
+    flex: none;
+  }
+
+  .scr__shelf .react {
+    padding-inline: var(--space-4);
+  }
+
+  .scr__shelf .post__replies {
+    margin-left: auto;
+    padding-inline: var(--space-4);
+  }
+
+  .scr__side .scr__title--l {
+    max-width: calc(100% - 10.25rem);
+    font-size: 1.75rem;
+  }
+
+  /* The side never moves, so nothing in it scrolls the page. What could grow past the screen scrolls inside. */
+  .scr__side [id] {
+    scroll-margin-top: 100vh;
+  }
+
+  .scr__side .post__text {
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .scr__side .net-alerts__list {
+    max-height: 14rem;
+    overflow-y: auto;
+  }
+
+  .scr__side .write__text {
+    max-height: 24rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  .scr--house .haul {
+    grid-template-columns: 8.25rem minmax(0, 1fr) 8.25rem;
+  }
+}
+
+/* ===== The front door ===== */
+
+/* Before you're in, every page is the town under occupation and one thing to do. On a phone the picture is a
+   band with the page's name on it. On a desktop it fills one side of the window and stays put, and the page
+   goes by beside it. */
+
+.scr--door {
+  grid-template-areas:
+    "pic"
+    "day"
+    "out";
+}
+
+.door__pic {
+  position: relative;
+  grid-area: pic;
+  margin-inline: calc(var(--space-4) * -1);
+  border-width: 0 0 1px;
+}
+
+.scr--door .feed {
+  aspect-ratio: 12 / 5;
+}
+
+/* The poster hangs from its skyline: the town always shows, and the empty street under it never does. */
+.door__pic .feed__art {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  transform: translateY(20.5%);
+}
+
+/* The poster has the feed's lines and its dark sky drawn in, so it gets no more of either: it's as clear here as on
+   the front page. On a phone the name is on it, so there's a shade under the name. */
+.door__pic::before {
+  background: none;
+}
+
+@media (max-width: 59.99rem) {
+  .scr--door:not(.scr--landing) .door__pic::before {
+    background: linear-gradient(to top, rgb(0 0 0 / 74%), rgb(0 0 0 / 42%) 30%, transparent 56%);
+  }
+}
+
+/* The corner brackets, with no reticle: the courthouse clock is already there. */
+.door__pic::after {
+  background-size: var(--arm) var(--weight), var(--weight) var(--arm), var(--arm) var(--weight), var(--weight) var(--arm), var(--arm) var(--weight), var(--weight) var(--arm), var(--arm) var(--weight), var(--weight) var(--arm), 0 0, 0 0;
+}
+
+.door__name {
+  position: relative;
+  z-index: 4;
+  grid-area: pic;
+  align-self: end;
+  padding: 0 0.875rem calc(var(--space-2) + 0.5rem);
+}
+
+.door__title {
+  margin: 0;
+  font-size: 2.75rem;
+  line-height: 0.8;
+}
+
+.door__title--long {
+  font-size: clamp(1.75rem, 9.2vw, 2.25rem);
+  line-height: 0.95;
+}
+
+/* One column that never grows: a long email address wraps inside it. */
+.scr--door .scr__day {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.scr--door .tells {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.scr--door .form {
+  margin: 0;
+}
+
+.scr--door .field__help,
+.scr--door .field__error {
+  text-wrap: pretty;
+}
+
+.scr--door .check__label {
+  text-wrap: balance;
+}
+
+.scr--door .form > .field:last-of-type {
+  margin-bottom: 0;
+}
+
+.scr--door .notice {
+  margin: 0;
+}
+
+.scr--door .tells p {
+  text-wrap: pretty;
+}
+
+/* About, Terms and Privacy: the words, at a width that reads. */
+
+.scr--door .prose {
+  display: block;
+}
+
+.scr--door .prose p,
+.scr--door .prose li {
+  text-wrap: pretty;
+}
+
+.scr--door .prose h2 {
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.scr--door .prose > :last-child {
+  margin-bottom: 0;
+}
+
+/* The other ways to go, on one row. */
+.scr--door .link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  justify-content: space-between;
+}
+
+/* The five steps to enlist: the background is a choice of seven, so its button stays in reach. */
+
+.scr--pick .choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.scr--pick .choice__label {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  padding-left: calc(var(--space-3) + 1.75rem);
+  align-content: start;
+  align-items: baseline;
+  height: 100%;
+}
+
+.scr--pick .choice__line {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.scr--pick .choice__bonus {
+  font-size: var(--text-small);
+  text-align: right;
+}
+
+/* Under about 350 pixels the edge a background gives goes under its name. */
+@media (max-width: 22rem) {
+  .scr--pick .choice__label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scr--pick .choice__bonus {
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .scr--pick .choice__line {
+    grid-row: 3;
+  }
+}
+
+/* It rides along the bottom of a phone, on a strip of the page's own color, until the last card. */
+.scr--pick .choices > .btn {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 2;
+  box-shadow: inset 0 -3px 0 var(--shade), 0 0 0 var(--space-2) var(--color-bg);
+}
+
+.scr--pick .fieldset {
+  margin: 0;
+}
+
+/* The small print, on every page that has it: a sentence with a link in it keeps its lines together, breaks where
+   it reads best, and still leaves each link its full height to tap. */
+
+.site-footer p {
+  margin-bottom: var(--space-2);
+  text-wrap: balance;
+}
+
+.site-footer .footer-owner {
+  display: inline;
+  padding-block: calc((var(--tap) - 1.3em) / 2);
+  white-space: nowrap;
+}
+
+.site-footer p:last-child {
+  margin-bottom: 0;
+}
+
+/* An error says little, so its button follows its words. */
+
+.no-tabbar .scr--error {
+  flex: none;
+  min-height: 0;
+}
+
+.scr--error .scr__lead {
+  font-size: 1.375rem;
+}
+
+.scr--error .scene__reference {
+  font-size: var(--text-body);
+}
+
+@media (max-width: 59.99rem) {
+  .scr--error .feed {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* The landing: the town over its name, the way in where the thumb lands. */
+
+.scr--landing {
+  display: block;
+}
+
+.door__first {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.scr--landing .door__pic {
+  flex: 1 1 0;
+  min-height: 14rem;
+  margin: 0;
+  aspect-ratio: auto;
+  border: 0;
+}
+
+.scr--landing .door__pic .feed__art {
+  min-height: calc(100% / 0.835);
+  transform: translateY(16.5%);
+}
+
+.scr--landing .door__pic::before,
+.scr--landing .door__pic::after {
+  content: none;
+}
+
+.scr--landing .door__name {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) max(var(--space-5), env(safe-area-inset-bottom, 0px));
+}
+
+.scr--landing .poster__line {
+  margin-bottom: var(--space-2);
+  text-wrap: balance;
+}
+
+.scr--landing .scr__go .btn {
+  grid-column: 1 / -1;
+}
+
+.door__more {
+  display: grid;
+  gap: var(--space-5);
+  padding-top: var(--space-4);
+}
+
+.scr--landing .beat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.scr--landing .beat__index {
+  grid-row: 1;
+  grid-column: 1;
+  margin: 0;
+}
+
+.scr--landing .beat__title {
+  grid-row: 1;
+  grid-column: 2;
+  margin: 0;
+}
+
+.scr--landing .beat__line {
+  grid-column: 1 / -1;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.scr--landing .intercept__line + .intercept__line {
+  margin-top: 0;
+}
+
+/* A phone on its side: a thin strip of town, so the form starts on the first screen. */
+@media (max-width: 59.99rem) and (max-height: 30rem) {
+  .scr--door:not(.scr--landing) .feed {
+    aspect-ratio: 5 / 1;
+  }
+
+  .scr--landing .door__pic {
+    min-height: 7rem;
+  }
+
+  .scr--landing .door__pic .feed__art {
+    transform: translateY(20.5%);
+  }
+}
+
+@media (min-width: 60rem) {
+  .no-tabbar:has(.scr--door) {
+    --door: 50%;
+    --door-column: 34rem;
+  }
+
+  .no-tabbar:has(.scr--pick) {
+    --door: 22%;
+    --door-column: 58rem;
+  }
+
+  .no-tabbar:has(.scr--landing) {
+    --door-column: 44rem;
+  }
+
+  .no-tabbar .page:has(.scr--door) {
+    width: auto;
+    max-width: none;
+    margin-left: var(--door);
+    padding-top: clamp(2.5rem, 10vh, 8rem);
+    padding-inline: clamp(2rem, 5vw, 5rem);
+  }
+
+  .no-tabbar .page:has(.scr--pick) {
+    padding-top: clamp(2rem, 6vh, 6rem);
+    padding-inline: clamp(2rem, 4vw, 5rem);
+  }
+
+  .page:has(.scr--door) > * {
+    width: 100%;
+    max-width: var(--door-column);
+    margin-inline: auto;
+  }
+
+  .scr--door {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .scr--door .door__pic {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--door);
+    margin: 0;
+    aspect-ratio: auto;
+    border-width: 0 1px 0 0;
+  }
+
+  .door__pic .feed__art {
+    min-height: calc(100% / 0.835);
+    transform: translateY(16.5%);
+  }
+
+  .door__name,
+  .scr--landing .door__name {
+    align-self: stretch;
+    padding: 0;
+  }
+
+  .door__title,
+  .door__title--long {
+    font-size: clamp(2.75rem, 4.1vw, 3.75rem);
+    line-height: 1;
+  }
+
+  .scr--door .scr__lead {
+    min-height: 4.25rem;
+    font-size: 1.75rem;
+  }
+
+  .scr--pick .choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .scr--pick .choices > .btn {
+    position: relative;
+    bottom: auto;
+    box-shadow: inset 0 -3px 0 var(--shade);
+  }
+
+  .door__first {
+    display: block;
+    min-height: 0;
+  }
+
+  .scr--landing .poster__title {
+    font-size: clamp(4rem, 7vw, 7.75rem);
+    white-space: nowrap;
+  }
+
+  .page--full:has(.scr--landing) .site-footer {
+    padding-inline: 0;
+  }
+
+  .scr--landing .poster__line {
+    font-size: clamp(1.5rem, 2.25vw, 2.125rem);
+  }
+
+  .scr--landing .door__more {
+    padding: 0;
+  }
+
+  .scr--landing .scr__go .btn {
+    grid-column: auto;
+    min-height: 4.25rem;
+  }
+
+  .scr--landing .scr__go {
+    grid-template-columns: 3fr 2fr;
+    margin-bottom: var(--space-4);
+  }
+
+  /* The first Enlist is still on the screen here, so this one is a plain button at the end of the line. */
+  .landing__cta {
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    gap: var(--space-4);
+    align-items: center;
+    text-align: left;
+  }
+
+  .landing__cta .btn {
+    grid-row: 1;
+    grid-column: 2;
+    background-color: var(--color-surface-raised);
+    border-color: var(--color-line-strong);
+  }
+
+  .scr--error .scr__lead {
+    font-size: 1.5rem;
+  }
+}
+
+/* ===== A Short Phone Screen ===== */
+
+/* Safari's own bars leave 664 of an iPhone's 844 pixels until you scroll. There the picture gives way and the gaps
+   tighten, so the first button stays on the screen. It's the rule for a page with a lot over its first button. The
+   town, a fight, an event and a pick fit already. svh is the height with the bars up, so nothing jumps when they fold
+   away. On a screen of 790 pixels or more nothing changes. */
+@media (max-width: 59.99rem) and (min-width: 22.01rem) {
+  .scr:has(.sums),
+  .scr--aid,
+  .scr--house,
+  .scr--net,
+  .scr--shelf,
+  .scr--card:has(.paid) {
+    --tight: clamp(0.5rem, (100svh - 44rem) / 4, 0.75rem);
+    gap: calc(var(--tight) + 0.25rem);
+  }
+
+  :is(.scr:has(.sums), .scr--aid, .scr--house, .scr--net, .scr--shelf, .scr--card:has(.paid)) > :is(.scr__day, .scr__voices, .scr__side, .scr__shelf) {
+    gap: var(--tight);
+  }
+
+  :is(.scr:has(.sums), .scr--aid, .scr--house, .scr--net, .scr--shelf, .scr--card:has(.paid)) .feed {
+    width: 100%;
+    max-height: max(7.5rem, 100svh - 34rem);
+  }
+
+  /* The one name on a strip that takes two lines gets one. */
+  .scr--shop .scr__title--m {
+    font-size: clamp(1.75rem, (100svh - 42rem) / 2, 2.25rem);
+  }
+
+  /* A strip of an enemy shows his head, clear of the tags over it. */
+  .scr:has(.sums) .feed__art[src*="/enemy-"] {
+    object-position: 50% 24%;
+  }
+
+  :is(.scr:has(.sums), .scr--aid) .gauges {
+    row-gap: calc(var(--tight) - 0.125rem);
+  }
+
+  /* A story card keeps more of its picture. Every card of a story has the same one, so nothing moves but the words. */
+  .scr--card:not(:has(.paid)) .feed {
+    width: 100%;
+    max-height: max(12.1875rem, 100svh - 29.3125rem);
+  }
+}
+
+/* Text turned up very large, or a phone narrower than any sold: one thing to a row, on every screen.
+   The name goes under the picture, so it never breaks inside a word or sits under a chip. */
+@media (max-width: 19rem) {
+  .scr__title,
+  .scr__title--m,
+  .scr__title--l {
+    position: static;
+    max-width: none;
+    margin: var(--space-3) var(--space-4) 0;
+    font-size: 1.75rem;
+    line-height: 1.05;
+  }
+
+  .scr .feed {
+    aspect-ratio: auto;
+  }
+
+  .scr--door {
+    grid-template-areas:
+      "pic"
+      "name"
+      "day"
+      "out";
+  }
+
+  .scr--door .door__pic {
+    aspect-ratio: 12 / 5;
+  }
+
+  .scr--landing .door__pic {
+    aspect-ratio: auto;
+  }
+
+  .door__name {
+    grid-area: name;
+    padding: 0;
+  }
+
+  .door__title,
+  .door__title--long {
+    font-size: 1.75rem;
+    line-height: 1.05;
+  }
+
+  .scr--landing .poster__title {
+    font-size: 2.25rem;
+  }
+
+  .scr--pick .choice__label,
+  .scr--landing .beat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scr--pick .choice__label > *,
+  .scr--landing .beat > * {
+    grid-row: auto;
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .scr--pick .choices > .btn {
+    position: static;
+  }
+
+  .scr .feed__art {
+    min-height: 13rem;
+    object-fit: cover;
+  }
+
+  .scr .feed__hud {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    justify-items: end;
+  }
+
+  .scr .scr__chips--left {
+    justify-self: start;
+  }
+
+  .scr .feed__chip {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .scr .scr__chips--stack {
+    align-self: end;
+  }
+
+  .scr .btn__index,
+  .scr--landing .beat__index {
+    display: none;
+  }
+
+  .scr .btn__label {
+    padding-inline: 0;
+  }
+
+  .scr__go,
+  .risks--off,
+  .scr .moves__grid,
+  .scr .stash,
+  .scr .gear-buttons,
+  .scr--shop .piece > .gear-buttons,
+  .piece--beside > .gear-buttons,
+  .piece--beside,
+  .pieces,
+  .scr .make-room__item,
+  .ware,
+  .says__body,
+  .write__row,
+  .scr--net .net-alerts__item,
+  .house .job,
+  .scr .drop .gear-item,
+  .scr .drop .gear-item:has(.gear-item__art),
+  .scr .changes,
+  .haul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scr__go > *,
+  .haul > *,
+  .haul > :nth-child(2),
+  .ware > *,
+  .ware__do,
+  .piece--beside > *,
+  .piece--beside > .gear-buttons,
+  .scr .drop .gear-item > *,
+  .scr .drop .gear-item > .gear-item__art,
+  .scr .drop .gear-item__art ~ .gear-item__name,
+  .scr .drop .gear-item__art ~ .gear-item__adds {
+    grid-row: auto;
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .tally,
+  .jump {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tally .haul__box:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .sums {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .piece__top {
+    flex-direction: column;
+  }
+
+  .job__count,
+  .house .job .badge {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .scr .changes {
+    display: block;
+    overflow-x: auto;
   }
 }

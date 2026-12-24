@@ -16,15 +16,13 @@ declare(strict_types=1);
 
 $headingTag = 'h' . max(2, min(6, $headingLevel));
 ?>
-<section class="panel voice" aria-labelledby="<?= e($id) ?>">
+<section class="panel says" aria-labelledby="<?= e($id) ?>">
   <div class="panel__head">
     <<?= e($headingTag) ?> class="label" id="<?= e($id) ?>"><?= e($title) ?></<?= e($headingTag) ?>>
+    <p class="label says__who"><?= e($speaker) ?></p>
   </div>
-  <div class="panel__body dialogue__body">
+  <div class="panel__body says__body">
     <?= $view->art($art, '', 'dialogue__portrait') ?>
-    <div>
-      <p class="label voice__speaker"><?= e($speaker) ?></p>
-      <p><?= e($line) ?></p>
-    </div>
+    <div class="says__words"><p><?= e($line) ?></p></div>
   </div>
 </section>

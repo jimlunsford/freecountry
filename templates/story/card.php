@@ -20,19 +20,26 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if ($label !== null) {
-    $bodyHtml .= '<p class="label">' . e($label) . '</p>';
-}
-$bodyHtml .= $extraHtml;
 ?>
-<?= $view->scene([
-    'kicker' => $kicker,
-    'heading' => $heading,
-    'art' => $art,
-    'artAlt' => $artAlt,
-    'hud' => ['Live', 'Feed 00', 'Columbus IN', $feedTime . ' ' . $feedZone],
-    'paragraphs' => $paragraphs,
-    'bodyHtml' => $bodyHtml,
-    'actions' => $actions,
-]) ?>
+<div class="scr scr--card">
+  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => ['Live', $kicker], 'feed' => 'Feed 00', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => true, 'spoken' => $kicker]) ?>
+  <div class="scr__day">
+    <div class="tells">
+<?php foreach ($paragraphs as $paragraph): ?>
+      <p><?= e($paragraph) ?></p>
+<?php endforeach ?>
+<?php if ($label !== null): ?>
+      <p class="label"><?= e($label) ?></p>
+<?php endif ?>
+    </div>
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+    <?= $extraHtml ?>
+    <div class="card__go">
+<?php foreach ($actions as $number => $action): ?>
+      <?= $view->render('partials/button', ['b' => $action, 'class' => $number === 0 ? 'scr__lead' : 'card__other', 'index' => sprintf('%02d', $number + 1)]) ?>
+<?php endforeach ?>
+    </div>
+  </div>
+</div>

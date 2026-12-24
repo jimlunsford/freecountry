@@ -54,57 +54,6 @@ if ($won) {
     $stats[] = ['label' => 'Supplies', 'value' => sprintf('%+d', $run->changes->supplies), 'class' => 'readout text-loot'];
 }
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if ($levelUp !== null) {
-    $bodyHtml .= $view->render('partials/level-up', $levelUp);
-}
-if ($next !== null) {
-    $bodyHtml .= '<p>Guards pay nothing. Your health carries into the next fight.</p>';
-}
-if ($stats !== []) {
-    $bodyHtml .= '<dl class="stats stats--two result__stats">';
-    foreach ($stats as $stat) {
-        $bodyHtml .= '<div class="' . (count($stats) === 1 ? 'stat stat--wide' : 'stat') . '"><dt class="label">' . e($stat['label']) . '</dt><dd class="' . e($stat['class']) . '">' . e($stat['value']) . '</dd></div>';
-    }
-    $bodyHtml .= '</dl>';
-}
-if ($won) {
-    $bodyHtml .= '<p>' . e($state->isTopLevel()
-        ? 'Top level. Your XP keeps counting.'
-        : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
-}
-if ($boardNews !== null) {
-    $bodyHtml .= $view->render('partials/board-news', $boardNews);
-}
-if ($windLine !== null) {
-    $bodyHtml .= $view->render('partials/notice', ['kind' => 'done', 'text' => $windLine]);
-}
-if ($gear !== null) {
-    $bodyHtml .= $view->render('partials/drop', [
-        'item' => $gear['item'],
-        'status' => $gear['status'],
-        'changes' => $gear['changes'],
-        'packFull' => $gear['packFull'],
-        'inventory' => $state->inventory,
-        'text' => $gearText,
-        'back' => 'run',
-        'title' => 'Boss gear',
-    ]);
-}
-if ($lossLine !== '') {
-    $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]);
-    $bodyHtml .= '<p>The run is over. The next try starts from the first card.</p>';
-}
-if ($wind !== null) {
-    $bodyHtml .= $view->render('partials/second-wind', $wind);
-}
-$bodyHtml .= $view->render('partials/status', [
-    'state' => $state,
-    'resetTime' => $resetTime,
-    'resetZone' => $resetZone,
-    'secondsLeft' => $secondsLeft,
-]);
-
 if ($gear !== null && $gearWaiting) {
     // Wear it or Pack it. Wearing puts what was worn in the pack, so both need room. Boss gear
     // can't be left behind (decision 64).
@@ -153,20 +102,75 @@ if ($gear !== null && $gearWaiting) {
         ['label' => 'Town', 'href' => '/town'],
     ];
 }
+// Boss gear to decide on comes before the buttons. Packed already, it comes right after them. Your
+// health comes before them while the run is on.
+$gaugesHtml = $view->render('partials/gauges', ['state' => $state]);
+if ($won) {
+    $gaugesHtml .= '<p class="aside">' . e($state->isTopLevel() ? 'Top level. Your XP keeps counting.' : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
+}
+$gearHtml = $gear === null ? '' : $view->render('partials/drop', ['item' => $gear['item'], 'status' => $gear['status'], 'changes' => $gear['changes'], 'text' => $gearText, 'title' => 'Boss gear']);
 ?>
-<?= $view->scene([
-    'kicker' => $kicker,
-    'heading' => $heading,
-    'art' => $art,
-    'artAlt' => $artAlt,
-    'hud' => ['Contact over', 'Feed 02', 'Columbus IN', $feedTime . ' ' . $feedZone],
-    'paragraphs' => $lines,
-    'bodyHtml' => $bodyHtml,
-    'actions' => $actions,
-]) ?>
-<?php if ($log !== []): ?>
-<section class="fight-log" aria-labelledby="fight-log-title">
-  <h2 class="label" id="fight-log-title">Combat log</h2>
-<?= $view->render('partials/log', ['label' => 'Combat log', 'rows' => $log]) ?>
-</section>
+<div class="scr">
+  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => ['Contact over', $kicker], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => $kicker]) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
 <?php endif ?>
+    <div class="tells">
+<?php foreach ($lines as $line): ?>
+      <p><?= e($line) ?></p>
+<?php endforeach ?>
+<?php if ($next !== null): ?>
+      <p>Guards pay nothing. Your health carries into the next fight.</p>
+<?php endif ?>
+    </div>
+<?php if ($levelUp !== null): ?>
+    <?= $view->render('partials/level-up', $levelUp) ?>
+<?php endif ?>
+<?php if ($stats !== []): ?>
+    <?= $view->render('partials/sums', ['stats' => $stats]) ?>
+<?php endif ?>
+<?php if ($lossLine !== ''): ?>
+    <?= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]) ?>
+    <p class="aside">The run is over. The next try starts from the first card.</p>
+<?php endif ?>
+<?php if ($wind !== null): ?>
+    <?= $view->render('partials/second-wind', $wind) ?>
+<?php endif ?>
+<?php if ($gearWaiting): ?>
+    <?= $gearHtml ?>
+<?php endif ?>
+<?php if ($next !== null): ?>
+    <?= $gaugesHtml ?>
+<?php endif ?>
+    <div class="scr__go scr__go--snug">
+<?php foreach ($actions as $number => $action): ?>
+      <?= $view->render('partials/button', ['b' => $action, 'class' => $number === 0 ? 'scr__lead' : ($gearWaiting && $number === 1 ? 'tile' : ($gearWaiting ? 'tile' : 'btn--compact scr__wide')), 'index' => sprintf('%02d', $number + 1)]) ?>
+<?php endforeach ?>
+    </div>
+<?php if (!$gearWaiting): ?>
+    <?= $gearHtml ?>
+<?php endif ?>
+  </div>
+  <div class="scr__voices">
+<?php if ($gearWaiting && $gear['packFull']): ?>
+    <?= $view->render('partials/make-room', ['inventory' => $state->inventory, 'text' => $gearText, 'back' => 'run']) ?>
+<?php endif ?>
+<?php if ($windLine !== null): ?>
+    <?= $view->render('partials/notice', ['kind' => 'done', 'text' => $windLine]) ?>
+<?php endif ?>
+<?php if ($boardNews !== null): ?>
+    <?= $view->render('partials/board-news', $boardNews) ?>
+<?php endif ?>
+<?php if ($next === null): ?>
+    <div class="scr__after"><?= $gaugesHtml ?></div>
+<?php endif ?>
+    <?= $view->render('partials/tally', ['state' => $state, 'secondsLeft' => $secondsLeft, 'resetTime' => $resetTime, 'resetZone' => $resetZone]) ?>
+<?php if ($log !== []): ?>
+    <section class="last" aria-labelledby="fight-log-title">
+      <h2 class="label" id="fight-log-title">Combat log</h2>
+      <?= $view->render('partials/log', ['label' => 'Combat log', 'rows' => $log]) ?>
+    </section>
+<?php endif ?>
+  </div>
+</div>

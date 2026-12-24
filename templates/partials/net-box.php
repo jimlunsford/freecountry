@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The write box with Send, on the net or under a post as its reply box. Before the first briefing
+ * The write box with Send beside it, on the net or under a post as its reply box. Before the first briefing
  * the before-briefing line shows in its place (decision 74). A refused post comes back with its
  * line above the box and its text still in it, so nothing typed is lost.
  *
@@ -23,8 +23,10 @@ declare(strict_types=1);
   <?= $view->render('partials/notice', ['kind' => 'alert', 'text' => $box->refusal]) ?>
 <?php endif ?>
   <label class="sr-only" for="write-text"><?= e($box->label) ?></label>
-  <textarea class="input write__text" id="write-text" name="text" rows="3" placeholder="<?= e($box->placeholder) ?>" required><?= e($box->text) ?></textarea>
-  <button class="btn btn--primary btn--compact write__send" type="submit"><span class="btn__label"><span><?= e($box->send) ?></span></span></button>
+  <div class="write__row">
+    <textarea class="input write__text" id="write-text" name="text" rows="2" placeholder="<?= e($box->placeholder) ?>" required><?= e($box->text) ?></textarea>
+    <button class="btn btn--primary btn--compact write__send" type="submit"><span class="btn__label"><span><?= e($box->send) ?></span></span></button>
+  </div>
 </form>
 <?php elseif ($closed !== null): ?>
 <div class="write write--closed" id="write">

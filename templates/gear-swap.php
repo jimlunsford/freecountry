@@ -25,33 +25,7 @@ $worn = $inventory->worn($slot);
 $choices = $inventory->packFor($slot);
 $name = strtolower($slot->label());
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if ($blocked !== null) {
-    $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($inventory->packSize)]);
-}
-
-$bodyHtml .= '<section class="panel gear-panel" aria-labelledby="swap-worn">'
-    . '<div class="panel__head"><h2 class="label" id="swap-worn">Wearing now</h2></div>'
-    . '<div class="panel__body gear-list">';
-$bodyHtml .= $worn === null
-    ? '<p>No ' . e($name) . '.</p>'
-    : $view->render('partials/gear-item', [
-        'item' => $worn->item,
-        'text' => $text,
-        'headingLevel' => 3,
-        'price' => '',
-        'note' => '',
-        'changes' => [],
-        'buttons' => [],
-    ]);
-$bodyHtml .= '</div></section>';
-
-$bodyHtml .= '<section class="panel gear-panel" aria-labelledby="swap-pack">'
-    . '<div class="panel__head"><h2 class="label" id="swap-pack">From your pack</h2></div>'
-    . '<div class="panel__body gear-list">';
-if ($choices === []) {
-    $bodyHtml .= '<p>Nothing in your pack for this slot.</p>';
-}
+$choicesHtml = '';
 foreach ($choices as $owned) {
     $item = $owned->item;
     $button = match (true) {
@@ -65,28 +39,50 @@ foreach ($choices as $owned) {
             'primary' => true,
         ],
     };
-    $bodyHtml .= $view->render('partials/gear-item', [
+    $choicesHtml .= $view->render('partials/piece', [
         'item' => $item,
         'text' => $text,
         'headingLevel' => 3,
-        'price' => '',
-        'note' => '',
         'changes' => $text->changes($state->stats, $item),
         'buttons' => [$button],
     ]);
 }
-$bodyHtml .= '</div></section>';
 ?>
-<?= $view->scene([
-    'kicker' => 'Your gear',
-    'heading' => $worn === null ? 'Wear ' . $name : 'Swap ' . $name,
-    'art' => 'portrait-player-' . $player->background->value,
-    'artAlt' => sprintf('Your portrait: %s, %s.', $player->name, strtolower($player->background->label())),
-    'portrait' => true,
-    'hud' => ['ID', 'Feed 03', 'Columbus IN', $feedTime . ' ' . $feedZone],
-    'bodyHtml' => $bodyHtml,
-    'actions' => [
-        ['label' => 'Back to gear', 'href' => '/gear', 'primary' => $choices === [] || $blocked !== null],
-        ['label' => 'Patrol', 'href' => '/patrol'],
-    ],
-]) ?>
+<div class="scr scr--shelf scr--swap">
+  <div class="scr__side">
+    <?= $view->render('partials/view', ['title' => $worn === null ? 'Wear ' . $name : 'Swap ' . $name, 'art' => 'portrait-player-' . $player->background->value, 'alt' => sprintf('Your portrait: %s, %s.', $player->name, strtolower($player->background->label())), 'portrait' => true, 'left' => ['ID', 'Your gear'], 'feed' => 'Feed 03', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => 'Your gear']) ?>
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+<?php if ($blocked !== null): ?>
+    <?= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($inventory->packSize)]) ?>
+<?php endif ?>
+    <section class="panel" aria-labelledby="swap-worn">
+      <div class="panel__head"><h2 class="label" id="swap-worn">Wearing now</h2></div>
+      <div class="panel__body">
+<?php if ($worn === null): ?>
+        <p>No <?= e($name) ?>.</p>
+<?php else: ?>
+        <?= $view->render('partials/piece', ['item' => $worn->item, 'text' => $text, 'headingLevel' => 3]) ?>
+<?php endif ?>
+      </div>
+    </section>
+  </div>
+  <div class="scr__shelf">
+    <section class="panel" aria-labelledby="swap-pack">
+      <div class="panel__head"><h2 class="label" id="swap-pack">From your pack</h2></div>
+      <div class="panel__body">
+<?php if ($choices === []): ?>
+        <p>Nothing in your pack for this slot.</p>
+<?php else: ?>
+        <div class="pieces"><?= $choicesHtml ?></div>
+<?php endif ?>
+      </div>
+    </section>
+    <div class="scr__go scr__go--snug">
+<?php $lead = $choices === [] || $blocked !== null; ?>
+      <?= $view->render('partials/button', ['b' => ['label' => 'Back to gear', 'href' => '/gear', 'primary' => $lead], 'class' => $lead ? 'scr__lead' : 'btn--compact scr__wide', 'index' => '01']) ?>
+      <?= $view->render('partials/button', ['b' => ['label' => 'Patrol', 'href' => '/patrol'], 'class' => 'btn--compact scr__wide', 'index' => '02']) ?>
+    </div>
+  </div>
+</div>

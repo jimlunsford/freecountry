@@ -41,9 +41,8 @@ $headingTag = 'h' . max(2, min(6, $headingLevel));
 <?php endif ?>
 <?php if ($changes !== []): ?>
   <table class="changes">
-    <caption class="label">If you wear it</caption>
     <thead>
-      <tr><th scope="col"><span class="sr-only">Number</span></th><th scope="col">Now</th><th scope="col">Then</th><th scope="col">Change</th></tr>
+      <tr><th scope="col">If you wear it <span class="sr-only">Number</span></th><th scope="col">Now</th><th scope="col">Then</th><th scope="col">Change</th></tr>
     </thead>
     <tbody>
 <?php foreach ($changes as $row): ?>

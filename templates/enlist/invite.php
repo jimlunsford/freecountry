@@ -13,13 +13,16 @@ declare(strict_types=1);
  * @var array<string, string> $errors
  */
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', [
+<section class="scr scr--door">
+<?= $view->render('partials/door', [
     'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Invite code',
-    'flash' => $flash,
 ]) ?>
-  <div class="story">
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+<?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+  <div class="tells">
     <p>Free Country is invite-only while we build it. To enlist, you need a code from someone who has one.</p>
   </div>
   <form class="form" method="post" action="/enlist" novalidate>
@@ -36,9 +39,10 @@ declare(strict_types=1);
     'error' => $errors['code'] ?? null,
     'attrs' => ['autocapitalize' => 'characters', 'spellcheck' => 'false'],
 ]) ?>
-    <button class="btn btn--primary" type="submit">Next</button>
+    <button class="btn btn--primary scr__lead" type="submit">Next</button>
   </form>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/login">Already enlisted? Log in</a></li>
   </ul>
 </section>
