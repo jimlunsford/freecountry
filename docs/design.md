@@ -87,6 +87,7 @@ contrast ratios.
 | `color-player` | `color-surface` | Healing in the combat log | 8.19:1 |
 | `color-loot` | `color-bg` | Loot on the page | 9.65:1 |
 | `color-loot` | `color-surface` | Loot in the combat log and supplies in the status strip | 8.95:1 |
+| `color-loot` | `color-surface-raised` | The tag on a drop's panel | 7.97:1 |
 | `color-disabled-text` | `color-disabled-bg` | Disabled button label | 5.40:1 |
 | `color-disabled-text` | `color-surface` | Unavailable tab label in the tab bar | 6.30:1 |
 
@@ -115,6 +116,8 @@ Add a new pairing to `Palette::TEXT_PAIRS` or `Palette::NON_TEXT_PAIRS` in src/D
 the tests check it from then on. Then update these tables.
 
 ## Components
+
+Phase 5, prompt 1b changed the screens, and prompt 1c brings this section up to date.
 
 All of them are on the style guide page.
 

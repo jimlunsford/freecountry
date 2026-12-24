@@ -11,7 +11,8 @@ Live site: freecountrygame.com. Dev site: dev.freecountrygame.com.
 Jim directs the build from a separate planning chat. Claude Code builds. Jim tests and reviews.
 
 Phases 1 to 4 are done. Phase 4 (Story) was done Dec 6, 2026, in pull requests #13, #14, #15 and #16,
-with #6 and #7 in the content repo. Phase 5 (Social) is in progress: prompt 1 built the radio net.
+with #6 and #7 in the content repo. Phase 5 (Social) is in progress: prompt 1 built the radio net, and
+prompt 1b put in the new screens. Prompt 1c comes next: it takes out the old parts nothing uses any more.
 docs/build-plan.md has every phase.
 
 ## The rules
@@ -110,7 +111,7 @@ docs/build-plan.md has every phase.
 ```
 public/                 The web root. Nothing outside it is served.
   index.php             Front controller. Every request that is not a real file comes here.
-  assets/css/app.css    The whole look: tokens, fonts, components.
+  assets/css/app.css    The whole look: tokens, fonts, components, then the screens, last and in order.
   assets/css/styleguide.css   Extra styles for the style guide page only.
   assets/css/holding.css      Styles for the holding page only.
   assets/js/app.js      Small enhancements. Optional.
@@ -173,12 +174,16 @@ src/                    Application code. Namespace FreeCountry\, autoloaded by 
                         gear, story, board and run screens (PatrolText, GearText, StoryText, BoardText,
                         RunText). The radio net's words (NetText), what a post shows (PostCard), its write
                         box (WriteBox) and its addresses (NetPaths).
-templates/              Plain PHP templates. partials/ holds the scene card and its parts, the board's and
-                        the second wind's panels, and the radio net's parts: a post, the write box, new
-                        replies, the Radio net button and the reply number. story/ holds the scene card
-                        screen of invasion night, the briefings and the boss runs' cards. run/ holds a run
-                        fight's result. net/ holds the radio net's screens. email/ holds the HTML email
-                        layout. dev/ holds the dev tools.
+templates/              Plain PHP templates, one for each screen. partials/ holds the parts screens share
+                        ("Screens" below lists the main ones), the board's and the second wind's panels,
+                        and the radio net's parts: a post, the write box, new replies, the Radio net
+                        button and the reply number. The old scene card and its parts are there too, for
+                        the style guide and the dev tools, until prompt 1c. patrol/ holds picking a risk,
+                        an event, every fight and a patrol's result. story/ holds the card screen of
+                        invasion night, the briefings and the boss runs. run/ holds a run fight's result.
+                        net/ holds the radio net's screens. account/, enlist/, pages/ and landing.php are
+                        the pages before login. email/ holds the HTML email layout. dev/ holds the dev
+                        tools.
 config/                 config.example.php, balance.php and routes.php. enemies.php and events.php record
                         the game logic by id: each enemy's faction and role, what each event choice does.
                         gear.php gives every gear item its slot and its tier or kit grade, by content file.
@@ -194,7 +199,8 @@ resources/              Data the code reads that isn't content: the hashed commo
 deploy/                 freecountry-deploy (the server's deploy script) and examples/ of the server
                         files, with made-up names. docs/server.md explains them.
 content-sample/         Placeholder content in the real format.
-tests/                  PHPUnit. Unit/ needs nothing. Database/ needs a MariaDB test database.
+tests/                  PHPUnit. Unit/ needs nothing. Database/ needs a MariaDB test database. Support/
+                        holds the flow tests' browser and the rules it holds every page to (PageRules).
 docs/                   Build plan, decisions, design, content format, the build prompts, screenshots.
 ```
 
@@ -209,9 +215,39 @@ docs/                   Build plan, decisions, design, content format, the build
   the server's config before deploying the code that reads it. See config/config.example.php.
 - Development and production: `app.env` is "development" or "production". The style guide at
   /styleguide exists only in development.
-- Pages: controllers call `$view->page('template', [...])`. Game screens are built on the scene card:
-  `$view->scene([...])`. Logged-in screens pass `activeTab` to get the bottom tab bar. A tab whose
-  screen isn't built yet shows "Soon": mark it available in the pull request that builds its screen.
+- Pages: controllers call `$view->page('template', [...])` and pass each part of a screen by itself, so
+  no template takes a string apart. Logged-in screens pass `activeTab` to get the tab bar: along the
+  bottom on a phone, across the top on a desktop. A tab whose screen isn't built yet shows "Soon": mark
+  it available in the pull request that builds its screen.
+- Screens: every screen is a `.scr` made of the same blocks, in this order. A phone stacks them. From
+  60rem wide a desktop puts the picture and the voices on the left and the day on the right.
+  - `.scr__view`: the picture with the screen's name on it (partials/view, or partials/door before login).
+  - `.scr__day`: what the player has and what they can do. The buttons sit in `.scr__go`.
+  - `.scr__voices`: what they read after that. `.scr__out`: the way out.
+- The kinds of screen, each a class beside `.scr`. Start a new screen from the nearest one:
+  - Plain, like templates/town.php and templates/patrol/result.php.
+  - `scr--shelf`, a screen of things to pick from, like templates/gear.php and templates/net/index.php.
+    `.scr__side` holds who the player is and what they have, and stays put on a desktop. `.scr__shelf`
+    holds the list.
+  - `scr--card`, one card at a time with Next in one spot (templates/story/card.php).
+  - `scr--fight`, every fight (templates/patrol/fight.php).
+  - `scr--aid`, `scr--house` and `scr--net` tune the aid station, the safehouse and the net. `scr--door`
+    is every page before login, like templates/account/login.php.
+- The shared parts, in templates/partials/. Use them before writing markup:
+  - button: a link, a form that posts, or a button that's off and says why. `scr__lead` is the big first
+    one, `tile` a place with a line on what it does now, `btn--compact` a small one, `scr__wide` a row to
+    itself.
+  - gauges (health, level, patrols left), tally (supplies carried and stashed, and the time to 0400),
+    haul (the supplies with Stash all between them) and sums (what something gave or took).
+  - voice (a panel with a portrait, who speaks and what they say), notice, and piece (a gear item with its
+    price, its changes and its buttons).
+- Decision 100 has the rules for every screen. The flow tests' browser holds each page it opens to the
+  ones a test can read, so a new screen needs a flow test: one h1 and no level skipped, no id twice and
+  no label pointing nowhere, one rust button (`btn--primary`), an off button that is never rust and says
+  why, and no eyebrow, a short line right above a heading. What an eyebrow would say goes in a tag on the
+  picture, or in a badge in front of the first line.
+- A fight's moves stay in one spot. After a move the page goes to `#last-round`, an empty span at the
+  start of the last round that app.css puts right over the moves. Every fight opens at its top.
 - Accounts: `$app->auth()->player($request, $now)` is the logged-in player or null. Logged-in pages
   redirect to /login without one. Account work (sign-up, login, reset) goes through `$app->accounts()`.
 - The game day: `$app->playerStates()->current($playerId, $now)` is the player's day: patrols left,

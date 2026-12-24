@@ -4774,3 +4774,130 @@ briefing, unless it says otherwise:
 - **Deleting a player** (PlayerCommandTest): their reactions, follows both ways and net row go, counted,
   and their posts stay as the deleted line.
 - **bin/simulate** still passes. No balance number changed.
+
+## Phase 5, prompt 1b: the new screens
+
+Every screen a player sees has a new layout. Jim saw each one running beside the live game and passed
+it, and this prompt put them all in. It's layout only: no new picture, no new word from the content, and
+no change to a rule, a number, a price or the database. The content repo needed nothing.
+
+The drawings came as 56 templates and their styles. 47 replaced a template the game had, and 9 are new.
+Where an earlier section of this file says where something sits on a screen, this one replaces it. The
+old scene card, its parts and its styles are still here, for the style guide and the dev tools. Prompt
+1c takes them out.
+
+### Decisions 88 to 100 (Dec 23 and 24, 2026)
+
+- **Decisions 88 to 93** are about the pictures and when this work happens. Nothing in the game comes
+  from them.
+- **Decision 94 (Dec 23, 2026), the town:** what you can do comes before the voices.
+- **Decision 95 (Dec 23, 2026), patrol and the fight:** the moves come right after the last round, and
+  the whole log comes after them.
+- **Decision 96 (Dec 24, 2026), the story cards, the briefings and the boss runs:** Next stays in one
+  spot from card to card. In the guided fight the one move that's on is rust. When a boss warns the
+  player, Attack stays rust, so the screen doesn't give the answer away.
+- **Decision 97 (Dec 24, 2026), gear and the garage:** the garage has a row of links to its shelves.
+  Town is rust there only when there's no upgrade the player can pay for.
+- **Decision 98 (Dec 24, 2026), the aid station, the safehouse and the radio net:** the reply box comes
+  right under the post, above its replies. Delete is at the top right, away from the reactions.
+- **Decision 99 (Dec 24, 2026), the front door:** every page before login shows the town and one thing
+  to do. The plain error page stays as it is.
+- **Decision 100 (Dec 24, 2026), the rules for every screen:**
+  - A phone, a small laptop and a desktop count the same. The desktop's layout starts at 60rem wide, and
+    it's never a phone's column in the middle.
+  - What you can do comes before what you read. The numbers a choice depends on stay above it.
+  - On a phone the first thing you can do is on the first screen. When the screen is short, the picture
+    gives way.
+  - The screen's name is on its picture. There are no eyebrows. What one would say is a tag on the
+    picture, or a badge in front of the first line.
+  - Rust is what to do next, once a screen. Four screens can have more: the town when a boss is ready,
+    the swap screen, the garage and the front page.
+  - A button that's off is never rust, and it says why.
+  - What a player presses over and over stays in one spot.
+  - No page scrolls sideways, down to 320 pixels wide, and text turned up to double still works.
+
+### How a screen is built
+
+- **Four blocks,** in this order in the page: the picture with the screen's name on it (`.scr__view`),
+  what you have and what you can do (`.scr__day`), what you read after that (`.scr__voices`) and the way
+  out (`.scr__out`). A phone shows them one under the other. A desktop puts the picture and the voices on
+  the left and the day on the right.
+- **The kinds of screen,** each a class beside `.scr`:
+  - Plain: the town, picking a risk, an event, a patrol's or a run's result, and leaving gear behind.
+  - `scr--fight`: every fight, the patrol's, a run's and the guided one.
+  - `scr--card`: a story card, and the error page. The words change and Next doesn't move.
+  - `scr--shelf`: a screen of things to pick from. `.scr__side` holds who you are and what you have, and
+    stays put on a desktop. `.scr__shelf` holds the list. The gear and swap screens, the garage, the net,
+    a post with replies and a player's page.
+  - `scr--aid`, `scr--house` and `scr--net`: the aid station's, the safehouse's and the net's own touches.
+  - `scr--door`: every page before login, with `scr--pick` for the background and `scr--landing` for the
+    front page.
+- **The styles** are at the end of app.css, sections 22 and 23. Their order matters: some rules win only
+  because they come later.
+- **The controllers pass each part of a screen by itself.** A fight gets where it is (the risk, the run's
+  fight or "Invasion night"), and the template adds the round. A result gets the risk and the enemy's
+  name. No template takes a string apart. Nothing a player's screen uses is called a kicker any more.
+
+### The shared parts
+
+The drawings' town had its own copy of four parts. Each is one partial now, with an option where the
+town's differs, and nothing on a screen moved:
+
+- **A button** (partials/button.php), the same everywhere.
+- **The picture** (partials/view.php). `plain` is the town's: no shade under the name, and its tags in
+  the corners on their own.
+- **A voice's panel** (partials/voice.php). `order` puts Harlan's current order over his line, and
+  `buttons` puts what waits for the player under it.
+- **The haul** (partials/haul.php): the supplies carried, Stash all and the supplies stashed, in one row.
+  The town and the safehouse have it. `lead` makes Stash all rust, as in the safehouse.
+
+The garage's rows for later levels are a partial too (partials/later.php). The town's three meters stay
+in the town: they share a section with the player's name and the clock.
+
+### A fight's moves hold still
+
+- **The problem:** the moves sit under the last round, so longer words pushed them down, by up to 97
+  pixels on a phone. A player pressing Attack over and over missed.
+- **The landing spot:** the last round starts with an empty `<span id="last-round">`. The styles put it
+  at the round's bottom edge, right over the moves. After a move the page goes to `#last-round`, so the
+  moves end up in the same place however long the words are. It comes first in the round, so a screen
+  reader starts with what just happened.
+- **Where it lands:** on a phone, with room over the moves for both health bars and a usual round, and
+  never more than half the screen, so Attack still shows with big text or with the phone on its side. A
+  desktop stays at the top, and the last round keeps room for four lines, or five on a small laptop.
+- **Every fight opens at its top,** so the player sees who it is first. Next in a boss run goes to /run.
+  It used to go past the enemy's picture and name. Nothing uses `id="fight"` any more.
+- **What still moves:** nothing on a phone. On a desktop the moves shift in the longest rounds, and while
+  City Hall's guard is in the fight, because its line sits over the health bars. That's expected.
+
+### Big text on a phone
+
+With the browser's text size doubled, the drawings ran up to 90 pixels off the side of a phone on some
+screens. A few rules after their own big-text styles stop that: a column is never wider than the screen,
+a panel's title and its speaker wrap, a long name breaks, and the words only a screen reader gets stay
+inside a table that scrolls. They only apply under 19rem, so nothing moves at the normal text size.
+
+### Interface words in code
+
+The drawings add three, and change none:
+
+- "Sell", the garage's link to that shelf. The other links use their shelves' names.
+- "The shelves", the name of that row of links for screen readers.
+- "Boss", after the fight and the round, for screen readers. On the picture it's a tag.
+
+Two lines are split into parts: the town's name and background, and a fight's place and round.
+
+### Tests
+
+- **24 tests looked for the old markup.** Each now looks for the same word, number, button or link on the
+  new screen. The safehouse's walk-in line used to come first. It now comes after what the player can do
+  and how the stash works, and the test checks that order.
+- **The rules for every page** (PageRules, run by the flow tests' browser on every page it opens, so the
+  next prompts' screens are checked too): one h1 and no heading level skipped; no id twice, and every
+  for, aria-labelledby and aria-describedby pointing to something on the page; one rust button, apart
+  from the four screens; an off button never rust, with a note that says why; and no eyebrow. The dev
+  tools and the style guide are left out until 1c. PageRulesTest breaks each rule on purpose.
+- **A fight** (PatrolFlowTest, RunFlowTest, StoryFlowTest): where each move lands, the landing spot in a
+  patrol's fight, a run's fight, the guided fight and its last page, and every fight opening at its top.
+- **The front door** (AccountFlowTest): every page before login shows the town.
+- **The palette** (PaletteTest): gold text on a raised panel, the tag on a drop's panel, 7.97:1.
