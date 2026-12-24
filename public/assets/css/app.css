@@ -5095,6 +5095,35 @@ span.post__replies {
   }
 }
 
+/* What still ran past the edge at that size: a column as wide as its longest word, two things side by side
+   that couldn't wrap, a long name, and the words only a screen reader gets, in a table that scrolls. :where()
+   has no weight, so a screen's own columns stay as they are set. */
+@media (max-width: 19rem) {
+  :where(.scr, .scr *) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scr .panel__head,
+  .scr .notice,
+  .level-up__head,
+  .scr--net .post--gone {
+    flex-wrap: wrap;
+  }
+
+  .scr--net .post__name {
+    overflow-wrap: anywhere;
+  }
+
+  .scr .changes {
+    position: relative;
+  }
+
+  /* A log's time can stand on a line of its own, so the word after it stays whole. */
+  .scr .log__time::after {
+    content: "\200b";
+  }
+}
+
 /* 23. A fight's moves hold still --------------------------------------------- */
 
 /* After a move the page lands on .last__land. It comes before the last round in the page, so a screen
