@@ -147,12 +147,13 @@ final class RunController
         }
 
         try {
-            $run = $this->runs->next($player->id, $serial, $step, $now);
+            $this->runs->next($player->id, $serial, $step, $now);
         } catch (RunRefused $refused) {
             return $this->refused($player, $refused->refusal, $now);
         }
 
-        return Response::redirect($run->fight === null ? '/run' : '/run#fight');
+        // A fight opens at its top, so the player sees who it is first.
+        return Response::redirect('/run');
     }
 
     public function move(Request $request): Response
@@ -179,7 +180,7 @@ final class RunController
             return $this->refused($player, $refused->refusal, $now);
         }
 
-        return Response::redirect($run->isOpen() && ($run->fight?->isOpen() ?? false) ? '/run#fight' : '/run');
+        return Response::redirect($run->isOpen() && ($run->fight?->isOpen() ?? false) ? '/run#last-round' : '/run');
     }
 
     public function gear(Request $request): Response

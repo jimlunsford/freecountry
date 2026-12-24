@@ -25,6 +25,7 @@
  *                                          20. Radio net
  *                                          21. Motion
  *                                          22. The screens
+ *                                          23. A fight's moves
  */
 
 /* 1. Fonts ------------------------------------------------------------------
@@ -5091,5 +5092,49 @@ span.post__replies {
   .scr .changes {
     display: block;
     overflow-x: auto;
+  }
+}
+
+/* 23. A fight's moves hold still --------------------------------------------- */
+
+/* After a move the page lands on .last__land. It comes before the last round in the page, so a screen
+ * reader starts with what just happened. It sits at the round's bottom edge, right over the moves, so
+ * they end up in the same spot however long the round's words are. A phone leaves room above them for
+ * both health bars and a usual round. It's never more than half the screen, so the moves still show with
+ * big text, or on a phone held sideways. */
+.scr__day--fight .last {
+  position: relative;
+}
+
+.last__land {
+  position: absolute;
+  top: 100%;
+  scroll-margin-top: min(50vh, 16.75rem); /* For a browser without svh. */
+  scroll-margin-top: min(50svh, max(16.75rem, min(25.5rem, 100svh - 25.5rem)));
+}
+
+/* Attack is as tall with its note as without. */
+.scr .moves__lead {
+  min-height: 4.375rem;
+}
+
+/* A desktop stays at the top. The last round keeps room for five lines there, and four on a wide one. */
+@media (min-width: 60rem) {
+  .last__land {
+    scroll-margin-top: 100vh;
+  }
+
+  .scr .moves__lead {
+    min-height: 5.125rem;
+  }
+
+  .scr__day--fight .last .log {
+    min-height: calc(5 * 1.45em + 1.75rem);
+  }
+}
+
+@media (min-width: 75rem) {
+  .scr__day--fight .last .log {
+    min-height: calc(4 * 1.45em + 1.75rem);
   }
 }

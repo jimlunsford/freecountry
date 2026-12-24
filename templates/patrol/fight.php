@@ -7,6 +7,10 @@ declare(strict_types=1);
  * it, then the enemy's role and card line, and the whole log once it holds more than the last round. A
  * patrol's fight, a boss run's and invasion night's guided fight all show here.
  *
+ * A fight opens at its top. After a move the page lands on #last-round, the empty spot at the start of
+ * the last round. app.css puts it at the round's bottom edge, right over the moves, so they end up in
+ * the same place however long the round's words are.
+ *
  * @var \FreeCountry\View\View $view
  * @var string $where Where the fight is, on the picture beside "Contact": the patrol's risk, the run's
  *     fight, like "Bakalar, fight 1 of 3", or "Invasion night".
@@ -38,11 +42,12 @@ $spoken = sprintf('%s, round %d', $where, $round);
 <?php if ($paragraphs !== []): ?>
     <div class="tells"><?php foreach ($paragraphs as $paragraph): ?><p><?= e($paragraph) ?></p><?php endforeach ?></div>
 <?php endif ?>
-    <div class="duel" id="fight">
+    <div class="duel">
       <?= $view->render('partials/meter', ['label' => $enemyName . ' health', 'value' => $fight->enemyHealth, 'max' => $fight->enemy->health, 'kind' => 'threat']) ?>
       <?= $view->render('partials/meter', ['label' => 'Your health', 'value' => $health, 'max' => $maxHealth, 'kind' => 'player']) ?>
     </div>
     <section class="last" aria-labelledby="last-title">
+      <span class="last__land" id="last-round"></span>
       <h2 class="label" id="last-title"><?= e($fight->round === 0 ? 'Contact' : 'Last round') ?></h2>
       <?= $view->render('partials/log', ['label' => $fight->round === 0 ? 'Contact' : 'Round ' . $fight->round, 'rows' => $lastRound]) ?>
     </section>

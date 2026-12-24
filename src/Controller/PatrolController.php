@@ -151,7 +151,7 @@ final class PatrolController
             return $this->refused($player, $refused->refusal, $now);
         }
 
-        return Response::redirect($patrol->isOpen() ? '/patrol#fight' : '/patrol/result');
+        return Response::redirect($patrol->isOpen() ? '/patrol#last-round' : '/patrol/result');
     }
 
     public function result(Request $request): Response

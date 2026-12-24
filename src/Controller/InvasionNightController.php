@@ -126,7 +126,7 @@ final class InvasionNightController
             return $this->refused($refused->refusal);
         }
 
-        return Response::redirect('/invasion-night#fight');
+        return Response::redirect('/invasion-night#last-round');
     }
 
     private function cardPage(Player $player, PlayerStory $story, \DateTimeImmutable $now): Response
