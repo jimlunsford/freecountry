@@ -54,12 +54,12 @@ final class ShopFlowTest extends AccountTestCase
 
         self::assertSame(200, $page->status);
         foreach ([
-            '<h1 class="scene__title">Dutch&#039;s garage</h1>',
+            '<h1 class="scr__title scr__title--m">Dutch&#039;s garage</h1>',
             'href="/town" aria-current="page"',
             'scene-garage.svg',
             'portrait-dutch.svg',
             'Dutch sells his own gear, and one captured piece a day. He buys what is in your pack. You pay from what you carry first, then your stash.',
-            '<p class="label voice__speaker">Sample scavenger</p>',
+            '<p class="label says__who">Sample scavenger</p>',
             '<p>' . $this->line('walk_in') . '</p>',
             // The captured piece, with Dutch's line for it and its side's card line.
             'Captured piece</h2><span class="badge badge--loot">Today only</span>',
@@ -82,8 +82,8 @@ final class ShopFlowTest extends AccountTestCase
             'You wear it now',
             // What needs a higher level, with Dutch's line for it, and no buttons.
             '<span class="label">Sample scavenger</span> Placeholder level locked line.',
-            '<span class="shop-row__name">Sample gear (deer-rifle)</span><span class="shop-row__side badge">Level 3</span>'
-                . '<span class="shop-row__adds readout">+8 Attack</span><span class="shop-row__price">250 supplies</span>',
+            '<span class="ware__name">Sample gear (deer-rifle)</span> <span class="ware__do badge">Level 3</span> '
+                . '<span class="ware__adds readout">+8 Attack</span> <span class="ware__price">250 supplies</span>',
             'Further off: 13',
             // The pack.
             'Sell from your pack</h2><span class="readout">0/10<span class="sr-only"> items</span></span>',
@@ -119,7 +119,7 @@ final class ShopFlowTest extends AccountTestCase
             '<span class="sr-only">Price: </span>90 supplies (100 to others)',
             '<span class="sr-only">Price: </span>360 supplies (400 to others)',
             '<input type="hidden" name="price" value="90">',
-            '<span class="shop-row__price">Dutch pays 33 supplies (30 to others)</span>',
+            '<span class="ware__price">Dutch pays 33 supplies (30 to others)</span>',
         ] as $expected) {
             self::assertStringContainsString($expected, $page);
         }
@@ -165,7 +165,7 @@ final class ShopFlowTest extends AccountTestCase
         $page = $browser->get('/shop')->body;
         self::assertStringContainsString('Bought: Sample gear (deer-rifle), for 250 supplies: 50 from what you carry, then 200 from your stash. Into your pack.', $page);
         self::assertStringContainsString('<p>Placeholder buy line (250).</p>', $page, "Dutch's line, with what it cost.");
-        self::assertStringContainsString('<span class="shop-row__price">Dutch pays 75 supplies</span>', $page, 'In the pack, to sell.');
+        self::assertStringContainsString('<span class="ware__price">Dutch pays 75 supplies</span>', $page, 'In the pack, to sell.');
         self::assertSame([0, 100], [$this->state()->supplies, $this->state()->stashed]);
 
         // Worn, with what came off.
@@ -192,7 +192,7 @@ final class ShopFlowTest extends AccountTestCase
         $this->buy($browser, 'deer-rifle', 250);
         $page = $browser->get('/shop')->body;
         self::assertStringContainsString('Your level is too low for that.', $page);
-        self::assertStringContainsString('<p class="label voice__speaker">Sample scavenger</p>' . "\n" . '      <p>Placeholder level locked line.</p>', $page);
+        self::assertMatchesRegularExpression('#<p class="label says__who">Sample scavenger</p>\s*</div>\s*<div class="panel__body says__body">\s*<img [^>]*>\s*<div class="says__words">\s*<p>Placeholder level locked line\.</p>#', $page, 'In his own panel, not only over Later.');
 
         // A full pack.
         foreach (range(1, 10) as $item) {
@@ -216,9 +216,9 @@ final class ShopFlowTest extends AccountTestCase
         $pistol = $this->packed('makarov-pm');
 
         $page = $browser->get('/shop')->body;
-        self::assertStringContainsString('<span class="shop-row__name">Sample gear (makarov-pm)</span>', $page);
+        self::assertStringContainsString('<span class="ware__name">Sample gear (makarov-pm)</span>', $page);
         self::assertStringContainsString('<input type="hidden" name="item" value="' . $pistol->id . '">', $page);
-        self::assertStringContainsString('<span class="shop-row__price">Dutch pays 30 supplies</span>', $page);
+        self::assertStringContainsString('<span class="ware__price">Dutch pays 30 supplies</span>', $page);
         self::assertStringNotContainsString('<input type="hidden" name="id" value="farm-shotgun">' . "\n" . '    <input type="hidden" name="carried"', $page, 'Nothing worn is for sale.');
 
         $this->assertRedirect('/shop', $browser->post('/shop/sell', ['item' => (string) $pistol->id, 'id' => 'makarov-pm', 'carried' => '50']));
@@ -268,7 +268,7 @@ final class ShopFlowTest extends AccountTestCase
         self::assertStringContainsString('Bought: Sample gear (insurgent-jacket), for 400 supplies: all from what you carry. Into your pack.', $page);
         self::assertStringContainsString('You bought today&#039;s. A new one at 0400 EST.', $page);
         self::assertStringContainsString('<button class="btn btn--compact" type="button" aria-disabled="true"><span class="btn__label"><span>Buy</span><span class="btn__note">Bought today</span>', $page);
-        self::assertStringContainsString('<span class="shop-row__price">Dutch pays 30 supplies</span>', $page, 'It sells for what its tier does.');
+        self::assertStringContainsString('<span class="ware__price">Dutch pays 30 supplies</span>', $page, 'It sells for what its tier does.');
 
         // 0400: a new piece, and a new day to buy it.
         $this->now = new \DateTimeImmutable('2026-12-04 09:00:00', new \DateTimeZone('UTC'));

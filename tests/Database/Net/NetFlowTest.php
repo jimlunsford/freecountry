@@ -110,7 +110,7 @@ final class NetFlowTest extends AccountTestCase
             $this->assertRedirect('/net#write', $browser->post('/net/post', ['form_id' => self::formId(), 'text' => $text]));
             $net = $browser->get('/net')->body;
             self::assertStringContainsString($line, $net);
-            self::assertStringContainsString('name="text" rows="3" placeholder="Placeholder radio net line (write_box)." required>' . e($text) . '</textarea>', $net, 'The text stays in the box.');
+            self::assertStringContainsString('name="text" rows="2" placeholder="Placeholder radio net line (write_box)." required>' . e($text) . '</textarea>', $net, 'The text stays in the box.');
             self::assertStringNotContainsString($line, $browser->get('/net')->body, 'Once.');
         }
 
@@ -147,8 +147,9 @@ final class NetFlowTest extends AccountTestCase
             self::assertStringContainsString('<span class="sr-only">, 2 new replies</span>', $page, $path);
         }
         $safehouse = $browser->get('/safehouse')->body;
-        self::assertStringContainsString('<a class="btn net-button" href="/net">', $safehouse);
-        self::assertStringContainsString('<span class="count net-button__count" aria-hidden="true">2</span>', $safehouse);
+        self::assertSame(1, preg_match('#<a class="btn scr__line net-button" href="/net">.*?</a>#s', $safehouse, $button), 'The Radio net button.');
+        self::assertStringContainsString('<span>Radio net<span class="sr-only">, 2 new replies</span></span>', $button[0]);
+        self::assertStringContainsString('<span class="count " aria-hidden="true">2</span>', $button[0]);
 
         $net = $browser->get('/net')->body;
         $alerts = strpos($net, 'New replies');

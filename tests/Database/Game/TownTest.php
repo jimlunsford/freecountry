@@ -31,8 +31,8 @@ final class TownTest extends AccountTestCase
 
         self::assertSame(200, $town->status);
         foreach ([
-            'Ash, Mechanic',
-            '<h1 class="scene__title">Town</h1>',
+            'Ash<span class="sr-only">,</span> <span class="you__background">Mechanic</span>',
+            '<h1 class="scr__title">Town</h1>',
             'aria-label="Health"',
             '100/100',
             'aria-label="Patrols left"',

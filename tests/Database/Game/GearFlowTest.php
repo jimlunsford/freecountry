@@ -49,16 +49,15 @@ final class GearFlowTest extends AccountTestCase
 
         self::assertSame(200, $page->status);
         foreach ([
-            '<h1 class="scene__title">Gear</h1>',
+            '<h1 class="scr__title">Gear</h1>',
             'href="/gear" aria-current="page"',
             'portrait-player-mechanic.svg',
             'alt="Your portrait: Ash, mechanic."',
             'Who you are',
-            '<p class="gear-who__name">Ash</p>',
-            'Mechanic',
-            '<dt class="label">Health</dt><dd class="readout text-player">100/100</dd><dd class="stat__note">100 base, +0 gear</dd>',
-            '<dt class="label">Attack</dt><dd class="readout">12</dd><dd class="stat__note">5 base, +7 gear</dd>',
-            '<dt class="label">Defense</dt><dd class="readout">6</dd><dd class="stat__note">3 base, +3 gear</dd>',
+            '<p class="me__name">Ash <span class="you__background">Mechanic</span></p>',
+            '<dt class="haul__what">Health</dt><dd class="readout text-player">100/100</dd><dd class="stat3__note">100 base, +0 gear</dd>',
+            '<dt class="haul__what">Attack</dt><dd class="readout">12</dd><dd class="stat3__note">5 base, +7 gear</dd>',
+            '<dt class="haul__what">Defense</dt><dd class="readout">6</dd><dd class="stat3__note">3 base, +3 gear</dd>',
             'Equipped',
             'Sample gear (farm-shotgun)',
             'Placeholder card line.',
@@ -69,7 +68,7 @@ final class GearFlowTest extends AccountTestCase
             'Nothing in your pack for it',
             '0/10<span class="sr-only"> items</span>',
             'Your pack is empty. Gear you pack goes here.',
-            '<dt class="label">Fights won</dt><dd class="readout">0</dd>',
+            '<dt class="haul__what">Fights won</dt><dd class="readout">0</dd>',
         ] as $expected) {
             self::assertStringContainsString($expected, $page->body);
         }
@@ -102,7 +101,7 @@ final class GearFlowTest extends AccountTestCase
 
         $swap = $browser->get('/gear/swap?slot=weapon')->body;
         foreach ([
-            '<h1 class="scene__title">Swap weapon</h1>',
+            '<h1 class="scr__title scr__title--m">Swap weapon</h1>',
             'Wearing now',
             'From your pack',
             'If you wear it',
@@ -122,7 +121,7 @@ final class GearFlowTest extends AccountTestCase
         $this->assertRedirect('/gear', $browser->post('/gear/wear', ['item' => (string) $pistol->id, 'id' => 'makarov-pm', 'worn' => (string) $shotgun->id]));
         $after = $browser->get('/gear')->body;
         self::assertStringContainsString('Now wearing: Sample gear (makarov-pm). Into your pack: Sample gear (farm-shotgun).', $after);
-        self::assertStringContainsString('<dt class="label">Attack</dt><dd class="readout">13</dd><dd class="stat__note">5 base, +8 gear</dd>', $after);
+        self::assertStringContainsString('<dt class="haul__what">Attack</dt><dd class="readout">13</dd><dd class="stat3__note">5 base, +8 gear</dd>', $after);
         self::assertSame('makarov-pm', $this->worn(Slot::Weapon)->item->id);
 
         // The same form again, as from a double tap or a reload.
@@ -138,7 +137,7 @@ final class GearFlowTest extends AccountTestCase
         $this->give($browser, 'first-aid-kit');
 
         $swap = $browser->get('/gear/swap?slot=kit')->body;
-        self::assertStringContainsString('<h1 class="scene__title">Wear kit</h1>', $swap);
+        self::assertStringContainsString('<h1 class="scr__title">Wear kit</h1>', $swap);
         self::assertStringContainsString('No kit.', $swap);
         self::assertStringContainsString('Bandage +1% of full health', $swap);
         self::assertStringContainsString('<th scope="row">Bandage heals</th>', $swap);
@@ -218,7 +217,7 @@ final class GearFlowTest extends AccountTestCase
         foreach ([
             'Sample gear (gorka-suit)',
             'Gear you leave behind is gone for good.',
-            '<a class="btn btn--primary" href="/gear">',
+            '<a class="btn scr__lead btn--primary" href="/gear">',
             'Keep it',
             'action="/gear/leave"',
             '<input type="hidden" name="item" value="' . $vest->id . '">',
@@ -377,7 +376,7 @@ final class GearFlowTest extends AccountTestCase
         $confirm = $browser->get('/gear/leave?item=' . $first->id . '&back=result');
         self::assertSame(200, $confirm->status);
         self::assertStringContainsString('href="/patrol" aria-current="page"', $confirm->body, 'Still on the Patrol tab.');
-        self::assertStringContainsString('<a class="btn btn--primary" href="/patrol/result">', $confirm->body);
+        self::assertStringContainsString('<a class="btn scr__lead btn--primary" href="/patrol/result">', $confirm->body);
         self::assertStringContainsString('<input type="hidden" name="back" value="result">', $confirm->body);
         $this->assertRedirect('/patrol/result', $browser->post('/gear/leave', ['item' => (string) $first->id, 'id' => 'makarov-pm', 'back' => 'result']));
 

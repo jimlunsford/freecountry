@@ -8,11 +8,12 @@ use FreeCountry\App;
 use FreeCountry\Http\Request;
 use FreeCountry\Http\Response;
 use FreeCountry\Security\Csrf;
+use PHPUnit\Framework\Assert;
 
 /**
  * A pretend browser for flow tests. It keeps its session and cookies between requests, adds
  * the CSRF token to every form it posts, and builds a fresh App for each request, the way PHP
- * does in production.
+ * does in production. It holds every page it opens to the rules for every screen (PageRules).
  */
 final class Browser
 {
@@ -92,6 +93,10 @@ final class Browser
             } else {
                 $this->cookies[$cookie->name] = $cookie->value;
             }
+        }
+
+        if (str_starts_with((string) $response->header('Content-Type'), 'text/html')) {
+            Assert::assertSame([], PageRules::problems($request->path, $response->body), sprintf('%s %s breaks a rule for every page.', $request->method, $request->path));
         }
 
         return $response;

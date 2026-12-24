@@ -117,10 +117,38 @@ final class PatrolFlowTest extends AccountTestCase
 
         // A hit for 10, and no answer from the rifleman.
         $this->dice->then(1, 100);
-        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+        $this->assertRedirect('/patrol#last-round', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
         self::assertSame(100, $this->state()->health);
         self::assertSame(0, $this->dice->left());
         self::assertStringContainsString('Placeholder cop first line.', $browser->get('/patrol')->body, 'It stays in the log.');
+    }
+
+    /**
+     * Every fight opens at its top, so the player sees who it is first. After a move the page lands on
+     * the last round, right over the moves, so a player pressing Attack over and over never misses.
+     */
+    public function testAFightOpensAtItsTopAndEachMoveLandsRightOverTheMoves(): void
+    {
+        $browser = $this->loggedIn();
+        $this->dice->then(100, self::RIFLEMAN_ON_PATROL, 1, 0, self::SEED);
+        $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'patrol', 'patrol' => '0']));
+        self::assertLandingSpot($browser->get('/patrol')->body);
+
+        // Attack: a hit for 10, and the rifleman hits back. Then Aim and Take cover, and he misses. A
+        // Bandage, and he misses again. Then no getting away, and he hits.
+        foreach (['attack' => [1, 100, 1, 100], 'aim' => [100], 'take-cover' => [100], 'bandage' => [100], 'fall-back' => [100, 100]] as $move => $rolls) {
+            $this->dice->then(...$rolls);
+            $round = $this->round();
+            $this->assertRedirect('/patrol#last-round', $browser->post('/patrol/move', ['patrol' => '1', 'round' => (string) $round, 'move' => $move]));
+            self::assertSame(0, $this->dice->left(), $move);
+            self::assertSame($round + 1, $this->round(), $move);
+            self::assertLandingSpot($browser->get('/patrol')->body);
+        }
+
+        // The move that ends the fight goes to the result, at its top.
+        $this->dice->then(1, 125, 100, 1, 125, self::NO_DROP);
+        $this->assertRedirect('/patrol/result', $browser->post('/patrol/move', ['patrol' => '1', 'round' => (string) $this->round(), 'move' => 'fight-it-out']));
+        self::assertStringNotContainsString('id="last-round"', $browser->get('/patrol/result')->body, 'Nothing to land on once it is over.');
     }
 
     public function testAMoveCountsOnceAndAResentFormIsRefused(): void
@@ -130,7 +158,7 @@ final class PatrolFlowTest extends AccountTestCase
 
         // A hit for 10, and the rifleman hits back for 10.
         $this->dice->then(1, 100, 1, 100);
-        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+        $this->assertRedirect('/patrol#last-round', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
         $fight = $browser->get('/patrol')->body;
         self::assertStringContainsString('<input type="hidden" name="round" value="1">', $fight);
         self::assertStringContainsString('090/100', $fight);
@@ -153,7 +181,7 @@ final class PatrolFlowTest extends AccountTestCase
 
         // Under cover the rifleman needs 40 or less, and hits for 4 at a swing of 100, not 10.
         $this->dice->then(1, 100);
-        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'take-cover']));
+        $this->assertRedirect('/patrol#last-round', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'take-cover']));
         $covered = $browser->get('/patrol')->body;
         self::assertSame(96, $this->state()->health);
         foreach (['Placeholder cover line.', 'Placeholder hit in cover line (4).', '-4 HP', 'Steady shot'] as $expected) {
@@ -163,7 +191,7 @@ final class PatrolFlowTest extends AccountTestCase
         // The steady shot: 94 hits, where a plain one needs 93 or less, for 11 at a swing of 100,
         // not 10. It logs as a hit. Then the rifleman misses.
         $this->dice->then(94, 100, 90);
-        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '1', 'move' => 'attack']));
+        $this->assertRedirect('/patrol#last-round', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '1', 'move' => 'attack']));
         $shot = $browser->get('/patrol')->body;
         self::assertStringContainsString('Placeholder hit line (11).', $shot);
         self::assertStringNotContainsString('Steady shot', $shot, 'The bonus is spent.');
@@ -204,9 +232,9 @@ final class PatrolFlowTest extends AccountTestCase
             '<p class="level-up__tag">Level up</p>',
             '<h2 class="level-up__title" id="level-up-title">Level 2</h2>',
             '<p class="level-up__line">' . e(self::levelUpLine($this->playerId(), new LevelUp(1, 2))) . '</p>',
-            '<dt class="label">Health</dt><dd class="readout text-player">+10</dd>',
-            '<dt class="label">Attack</dt><dd class="readout">+1</dd>',
-            '<dt class="label">Defense</dt><dd class="readout">+1</dd>',
+            '<dt class="haul__what">Health</dt><dd class="readout text-player">+10</dd>',
+            '<dt class="haul__what">Attack</dt><dd class="readout">+1</dd>',
+            '<dt class="haul__what">Defense</dt><dd class="readout">+1</dd>',
             '290 XP to level 3.',
             'You won',
             '+15',
@@ -216,7 +244,7 @@ final class PatrolFlowTest extends AccountTestCase
         self::assertSame(1, substr_count($result, 'class="level-up"'));
 
         $town = $browser->get('/town')->body;
-        self::assertStringContainsString('aria-label="Level 2"', $town, "The town's status strip shows the new level.");
+        self::assertStringContainsString('aria-label="Level 2"', $town, 'The town shows the new level.');
         self::assertStringContainsString('010/300 XP', $town, 'And the XP toward level 3: 10 of the 300 between the marks.');
         self::assertStringContainsString('110/110', $town, 'Health rose with full health: the 100 the fight left, and 10.');
     }
@@ -244,9 +272,9 @@ final class PatrolFlowTest extends AccountTestCase
         foreach ([
             '<h2 class="level-up__title" id="level-up-title">Level 3</h2>',
             '<p class="level-up__line">' . e(self::levelUpLine($this->playerId(), new LevelUp(1, 3))) . '</p>',
-            '<dt class="label">Health</dt><dd class="readout text-player">+20</dd>',
-            '<dt class="label">Attack</dt><dd class="readout">+2</dd>',
-            '<dt class="label">Defense</dt><dd class="readout">+2</dd>',
+            '<dt class="haul__what">Health</dt><dd class="readout text-player">+20</dd>',
+            '<dt class="haul__what">Attack</dt><dd class="readout">+2</dd>',
+            '<dt class="haul__what">Defense</dt><dd class="readout">+2</dd>',
         ] as $expected) {
             self::assertStringContainsString($expected, $result);
         }
@@ -285,7 +313,7 @@ final class PatrolFlowTest extends AccountTestCase
             'Placeholder line under every loss.',
             '-50',
             '-8',
-            '<a class="btn btn--primary" href="/aid-station">',
+            '<a class="btn scr__lead btn--primary" href="/aid-station">',
             'Aid station',
         ] as $expected) {
             self::assertStringContainsString($expected, $result);
@@ -337,7 +365,7 @@ final class PatrolFlowTest extends AccountTestCase
         $browser = $this->loggedIn(admin: true);
         $this->startFight($browser);
         $this->dice->then(94, 1, 100);
-        $this->assertRedirect('/patrol#fight', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
+        $this->assertRedirect('/patrol#last-round', $browser->post('/patrol/move', ['patrol' => '1', 'round' => '0', 'move' => 'attack']));
 
         $tools = $browser->get('/dev/tools')->body;
         self::assertStringContainsString('Fight open: motor-rifleman, round 2', $tools);
@@ -363,6 +391,20 @@ final class PatrolFlowTest extends AccountTestCase
             $this->dice->then($firstMoveRoll);
         }
         $this->assertRedirect('/patrol', $browser->post('/patrol', ['risk' => 'patrol', 'patrol' => '0']));
+    }
+
+    /**
+     * The round the open fight's page is on, from its form.
+     */
+    private function round(): int
+    {
+        $fight = $this->db->fetchValue('SELECT fight FROM patrols WHERE player_id = ?', [$this->playerId()]);
+        self::assertIsString($fight);
+        $stored = json_decode($fight, true);
+        self::assertIsArray($stored);
+        self::assertIsInt($stored['round'] ?? null);
+
+        return $stored['round'];
     }
 
     /**
