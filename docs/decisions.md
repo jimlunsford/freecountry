@@ -4867,7 +4867,8 @@ in the town: they share a section with the player's name and the clock.
   desktop stays at the top, and the last round keeps room for four lines, or five on a small laptop.
 - **Every fight opens at its top,** so the player sees who it is first. Next in a boss run goes to /run.
   It used to go past the enemy's picture and name. Nothing uses `id="fight"` any more.
-- **What still moves:** nothing on a phone. On a desktop the moves shift in the longest rounds, and while
+- **What still moves:** on a phone, only the first press. The fight opens at its top, so Attack moves
+  once, to the spot it keeps from then on. On a desktop the moves shift in the longest rounds, and while
   City Hall's guard is in the fight, because its line sits over the health bars. That's expected.
 
 ### Big text on a phone
