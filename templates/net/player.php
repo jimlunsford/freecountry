@@ -19,27 +19,36 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if (!$self) {
-    $bodyHtml .= $view->render('net/follow', $follow);
-}
-$bodyHtml .= $view->render('net/list', [
-    'tabs' => [],
-    'posts' => $posts,
-    'empty' => null,
-    'older' => $older,
-    'newest' => $newest,
-]);
+// With no posts there's no list, so the page is the plain kind: the picture, and what you can do beside it.
+$shelf = $posts !== [] || $newest !== null;
+$waysOutHtml = '<div class="scr__go scr__go--snug">'
+    . $view->render('partials/button', ['b' => ['label' => 'Radio net', 'href' => '/net'], 'class' => 'btn--compact', 'index' => '01'])
+    . $view->render('partials/button', ['b' => ['label' => 'Safehouse', 'href' => '/safehouse'], 'class' => 'btn--compact', 'index' => '02'])
+    . '</div>';
+$pictureHtml = $view->render('partials/view', ['title' => $name, 'art' => 'scene-safehouse', 'alt' => 'A boarded-up basement with a cot, a radio set and crates stacked against the wall.', 'left' => ['Live', 'Radio net'], 'feed' => 'Feed 04', 'right' => ['Radio net', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => 'Radio net']);
 ?>
-<?= $view->scene([
-    'kicker' => 'Radio net',
-    'heading' => $name,
-    'art' => 'scene-safehouse',
-    'artAlt' => 'A boarded-up basement with a cot, a radio set and crates stacked against the wall.',
-    'hud' => ['Live', 'Feed 04', 'Radio net', $feedTime . ' ' . $feedZone],
-    'bodyHtml' => $bodyHtml,
-    'actions' => [
-        ['label' => 'Radio net', 'href' => '/net'],
-        ['label' => 'Safehouse', 'href' => '/safehouse'],
-    ],
-]) ?>
+<div class="scr scr--net<?= e($shelf ? ' scr--shelf' : '') ?>">
+<?php if (!$shelf): ?>
+  <?= $pictureHtml ?>
+<?php endif ?>
+  <div class="<?= e($shelf ? 'scr__side' : 'scr__day') ?>">
+<?php if ($shelf): ?>
+    <?= $pictureHtml ?>
+<?php endif ?>
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+<?php if (!$self): ?>
+    <?= $view->render('net/follow', $follow) ?>
+<?php endif ?>
+<?php if (!$shelf): ?>
+    <?= $waysOutHtml ?>
+<?php endif ?>
+  </div>
+<?php if ($shelf): ?>
+  <div class="scr__shelf">
+    <?= $view->render('net/list', ['tabs' => [], 'posts' => $posts, 'empty' => null, 'older' => $older, 'newest' => $newest]) ?>
+    <?= $waysOutHtml ?>
+  </div>
+<?php endif ?>
+</div>

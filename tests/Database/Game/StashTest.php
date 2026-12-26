@@ -160,10 +160,10 @@ final class StashTest extends AccountTestCase
 
         self::assertSame(200, $page->status);
         foreach ([
-            '<h1 class="scene__title">Safehouse</h1>',
+            '<h1 class="scr__title scr__title--m">Safehouse</h1>',
             'href="/safehouse" aria-current="page"',
             'scene-safehouse.svg',
-            '<p>Placeholder safehouse walk in line.</p>',
+            '<p class="aside">Placeholder safehouse walk in line.</p>',
             'What you stash stays here. A loss takes only what you carry.',
             'Supplies carried',
             '050',
@@ -180,10 +180,10 @@ final class StashTest extends AccountTestCase
             self::assertStringContainsString($expected, $page->body);
         }
         self::assertStringContainsString('action="/safehouse/take-out"', $page->body, 'The form is there, with its button off.');
-        self::assertLessThan(
-            strpos($page->body, 'What you stash stays here.'),
-            strpos($page->body, 'Placeholder safehouse walk in line.'),
-            'The walk-in line comes first.',
+        self::assertMatchesRegularExpression(
+            '#<span>Stash all</span>.*What you stash stays here\..*Placeholder safehouse walk in line\.#s',
+            $page->body,
+            'What the player can do comes first, then how the stash works, then the walk-in line.',
         );
     }
 

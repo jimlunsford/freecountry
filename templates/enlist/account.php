@@ -14,13 +14,16 @@ declare(strict_types=1);
  * @var int $passwordMin
  */
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', [
-    'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
+<section class="scr scr--door">
+<?= $view->render('partials/door', [
+    'tag' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Email and password',
-    'flash' => $flash,
 ]) ?>
-  <div class="story">
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+<?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+  <div class="tells">
     <p>You log in with your email. We send a link to it to make sure it's yours.</p>
   </div>
   <form class="form" method="post" action="/enlist" novalidate>
@@ -43,9 +46,10 @@ declare(strict_types=1);
     'help' => sprintf('At least %d characters. A few words with spaces between them works well.', $passwordMin),
     'error' => $errors['password'] ?? null,
 ]) ?>
-    <button class="btn btn--primary" type="submit">Next</button>
+    <button class="btn btn--primary scr__lead" type="submit">Next</button>
   </form>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/enlist?step=invite">Back</a></li>
   </ul>
 </section>

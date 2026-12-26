@@ -206,6 +206,24 @@ abstract class AccountTestCase extends DatabaseTestCase
         return $match[1];
     }
 
+    /**
+     * A fight's page has one spot to land on after a move. It is the first thing in the last round, so
+     * a screen reader starts with what just happened, and the round sits right over the moves, or over
+     * Next once the guided fight is won.
+     */
+    protected static function assertLandingSpot(string $page): void
+    {
+        self::assertSame(1, substr_count($page, 'id="last-round"'), 'One landing spot.');
+        self::assertMatchesRegularExpression(
+            '#<section class="last" aria-labelledby="last-title">\s*<span class="last__land" id="last-round"></span>\s*'
+                . '<h2 class="label" id="last-title">[^<]+</h2>\s*<ol class="log"(?:(?!</?section).)*</section>\s*'
+                . '<(?:form class="moves"|div class="scene__actions")#s',
+            $page,
+            'The landing spot comes first in the last round, right over the moves.',
+        );
+        self::assertStringNotContainsString('id="fight"', $page, 'The old one is gone.');
+    }
+
     protected function rows(string $table): int
     {
         $count = $this->db->fetchValue('SELECT COUNT(*) FROM ' . $table);

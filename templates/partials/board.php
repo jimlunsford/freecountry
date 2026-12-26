@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The safehouse board: the board's line, then the day's jobs, each with its count filled in, its
- * progress, what it pays and a done mark. The mark is a word in a box, so color is never the only
+ * The safehouse board: the day's jobs, each with its count filled in, its progress at the right,
+ * what it pays and a done mark, then the board's line. The mark is a word in a box, so color is never the only
  * signal.
  *
  * @var \FreeCountry\View\View $view
@@ -21,21 +21,19 @@ $done = count(array_filter($jobs, static fn (array $job): bool => $job['done']))
     <h2 class="label" id="board-title"><?= e($name) ?></h2>
   </div>
   <div class="panel__body">
-    <p><?= e($line) ?></p>
     <ol class="board__jobs">
 <?php foreach ($jobs as $job): ?>
       <li class="job">
         <p class="job__line"><?= e($job['line']) ?></p>
-        <p class="job__meta">
-          <span><?= e(sprintf('%d of %d', $job['progress'], $job['count'])) ?></span>
-          <span><?= e(sprintf('Pays %d supplies', $job['pay'])) ?></span>
+        <p class="job__count readout"><?= e(sprintf('%d of %d', $job['progress'], $job['count'])) ?></p>
+        <p class="job__pay"><?= e(sprintf('Pays %d supplies', $job['pay'])) ?></p>
 <?php if ($job['done']): ?>
-          <span class="badge badge--player">Done</span>
+        <span class="badge badge--player">Done</span>
 <?php endif ?>
-        </p>
       </li>
 <?php endforeach ?>
     </ol>
     <p class="board__note"><?= e(sprintf('%d of %d done today. New jobs at %s.', $done, count($jobs), $reset)) ?></p>
+    <p class="board__line"><?= e($line) ?></p>
   </div>
 </section>

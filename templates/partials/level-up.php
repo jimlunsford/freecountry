@@ -14,10 +14,9 @@ declare(strict_types=1);
  */
 ?>
 <section class="level-up" aria-labelledby="level-up-title">
-  <p class="level-up__tag">Level up</p>
-  <h2 class="level-up__title" id="level-up-title">Level <?= e($level) ?></h2>
+  <div class="level-up__head"><h2 class="level-up__title" id="level-up-title">Level <?= e($level) ?></h2> <p class="level-up__tag">Level up</p></div>
   <p class="level-up__line"><?= e($line) ?></p>
-<?= $view->render('partials/stats', ['stats' => [
+<?= $view->render('partials/sums', ['stats' => [
     ['label' => 'Health', 'value' => sprintf('%+d', $growth->health), 'class' => 'readout text-player'],
     ['label' => 'Attack', 'value' => sprintf('%+d', $growth->attack), 'class' => 'readout'],
     ['label' => 'Defense', 'value' => sprintf('%+d', $growth->defense), 'class' => 'readout'],

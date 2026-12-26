@@ -3,14 +3,16 @@
 declare(strict_types=1);
 
 /**
- * A patrol's result: won, lost, fell back, or how an event ended. What changed, as numbers, the
- * safehouse jobs it finished and their pay, then the way to the next patrol and the town. After a
- * loss, the second wind's button, if the player holds one. A fight's whole log sits under it.
+ * A patrol's result: won, lost, fell back, or how an event ended. What happened and what changed, as
+ * numbers, with the level-up or the drop, if there is one, then the way on: the next patrol and the
+ * town, or what to do with the drop. After a loss, the second wind's button, if the player holds one.
+ * After the buttons, the safehouse jobs it finished and their pay, and a fight's whole log.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Patrol\Patrol $patrol
  * @var \FreeCountry\Game\PlayerState $state
- * @var string $kicker
+ * @var string $risk The patrol's risk, on the picture, like "Quiet patrol".
+ * @var string|null $enemyName The enemy's name, in a badge in front of the first line. Null for an event.
  * @var string $heading
  * @var list<string> $lines The headline, or the event choice's lines. May be empty.
  * @var string $art
@@ -54,57 +56,6 @@ if ($changes->supplies !== 0 || $patrol->status === PatrolStatus::Won) {
 if ($changes->health !== 0) {
     $stats[] = ['label' => 'Health', 'value' => sprintf('%+d', $changes->health), 'class' => $changes->health < 0 ? 'readout text-threat' : 'readout text-player'];
 }
-
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if ($levelUp !== null) {
-    $bodyHtml .= $view->render('partials/level-up', $levelUp);
-}
-if ($patrol->status === PatrolStatus::FellBack) {
-    $bodyHtml .= '<p>No XP. The patrol still counts.</p>';
-}
-if ($stats !== []) {
-    // Three stats fill a row of three. One or two share a row of two, so no box sits empty.
-    $bodyHtml .= '<dl class="' . (count($stats) === 3 ? 'stats' : 'stats stats--two') . ' result__stats">';
-    foreach ($stats as $stat) {
-        $bodyHtml .= '<div class="' . (count($stats) === 1 ? 'stat stat--wide' : 'stat') . '"><dt class="label">' . e($stat['label']) . '</dt><dd class="' . e($stat['class']) . '">' . e($stat['value']) . '</dd></div>';
-    }
-    $bodyHtml .= '</dl>';
-} elseif (!$isFight) {
-    $bodyHtml .= '<p>Nothing changed.</p>';
-}
-if ($patrol->status === PatrolStatus::Won) {
-    $bodyHtml .= '<p>' . e($state->isTopLevel()
-        ? 'Top level. Your XP keeps counting.'
-        : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
-}
-if ($boardNews !== null) {
-    $bodyHtml .= $view->render('partials/board-news', $boardNews);
-}
-if ($drop !== null) {
-    $bodyHtml .= $view->render('partials/drop', [
-        'item' => $drop['item'],
-        'status' => $drop['status'],
-        'changes' => $drop['changes'],
-        'packFull' => $drop['packFull'],
-        'inventory' => $state->inventory,
-        'text' => $gearText,
-    ]);
-}
-if ($lossLine !== '') {
-    $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]);
-}
-if ($wind !== null) {
-    $bodyHtml .= $view->render('partials/second-wind', $wind);
-}
-if ($intel !== null) {
-    $bodyHtml .= $view->render('partials/intel', ['line' => $intel]);
-}
-$bodyHtml .= $view->render('partials/status', [
-    'state' => $state,
-    'resetTime' => $resetTime,
-    'resetZone' => $resetZone,
-    'secondsLeft' => $secondsLeft,
-]);
 
 if ($drop !== null && $dropWaiting) {
     // Wear it, Pack it or Leave it. Wearing puts what was worn in the pack, so both need room.
@@ -157,20 +108,74 @@ if ($drop !== null && $dropWaiting) {
         ['label' => 'Town', 'href' => '/town', 'primary' => $blocked !== null],
     ];
 }
+// A drop to decide on, or a loss, comes before your numbers.
+$numbersLast = $dropWaiting || $patrol->status === PatrolStatus::Lost;
+$gaugesHtml = $view->render('partials/gauges', ['state' => $state]);
+if ($patrol->status === PatrolStatus::Won) {
+    $gaugesHtml .= '<p class="aside">' . e($state->isTopLevel() ? 'Top level. Your XP keeps counting.' : sprintf('%d XP to level %d.', $state->xpToNextLevel(), $state->level + 1)) . '</p>';
+}
 ?>
-<?= $view->scene([
-    'kicker' => $kicker,
-    'heading' => $heading,
-    'art' => $art,
-    'artAlt' => $artAlt,
-    'hud' => [$isFight ? 'Contact over' : 'Live', 'Feed 02', 'Columbus IN', $feedTime . ' ' . $feedZone],
-    'paragraphs' => $lines,
-    'bodyHtml' => $bodyHtml,
-    'actions' => $actions,
-]) ?>
-<?php if ($log !== []): ?>
-<section class="fight-log" aria-labelledby="fight-log-title">
-  <h2 class="label" id="fight-log-title">Combat log</h2>
-<?= $view->render('partials/log', ['label' => 'Combat log', 'rows' => $log]) ?>
-</section>
+<div class="scr">
+  <?= $view->render('partials/view', ['title' => $heading, 'art' => $art, 'alt' => $artAlt, 'left' => [$isFight ? 'Contact over' : 'Live', $risk], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => !$isFight, 'spoken' => $enemyName === null ? $risk : $risk . ': ' . $enemyName]) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
 <?php endif ?>
+<?php if ($lines !== []): ?>
+    <div class="tells">
+<?php foreach ($lines as $number => $line): ?>
+      <p><?php if ($number === 0 && $enemyName !== null): ?><span class="badge badge--threat"><?= e($enemyName) ?></span> <?php endif ?><?= e($line) ?></p>
+<?php endforeach ?>
+    </div>
+<?php endif ?>
+<?php if ($levelUp !== null): ?>
+    <?= $view->render('partials/level-up', $levelUp) ?>
+<?php endif ?>
+<?php if ($stats !== []): ?>
+    <?= $view->render('partials/sums', ['stats' => $stats]) ?>
+<?php elseif (!$isFight): ?>
+    <p class="aside">Nothing changed.</p>
+<?php endif ?>
+<?php if ($patrol->status === PatrolStatus::FellBack): ?>
+    <p class="aside">No XP. The patrol still counts.</p>
+<?php endif ?>
+<?php if ($lossLine !== ''): ?>
+    <?= $view->render('partials/notice', ['kind' => 'alert', 'text' => $lossLine]) ?>
+<?php endif ?>
+<?php if ($wind !== null): ?>
+    <?= $view->render('partials/second-wind', $wind) ?>
+<?php endif ?>
+<?php if ($intel !== null): ?>
+    <?= $view->render('partials/intel', ['line' => $intel]) ?>
+<?php endif ?>
+<?php if ($drop !== null): ?>
+    <?= $view->render('partials/drop', ['item' => $drop['item'], 'status' => $drop['status'], 'changes' => $drop['changes'], 'text' => $gearText]) ?>
+<?php endif ?>
+<?php if (!$numbersLast): ?>
+    <?= $gaugesHtml ?>
+<?php endif ?>
+    <div class="scr__go scr__go--snug">
+<?php foreach ($actions as $number => $action): ?>
+      <?= $view->render('partials/button', ['b' => $action, 'class' => $dropWaiting ? ($number === 0 ? 'scr__lead scr__lead--drop' : ($number === 3 ? 'btn--compact scr__wide' : 'tile')) : ($number === 0 ? 'scr__lead' : 'btn--compact scr__wide'), 'index' => sprintf('%02d', $number + 1)]) ?>
+<?php endforeach ?>
+    </div>
+  </div>
+  <div class="scr__voices">
+<?php if ($dropWaiting && $drop['packFull']): ?>
+    <?= $view->render('partials/make-room', ['inventory' => $state->inventory, 'text' => $gearText, 'back' => 'result']) ?>
+<?php endif ?>
+<?php if ($boardNews !== null): ?>
+    <?= $view->render('partials/board-news', $boardNews) ?>
+<?php endif ?>
+<?php if ($numbersLast): ?>
+    <div class="scr__after"><?= $gaugesHtml ?></div>
+<?php endif ?>
+    <?= $view->render('partials/tally', ['state' => $state, 'secondsLeft' => $secondsLeft, 'resetTime' => $resetTime, 'resetZone' => $resetZone]) ?>
+<?php if ($log !== []): ?>
+    <section class="last" aria-labelledby="fight-log-title">
+      <h2 class="label" id="fight-log-title">Combat log</h2>
+      <?= $view->render('partials/log', ['label' => 'Combat log', 'rows' => $log]) ?>
+    </section>
+<?php endif ?>
+  </div>
+</div>

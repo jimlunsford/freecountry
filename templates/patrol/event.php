@@ -15,23 +15,22 @@ declare(strict_types=1);
  * @var string $feedZone
  */
 
-$actions = [];
-foreach ($event['choices'] as $choice) {
-    $actions[] = [
-        'label' => $choice['label'],
-        'post' => '/patrol/choice',
-        'fields' => ['patrol' => (string) $patrol->serial, 'choice' => $choice['id']],
-    ];
-}
 ?>
-<?= $view->scene([
-    'kicker' => $patrol->risk->title(),
-    'heading' => $event['title'],
-    'art' => 'scene-event',
-    'artAlt' => $artAlt,
-    'hud' => ['Live', 'Feed 02', 'Columbus IN', $feedTime . ' ' . $feedZone],
-    'live' => true,
-    'paragraphs' => $event['text'],
-    'bodyHtml' => $flash === null ? '' : $view->render('partials/notice', $flash),
-    'actions' => $actions,
-]) ?>
+<div class="scr">
+  <?= $view->render('partials/view', ['title' => $event['title'], 'art' => 'scene-event', 'alt' => $artAlt, 'left' => ['Live', $patrol->risk->title()], 'feed' => 'Feed 02', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => true, 'tall' => true, 'spoken' => $patrol->risk->title()]) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+    <div class="tells">
+<?php foreach ($event['text'] as $paragraph): ?>
+      <p><?= e($paragraph) ?></p>
+<?php endforeach ?>
+    </div>
+    <div class="choose">
+<?php foreach ($event['choices'] as $number => $choice): ?>
+      <?= $view->render('partials/button', ['b' => ['label' => $choice['label'], 'post' => '/patrol/choice', 'fields' => ['patrol' => (string) $patrol->serial, 'choice' => $choice['id']]], 'class' => 'choose__one', 'index' => sprintf('%02d', $number + 1)]) ?>
+<?php endforeach ?>
+    </div>
+  </div>
+</div>

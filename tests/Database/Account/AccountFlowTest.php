@@ -107,7 +107,7 @@ final class AccountFlowTest extends AccountTestCase
 
         $town = $browser->get('/town');
         self::assertSame(200, $town->status);
-        foreach (['Ash, Hunter', 'Health', 'Standing orders', 'Loudspeaker', 'New day at 0400 EST', 'Log out', 'class="tabbar"'] as $expected) {
+        foreach (['Ash<span class="sr-only">,</span> <span class="you__background">Hunter</span>', 'Health', 'Standing orders', 'Loudspeaker', 'New day at 0400 EST', 'Log out', 'class="tabbar"'] as $expected) {
             self::assertStringContainsString($expected, $town->body);
         }
         self::assertStringNotContainsString('/dev/tools', $town->body, 'Only admins see the dev tools.');
@@ -118,6 +118,34 @@ final class AccountFlowTest extends AccountTestCase
         self::assertStringContainsString('You&#039;re logged out.', $browser->get('/login')->body);
         $this->assertRedirect('/login', $browser->get('/town'));
         self::assertSame(0, $this->rows('remember_tokens'));
+    }
+
+    /**
+     * Decision 99: every page before login shows the town. The browser holds each one to the rules for
+     * every page, the front page and the page for a lost address too.
+     */
+    public function testEveryPageBeforeLoginShowsTheTown(): void
+    {
+        $browser = $this->browser();
+        foreach ([
+            '/' => 'Free Country',
+            '/enlist' => 'Invite code',
+            '/login' => 'Log in',
+            '/forgot' => 'Reset your password',
+            '/about' => 'About',
+            '/terms' => 'Terms',
+            '/privacy' => 'Privacy',
+        ] as $path => $name) {
+            $page = $browser->get($path);
+            self::assertSame(200, $page->status, $path);
+            self::assertStringContainsString('poster-landing.svg', $page->body, $path);
+            self::assertMatchesRegularExpression('#<h1 [^>]*>' . $name . '</h1>#', $page->body, $path);
+        }
+
+        $lost = $browser->get('/nowhere');
+        self::assertSame(404, $lost->status);
+        self::assertMatchesRegularExpression('#<h1 [^>]*>Off the map</h1>#', $lost->body);
+        self::assertStringContainsString('<a class="btn scr__lead btn--primary" href="/">', $lost->body);
     }
 
     public function testUnder13StopsSignUpAndStoresNothing(): void

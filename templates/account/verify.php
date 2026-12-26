@@ -18,26 +18,28 @@ $heading = match ($link) {
     default => 'Link expired',
 };
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', ['kicker' => 'Enlist', 'heading' => $heading]) ?>
+<section class="scr scr--door">
+<?= $view->render('partials/door', ['tag' => 'Enlist', 'heading' => $heading]) ?>
+  <div class="scr__day">
 <?php if ($link === Accounts::LINK_READY): ?>
-  <div class="story">
+  <div class="tells">
     <p>One more step. Press the button to confirm your email address.</p>
   </div>
   <form class="form" method="post" action="/verify">
     <?= $view->csrfField() ?>
-    <button class="btn btn--primary" type="submit">Confirm my email</button>
+    <button class="btn btn--primary scr__lead" type="submit">Confirm my email</button>
   </form>
 <?php elseif ($link === Accounts::LINK_CONFIRMED): ?>
-  <div class="story">
+  <div class="tells">
     <p>Your email is already confirmed. Log in.</p>
   </div>
-  <a class="btn btn--primary" href="/login">Log in</a>
+  <a class="btn btn--primary scr__lead" href="/login">Log in</a>
 <?php else: ?>
-  <div class="story">
+  <div class="tells">
     <p>That link has expired, or a newer email replaced it. Links work for 24 hours, and only the newest one works.</p>
     <p>Log in with your email and password, and we'll offer to send a new link.</p>
   </div>
-  <a class="btn btn--primary" href="/login">Log in</a>
+  <a class="btn btn--primary scr__lead" href="/login">Log in</a>
 <?php endif ?>
+  </div>
 </section>

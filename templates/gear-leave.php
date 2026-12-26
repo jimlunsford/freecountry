@@ -28,20 +28,6 @@ $backUrl = match ($back) {
     default => '/gear',
 };
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if ($blocked !== null) {
-    $bodyHtml .= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($state->inventory->packSize)]);
-}
-$bodyHtml .= $view->render('partials/gear-item', [
-    'item' => $item->item,
-    'text' => $text,
-    'headingLevel' => 2,
-    'price' => '',
-    'note' => '',
-    'changes' => [],
-    'buttons' => [],
-]);
-
 $leave = $blocked === null
     ? [
         'label' => 'Leave it behind',
@@ -51,17 +37,20 @@ $leave = $blocked === null
     ]
     : ['label' => 'Leave it behind', 'disabled' => true, 'note' => $blocked->note()];
 ?>
-<?= $view->scene([
-    'kicker' => 'Your pack',
-    'heading' => 'Leave it behind?',
-    'art' => 'portrait-player-' . $player->background->value,
-    'artAlt' => sprintf('Your portrait: %s, %s.', $player->name, strtolower($player->background->label())),
-    'portrait' => true,
-    'hud' => ['ID', 'Feed 03', 'Columbus IN', $feedTime . ' ' . $feedZone],
-    'paragraphs' => ['Gear you leave behind is gone for good.'],
-    'bodyHtml' => $bodyHtml,
-    'actions' => [
-        ['label' => 'Keep it', 'href' => $backUrl, 'primary' => true],
-        $leave,
-    ],
-]) ?>
+<div class="scr">
+  <?= $view->render('partials/view', ['title' => 'Leave it behind?', 'art' => 'portrait-player-' . $player->background->value, 'alt' => sprintf('Your portrait: %s, %s.', $player->name, strtolower($player->background->label())), 'portrait' => true, 'left' => ['ID', 'Your pack'], 'feed' => 'Feed 03', 'right' => ['Columbus IN', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => 'Your pack']) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+<?php if ($blocked !== null): ?>
+    <?= $view->render('partials/notice', ['kind' => 'alert', 'text' => $blocked->message($state->inventory->packSize)]) ?>
+<?php endif ?>
+    <div class="tells"><p>Gear you leave behind is gone for good.</p></div>
+    <div class="panel panel__body"><?= $view->render('partials/piece', ['item' => $item->item, 'text' => $text, 'headingLevel' => 2]) ?></div>
+    <div class="scr__go scr__go--snug">
+      <?= $view->render('partials/button', ['b' => ['label' => 'Keep it', 'href' => $backUrl, 'primary' => true], 'class' => 'scr__lead', 'index' => '01']) ?>
+      <?= $view->render('partials/button', ['b' => $leave, 'class' => 'btn--compact scr__wide', 'index' => '02']) ?>
+    </div>
+  </div>
+</div>

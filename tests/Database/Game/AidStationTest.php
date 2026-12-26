@@ -159,7 +159,7 @@ final class AidStationTest extends AccountTestCase
 
         self::assertSame(200, $page->status);
         foreach ([
-            '<h1 class="scene__title">Aid station</h1>',
+            '<h1 class="scr__title scr__title--m">Aid station</h1>',
             e(self::line('walk_in')),
             'Sample medic',
             e(self::line('hurt')),
@@ -170,8 +170,8 @@ final class AidStationTest extends AccountTestCase
             '050',
             'Supplies stashed',
             '030',
-            '<dt class="label">Health back</dt><dd class="readout text-player">+60</dd>',
-            '<dt class="label">Cost in supplies</dt><dd class="readout text-loot">60</dd>',
+            '<dt class="haul__what">Health back</dt><dd class="readout text-player">+60</dd>',
+            '<dt class="haul__what">Cost in supplies</dt><dd class="readout text-loot">60</dd>',
             '50 from what you carry, then 10 from your stash.',
             'action="/aid-station/heal"',
             '<input type="hidden" name="carried" value="50">',
@@ -209,9 +209,9 @@ final class AidStationTest extends AccountTestCase
 
         foreach ([
             e(self::line('healed', ['cost' => 60, 'heal' => 60])),
-            '<h2 class="label" id="aid-done-title">Healed</h2>',
-            '<dt class="label">Health</dt><dd class="readout text-player">+60</dd>',
-            '<dt class="label">Supplies</dt><dd class="readout text-loot">-60</dd>',
+            '<h2 class="label" id="aid-heal-title">Healed</h2>',
+            '<dt class="haul__what">Health</dt><dd class="readout text-player">+60</dd>',
+            '<dt class="haul__what">Supplies</dt><dd class="readout text-loot">-60</dd>',
             '50 from what you carry, then 10 from your stash.',
             '100/100',
             '<span class="btn__note">Health is full</span>',
@@ -241,7 +241,7 @@ final class AidStationTest extends AccountTestCase
         self::assertSame([65, 0, 0], $this->numbers());
 
         $after = $browser->get('/aid-station')->body;
-        self::assertStringContainsString('<dt class="label">Health</dt><dd class="readout text-player">+25</dd>', $after);
+        self::assertStringContainsString('<dt class="haul__what">Health</dt><dd class="readout text-player">+25</dd>', $after);
         self::assertStringContainsString(e(self::line('partial_heal', ['heal' => 25, 'cost' => 25])), $after, 'After a partial heal, the partial heal line.');
         self::assertStringNotContainsString(e(self::line('healed', ['heal' => 25, 'cost' => 25])), $after);
         $next = $browser->get('/aid-station')->body;

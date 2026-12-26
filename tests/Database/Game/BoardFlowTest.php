@@ -59,22 +59,22 @@ final class BoardFlowTest extends AccountTestCase
             'Placeholder job (other-wins).',
             'Placeholder job (stash), 100 times.',
             'Placeholder job (no-fall-back), 3 times.',
-            '<span>0 of 1</span>',
-            '<span>0 of 100</span>',
-            '<span>0 of 3</span>',
-            '<span>Pays 10 supplies</span>',
+            '<p class="job__count readout">0 of 1</p>',
+            '<p class="job__count readout">0 of 100</p>',
+            '<p class="job__count readout">0 of 3</p>',
+            '<p class="job__pay">Pays 10 supplies</p>',
             '0 of 3 done today. New jobs at 0400 EST.',
             '<h2 class="label" id="second-winds-title">Sample second wind</h2>',
             'Placeholder second wind line (card).',
-            '<dt class="label">Held</dt><dd class="readout">0 of 2</dd>',
-            '<dt class="label">Full boards</dt><dd class="readout">0</dd>',
+            '<dt class="haul__what">Held</dt><dd class="readout">0 of 2</dd>',
+            '<dt class="haul__what">Full boards</dt><dd class="readout">0</dd>',
             'Every 10 full boards give one. 10 more to the next.',
         ] as $expected) {
             self::assertStringContainsString($expected, $safehouse);
         }
         self::assertStringNotContainsString('badge--player">Done', $safehouse);
 
-        $link = '<a class="btn" href="/safehouse#board"><span class="btn__label"><span>Sample board</span><span class="btn__note">%s</span></span></a>';
+        $link = '<a class="btn scr__board" href="/safehouse#board"><span class="btn__label"><span>Sample board</span><span class="btn__note">%s</span></span></a>';
         self::assertStringContainsString(sprintf($link, '0 of 3 jobs done today'), $browser->get('/town')->body);
 
         // Stash all from the town: 150 finishes the stash job, and the town says so.
@@ -93,7 +93,7 @@ final class BoardFlowTest extends AccountTestCase
         self::assertMatchesRegularExpression('/Placeholder done line (one|two)\./', $town);
         self::assertSame([10, 150], [$this->state()->supplies, $this->state()->stashed]);
         self::assertStringNotContainsString('+10 supplies', $browser->get('/town')->body, 'Shown once.');
-        self::assertStringContainsString('<span>100 of 100</span>', $browser->get('/safehouse')->body);
+        self::assertStringContainsString('<p class="job__count readout">100 of 100</p>', $browser->get('/safehouse')->body);
         self::assertStringContainsString('<span class="badge badge--player">Done</span>', $browser->get('/safehouse')->body);
     }
 

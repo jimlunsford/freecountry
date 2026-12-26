@@ -11,9 +11,13 @@ declare(strict_types=1);
  * @var string $email
  */
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', ['kicker' => 'Enlist', 'heading' => 'Check your email', 'flash' => $flash]) ?>
-  <div class="story">
+<section class="scr scr--door">
+<?= $view->render('partials/door', ['tag' => 'Enlist', 'heading' => 'Check your email']) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+<?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+  <div class="tells">
 <?php if ($email !== ''): ?>
     <p>We sent a message to <strong><?= e($email) ?></strong>. Open the link in it within 24 hours to finish signing up.</p>
 <?php else: ?>
@@ -27,7 +31,8 @@ declare(strict_types=1);
     <button class="btn" type="submit">Send it again</button>
   </form>
 <?php endif ?>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/login">Log in</a></li>
     <li><a href="/enlist">Wrong email? Start over</a></li>
   </ul>

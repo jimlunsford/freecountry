@@ -3,11 +3,10 @@
 declare(strict_types=1);
 
 /**
- * One gear item: its name, badges (its slot or kit, the level it needs, a drop's side or "Boss
- * gear"), its card line from the content, and what it adds. Boss gear shows its art above.
- * Optionally its price, what wearing it would change, as numbers with an arrow, up for better and
- * down for worse, and buttons. The gear screen, the swap screen, the leave confirm, a win's drop
- * and Dutch's shop use it.
+ * One gear item in a drop's panel: its name, badges (its slot or kit, the level it needs, a drop's
+ * side or "Boss gear"), its card line from the content, and what it adds. Boss gear shows its art
+ * beside its name. Optionally its price, what wearing it would change, as numbers with an arrow, up
+ * for better and down for worse, and buttons. The gear screens and the garage use partials/piece.php.
  *
  * @var \FreeCountry\View\View $view
  * @var \FreeCountry\Game\Gear\GearItem $item
@@ -41,9 +40,8 @@ $headingTag = 'h' . max(2, min(6, $headingLevel));
 <?php endif ?>
 <?php if ($changes !== []): ?>
   <table class="changes">
-    <caption class="label">If you wear it</caption>
     <thead>
-      <tr><th scope="col"><span class="sr-only">Number</span></th><th scope="col">Now</th><th scope="col">Then</th><th scope="col">Change</th></tr>
+      <tr><th scope="col">If you wear it <span class="sr-only">Number</span></th><th scope="col">Now</th><th scope="col">Then</th><th scope="col">Change</th></tr>
     </thead>
     <tbody>
 <?php foreach ($changes as $row): ?>

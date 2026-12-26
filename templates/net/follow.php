@@ -17,5 +17,5 @@ declare(strict_types=1);
   <?= $view->csrfField() ?>
   <input type="hidden" name="following" value="<?= e($following ? '1' : '0') ?>">
   <input type="hidden" name="back" value="<?= e($back) ?>">
-  <button class="btn btn--compact<?= e($following ? '' : ' btn--primary') ?>" type="submit" aria-pressed="<?= e($following ? 'true' : 'false') ?>"><span class="btn__label"><span><?= e($label) ?></span></span></button>
+  <button class="btn<?= e($following ? '' : ' btn--primary') ?>" type="submit" aria-pressed="<?= e($following ? 'true' : 'false') ?>"><span class="btn__label"><span><?= e($label) ?></span></span></button>
 </form>

@@ -217,11 +217,15 @@ each prompt built to them, and the simulator's results.
 
 ## Phase 5: Social
 
-Three prompts, then the close-out:
+Three prompts, then the close-out, with the new screens between the first two:
 
 1. The radio net: Writing Batch 4 saved as content (content format 5), the net's own screen, posts,
    replies, reactions, follow and the Following tab, reply alerts, the slur and link filters, the
    limits, posting after the first briefing, deleting your own posts, and event posts. In progress.
+   - 1b. The new screens: every screen a player sees gets its new layout, on phones and desktops
+     (decisions 94 to 100). In progress.
+   - 1c. The clean-up: the old parts nothing uses any more come out, and the style guide, docs/design.md
+     and the screenshots are brought up to date.
 2. Profiles, titles and leaderboards: the service-record profile, earned titles and the title picker,
    Who's been around, and the Weekly and Fastest boards.
 3. Safety, Settings and About: report and block, Jim's moderation panel (the reports queue, mute, ban

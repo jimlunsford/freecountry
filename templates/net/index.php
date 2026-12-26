@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The radio net (decision 86): a scene card on the safehouse's art, the same room. Top to bottom:
+ * The radio net (decision 86), on the safehouse's art, the same room. A desktop keeps the picture, the
+ * new replies and the write box on the left while the posts go by on the right. Top to bottom:
  * new replies, when there are any; the write box with Send, or the before-briefing line in its
  * place; the All and Following tabs; the posts, newest first, a page at a time, with a link to older
  * posts; then the way back, and the Bonumark line, small and muted.
@@ -25,33 +26,33 @@ declare(strict_types=1);
 
 use FreeCountry\View\NetPaths;
 
-$bodyHtml = $flash === null ? '' : $view->render('partials/notice', $flash);
-if ($alerts !== []) {
-    $bodyHtml .= $view->render('partials/net-alerts', ['alerts' => $alerts]);
-}
-$bodyHtml .= $view->render('partials/net-box', ['box' => $box, 'closed' => $closed]);
-$bodyHtml .= $view->render('net/list', [
-    'tabs' => [
-        ['label' => 'All', 'href' => NetPaths::net(), 'current' => !$following],
-        ['label' => 'Following', 'href' => NetPaths::net(true), 'current' => $following],
-    ],
-    'posts' => $posts,
-    'empty' => $empty,
-    'older' => $older,
-    'newest' => $newest,
-]);
-
-$controlsHtml = $view->render('partials/actions', ['actions' => [
-    ['label' => 'Safehouse', 'href' => '/safehouse'],
-    ['label' => 'Town', 'href' => '/town'],
-]]) . $view->render('net/credit', ['line' => $bonumark]);
 ?>
-<?= $view->scene([
-    'kicker' => 'Safehouse',
-    'heading' => 'Radio net',
-    'art' => 'scene-safehouse',
-    'artAlt' => 'A boarded-up basement with a cot, a radio set and crates stacked against the wall.',
-    'hud' => ['Live', 'Feed 04', 'Radio net', $feedTime . ' ' . $feedZone],
-    'bodyHtml' => $bodyHtml,
-    'controlsHtml' => $controlsHtml,
-]) ?>
+<div class="scr scr--shelf scr--net">
+  <div class="scr__side">
+    <?= $view->render('partials/view', ['title' => 'Radio net', 'art' => 'scene-safehouse', 'alt' => 'A boarded-up basement with a cot, a radio set and crates stacked against the wall.', 'left' => ['Live', 'Safehouse'], 'feed' => 'Feed 04', 'right' => ['Radio net', $feedTime . ' ' . $feedZone], 'live' => false, 'tall' => false, 'spoken' => 'Safehouse']) ?>
+<?php if ($flash !== null): ?>
+    <?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
+<?php if ($alerts !== []): ?>
+    <?= $view->render('partials/net-alerts', ['alerts' => $alerts]) ?>
+<?php endif ?>
+    <?= $view->render('partials/net-box', ['box' => $box, 'closed' => $closed]) ?>
+  </div>
+  <div class="scr__shelf">
+    <?= $view->render('net/list', [
+        'tabs' => [
+            ['label' => 'All', 'href' => NetPaths::net(), 'current' => !$following],
+            ['label' => 'Following', 'href' => NetPaths::net(true), 'current' => $following],
+        ],
+        'posts' => $posts,
+        'empty' => $empty,
+        'older' => $older,
+        'newest' => $newest,
+    ]) ?>
+    <div class="scr__go scr__go--snug">
+      <?= $view->render('partials/button', ['b' => ['label' => 'Safehouse', 'href' => '/safehouse'], 'class' => 'btn--compact', 'index' => '01']) ?>
+      <?= $view->render('partials/button', ['b' => ['label' => 'Town', 'href' => '/town'], 'class' => 'btn--compact', 'index' => '02']) ?>
+    </div>
+    <?= $view->render('net/credit', ['line' => $bonumark]) ?>
+  </div>
+</div>

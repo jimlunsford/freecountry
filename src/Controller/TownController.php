@@ -38,12 +38,12 @@ use FreeCountry\View\View;
  * current order comes from the last briefing the player had, then from the Bakalar win. When a
  * briefing is due, the standing order becomes the button that opens it.
  *
- * The boss button sits under Harlan's orders, one at a time: Bakalar once the last briefing is had,
- * then City Hall, with what it waits on (decision 48). The town follows each player's story: after
- * Bakalar the loudspeaker plays its own set and the art changes. Once City Hall is beaten, Columbus
- * is free for that player: the town's lines take the loudspeaker's place, Harlan's standing orders
- * come from the freed set, his current order goes away, the art changes again, and the closing
- * card's label shows as a button that's off.
+ * The boss button shows one run at a time: Bakalar once the last briefing is had, then City Hall.
+ * Ready, it sits with the other things to do. Off, it sits under Harlan's orders with what it waits
+ * on (decision 48). The town follows each player's story: after Bakalar the loudspeaker plays its own
+ * set and the art changes. Once City Hall is beaten, Columbus is free for that player: the town's
+ * lines take the loudspeaker's place, Harlan's standing orders come from the freed set, his current
+ * order goes away, the art changes again, and the closing card's label shows as a button that's off.
  */
 final class TownController
 {

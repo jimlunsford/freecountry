@@ -82,12 +82,13 @@ final class RunFlowTest extends AccountTestCase
         self::assertStringContainsString('A fight comes next', $card);
 
         $this->dice->then(self::SEED);
-        $this->assertRedirect('/run#fight', $browser->post('/run/next', self::fields($card, 'serial', 'step')));
+        $this->assertRedirect('/run', $browser->post('/run/next', self::fields($card, 'serial', 'step')), 'A fight opens at its top, on the enemy.');
         $this->assertRedirect('/run', $browser->post('/run/next', self::fields($card, 'serial', 'step')), 'Next, resent.');
         $fight = $browser->get('/run')->body;
         foreach (['Bakalar, fight 1 of 3, round 1', 'Sample enemy (dog-team)', 'value="fall-back" disabled', 'No falling back in a run', self::FIGHT_IT_OUT_ON] as $text) {
             self::assertStringContainsString($text, $fight);
         }
+        self::assertLandingSpot($fight);
 
         $this->winFight($browser);
         $won = $browser->get('/run')->body;
@@ -102,14 +103,15 @@ final class RunFlowTest extends AccountTestCase
         self::assertStringContainsString('A fight comes next', $won, 'The boss right after the second guard.');
         $this->toFight($browser);
         $boss = $browser->get('/run')->body;
-        foreach (['Bakalar, fight 3 of 3, round 1', 'Sample boss (bakalar-boss)', '<span class="badge badge--threat">Boss</span>', 'Placeholder boss contact line.', self::FIGHT_IT_OUT_OFF] as $text) {
+        foreach (['Bakalar, fight 3 of 3, round 1', 'Sample boss (bakalar-boss)', '<span class="feed__chip feed__chip--mark">Boss</span>', '<p class="sr-only">Bakalar, fight 3 of 3, round 1. Boss</p>', 'Placeholder boss contact line.', self::FIGHT_IT_OUT_OFF] as $text) {
             self::assertStringContainsString($text, $boss);
         }
 
         // The warning: in the threat color, starting with the word, and Take cover says why.
         $this->dice->then(100, 1);
-        $this->assertRedirect('/run#fight', $browser->post('/run/move', self::fields($boss, 'serial', 'round') + ['move' => 'attack']));
+        $this->assertRedirect('/run#last-round', $browser->post('/run/move', self::fields($boss, 'serial', 'round') + ['move' => 'attack']));
         $warned = $browser->get('/run')->body;
+        self::assertLandingSpot($warned);
         self::assertStringContainsString('<li class="log__line is-warning">', $warned);
         self::assertStringContainsString('<span class="log__value is-warning">Warning:</span> Placeholder signature move line (warning).', $warned);
         self::assertStringContainsString('Blocks most of the strike that is coming', $warned);
@@ -426,7 +428,7 @@ final class RunFlowTest extends AccountTestCase
                 $this->dice->then(self::SEED);
             }
             $page = $browser->get('/run')->body;
-            $browser->post('/run/next', self::fields($page, 'serial', 'step'));
+            $this->assertRedirect('/run', $browser->post('/run/next', self::fields($page, 'serial', 'step')), 'A card or a fight, each opens at its top.');
         }
         self::fail('No fight came.');
     }
@@ -479,7 +481,7 @@ final class RunFlowTest extends AccountTestCase
         } else {
             for ($round = 1; $round <= $rounds; $round++) {
                 $page = $browser->get('/run')->body;
-                $this->assertRedirect($round < $rounds ? '/run#fight' : '/run', $browser->post('/run/move', self::fields($page, 'serial', 'round') + ['move' => 'attack']));
+                $this->assertRedirect($round < $rounds ? '/run#last-round' : '/run', $browser->post('/run/move', self::fields($page, 'serial', 'round') + ['move' => 'attack']));
             }
         }
         self::assertSame(0, $this->dice->left(), 'Every roll used.');

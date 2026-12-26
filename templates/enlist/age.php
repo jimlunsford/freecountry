@@ -19,12 +19,15 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
 $error = $errors['age'] ?? null;
 $picked = ['month' => $values['month'] ?? '', 'year' => $values['year'] ?? ''];
 ?>
-<section class="form-page">
-<?= $view->render('partials/form-head', [
-    'kicker' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
+<section class="scr scr--door">
+<?= $view->render('partials/door', [
+    'tag' => sprintf('Enlist: step %d of %d', $stepNumber, $stepCount),
     'heading' => 'Your birthday',
-    'flash' => $flash,
 ]) ?>
+  <div class="scr__day">
+<?php if ($flash !== null): ?>
+<?= $view->render('partials/notice', $flash) ?>
+<?php endif ?>
   <form class="form" method="post" action="/enlist" novalidate>
     <?= $view->csrfField() ?>
     <input type="hidden" name="step" value="age">
@@ -55,9 +58,10 @@ $picked = ['month' => $values['month'] ?? '', 'year' => $values['year'] ?? ''];
         </div>
       </div>
     </fieldset>
-    <button class="btn btn--primary" type="submit">Next</button>
+    <button class="btn btn--primary scr__lead" type="submit">Next</button>
   </form>
-  <ul class="link-list">
+  </div>
+  <ul class="link-list scr__out">
     <li><a href="/enlist?step=name">Back</a></li>
   </ul>
 </section>

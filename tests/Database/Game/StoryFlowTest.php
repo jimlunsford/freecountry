@@ -89,11 +89,13 @@ final class StoryFlowTest extends AccountTestCase
             self::assertMatchesRegularExpression(sprintf('#name="move" value="%s">#', $asked), $fight, 'The move it asks for is live.');
             self::assertSame(5, preg_match_all('#name="move" value="[a-z-]+" disabled>#', $fight), 'The other five wait.');
             self::assertStringContainsString('Not tonight', $fight, 'Fall back and Fight it out are off.');
-            $this->assertRedirect('/invasion-night#fight', $browser->post('/invasion-night/move', self::fields($fight, 'story', 'round') + ['move' => $asked]));
+            self::assertLandingSpot($fight);
+            $this->assertRedirect('/invasion-night#last-round', $browser->post('/invasion-night/move', self::fields($fight, 'story', 'round') + ['move' => $asked]));
         }
         $won = $browser->get('/invasion-night')->body;
         self::assertStringContainsString('Placeholder guided fight line (win).', $won);
         self::assertStringNotContainsString('name="move"', $won, 'No moves left.');
+        self::assertLandingSpot($won);
         $this->assertRedirect('/invasion-night', $browser->post('/invasion-night', self::fields($won, 'story', 'step')));
 
         foreach ([4, 5, 6] as $card) {

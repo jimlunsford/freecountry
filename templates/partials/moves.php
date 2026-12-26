@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * A fight's moves as big buttons, in one form. Attack leads, four moves share two columns, and
- * Fight it out sits apart at the bottom.
+ * Fight it out sits apart at the bottom. Attack is rust. When only one move is on, as in the guided
+ * fight, that one is.
  *
  * The form posts to $action with $fields: a patrol's serial and the round, or the story's, so a
  * resent form or a second tab can't play a round twice. A move that can't be played now, like
@@ -19,13 +20,15 @@ declare(strict_types=1);
 use FreeCountry\Game\Combat\Move;
 
 $buttons = [];
+$on = array_values(array_filter($moves, static fn (array $item): bool => $item['allowed']));
+$only = count($on) === 1 ? $on[0]['move'] : null;
 foreach ($moves as $item) {
     $move = $item['move'];
     $class = match ($move) {
-        Move::Attack => 'btn btn--primary moves__lead',
-        Move::FightItOut => 'btn moves__auto',
-        default => 'btn',
-    };
+        Move::Attack => 'btn scr__lead moves__lead',
+        Move::FightItOut => 'btn scr__line moves__auto',
+        default => 'btn tile',
+    } . ($move === ($only ?? Move::Attack) ? ' btn--primary' : '');
     $buttons[$move->value] = '<button class="' . e($class) . '" type="submit" name="move" value="' . e($move->value) . '"'
         . ($item['allowed'] ? '' : ' disabled') . '>'
         . '<span class="btn__label"><span>' . e($move->label()) . '</span>'

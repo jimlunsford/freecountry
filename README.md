@@ -142,7 +142,7 @@ lists its options. The latest results are in [docs/decisions.md](docs/decisions.
 | --- | --- |
 | `public/` | The web root: the front controller, CSS, JavaScript, fonts and art. |
 | `src/` | The application code. |
-| `templates/` | Plain PHP templates, including the scene card every screen is built on. |
+| `templates/` | Plain PHP templates: one for each screen, and the parts the screens share. |
 | `config/` | The config example, the balance file with every game number, the routes, and the game logic by id: the enemies, what each event choice does and the gear. |
 | `migrations/` | Numbered SQL files for the database. |
 | `bin/` | Command-line scripts: `serve`, `migrate`, `content-check`, `lint`, `invite`, `admin`, `player` and `simulate`. |
